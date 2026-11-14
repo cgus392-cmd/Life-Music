@@ -18,19 +18,24 @@ código. Antes de ir al público, **lo revisan los beta testers en la Sala de co
   - 3.º: 100.000 COP (**falta cómo se paga**).
 - **Coljuegos: CG pidió no tocar el tema.** Es un círculo cerrado y sin beneficio comercial.
 
-## 2. Calendario propuesto (14 días; falta el sí de CG)
+## 2. Calendario (CG, 14-11: «empezamos el 16, que no llegue a las velitas»)
 
 | Etapa | Fechas | Días | Quién pasa |
 |---|---|---|---|
-| Inscripción | 24–25 nov | 2 | Todos reciben su link y **ya pueden invitar** (esas invitaciones cuentan en la ronda 1) |
-| Ronda 1 | 26–29 nov | 4 | La mitad de arriba, con un máximo de 8 |
-| Semifinal | 30 nov–3 dic | 4 | Los 4 mejores |
-| **Final** | 4–7 dic | 4 | 1.º, 2.º y 3.º por puntos de la final |
-| Ganadores | 8 dic | — | Anuncio en la app, la web y redes. Los premios se entregan antes del 15 dic |
+| Inscripción | **lun 16 – mar 17 nov** | 2 | Todos reciben su link y **ya pueden invitar** (cuenta en la ronda 1) |
+| Ronda 1 | mié 18 – sáb 21 nov | 4 | La mitad de arriba, con un máximo de 8 |
+| Semifinal | dom 22 – mié 25 nov | 4 | Los 4 mejores |
+| **Final** | jue 26 – dom 29 nov | 4 | 1.º, 2.º y 3.º por puntos de la final |
+| Ganadores | **lun 30 nov** | — | Anuncio en la app, la web y redes. Premios antes del 7 dic (velitas) |
 
+- 15 días en total.
 - **Cada ronda arranca de cero:** clasifica con los puntos de esa ronda, y la tabla general queda solo para mostrar.
 - **Empates:** gana quien llegó primero a ese puntaje.
-- **Antes, alrededor del 14 al 23 nov:** construir, pruebas de CG y revisión de los beta testers.
+- **El calendario es apretado.** Para el lunes 16 tienen que estar el servidor (B2) y la página de inscripción con su
+  link (B4). La app 2.1.1 con el concurso (B3) **tiene que salir a más tardar el martes 17 por la noche**, para que la
+  escucha y las misiones cuenten desde la ronda 1. Las fechas viven en `nav_etapas`: si algo se atrasa, CG corre las
+  rondas un día sin tocar la app.
+- **Los beta testers** revisan en la Sala el lunes 16, mientras corre la inscripción.
 
 ## 3. Puntos
 

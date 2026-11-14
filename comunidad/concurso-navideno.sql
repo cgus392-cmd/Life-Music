@@ -16,10 +16,10 @@ create table if not exists nav_etapas (
 );
 
 insert or ignore into nav_etapas (id, orden, desde, hasta, pasan) values
-  ('inscripcion', 0, '2026-11-24T00:00:00-05:00', '2026-11-26T00:00:00-05:00', null),
-  ('ronda1',      1, '2026-11-26T00:00:00-05:00', '2026-11-30T00:00:00-05:00', 8),
-  ('semifinal',   2, '2026-11-30T00:00:00-05:00', '2026-12-04T00:00:00-05:00', 4),
-  ('final',       3, '2026-12-04T00:00:00-05:00', '2026-12-08T00:00:00-05:00', 3);
+  ('inscripcion', 0, '2026-11-16T00:00:00-05:00', '2026-11-18T00:00:00-05:00', null),
+  ('ronda1',      1, '2026-11-18T00:00:00-05:00', '2026-11-22T00:00:00-05:00', 8),
+  ('semifinal',   2, '2026-11-22T00:00:00-05:00', '2026-11-26T00:00:00-05:00', 4),
+  ('final',       3, '2026-11-26T00:00:00-05:00', '2026-11-30T00:00:00-05:00', 3);
 
 -- Participantes. El telefono guarda id + secreto (como el reto de septiembre): solo ese telefono suma.
 create table if not exists nav_participantes (
