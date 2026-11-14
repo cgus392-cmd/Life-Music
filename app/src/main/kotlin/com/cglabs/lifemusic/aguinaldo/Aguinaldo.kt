@@ -18,6 +18,7 @@ import com.cglabs.lifemusic.db.MusicDatabase
 import com.cglabs.lifemusic.utils.dataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -108,8 +109,23 @@ object Aguinaldo {
 
     // ─── Fechas ────────────────────────────────────────────────────────────
 
-    /** Del 16 al 29 de noviembre, en Colombia. Fuera de eso no se manda nada. */
-    fun enCurso(hoy: LocalDate = LocalDate.now(ZONA)): Boolean = !hoy.isBefore(INICIO) && !hoy.isAfter(FIN)
+    /**
+     * Lo ultimo que dijo el servidor: si hay una etapa en curso y desde que dia cuenta la escucha. Manda el servidor,
+     * porque CG corrige las fechas sin tocar la app (p. ej. el ensayo de los probadores, que abrio el 14-11). Mientras
+     * no se sepa (sin red), valen las fechas fijas.
+     */
+    private val abiertoEnServidor = MutableStateFlow<Boolean?>(null)
+    @Volatile private var inicioEnServidor: LocalDate? = null
+
+    /** Del 16 al 29 de noviembre, en Colombia, o lo que diga el servidor. Fuera de eso no se manda nada. */
+    fun enCurso(hoy: LocalDate = LocalDate.now(ZONA)): Boolean =
+        abiertoEnServidor.value ?: (!hoy.isBefore(INICIO) && !hoy.isAfter(FIN))
+
+    /** Si no se sabe todavia, le pregunta al servidor (una vez por arranque basta: estado() lo deja anotado). */
+    private suspend fun enCursoSegunServidor(): Boolean {
+        if (abiertoEnServidor.value == null) estado()
+        return enCurso()
+    }
 
     /** Visible en la app: desde unos dias antes y hasta una semana despues, para ver a los ganadores. */
     fun visible(hoy: LocalDate = LocalDate.now(ZONA)): Boolean =
@@ -167,7 +183,7 @@ object Aguinaldo {
     }
 
     /** Si hay que preguntar «¿Te invito alguien?»: instalacion nueva, sin decidir y con el concurso en curso. */
-    fun debePreguntar(context: Context): Flow<Boolean> = context.dataStore.data.map { p ->
+    fun debePreguntar(context: Context): Flow<Boolean> = combine(context.dataStore.data, abiertoEnServidor) { p, _ ->
         p[AguinaldoNuevoKey] == true && p[AguinaldoInvitacionKey].isNullOrEmpty() && p[AguinaldoCodigoKey] == null && enCurso()
     }
 
@@ -218,11 +234,14 @@ object Aguinaldo {
                 )
             }.getOrNull()
         }
+        val actual = j.optString("actual", "antes")
+        abiertoEnServidor.value = etapas.any { it.id == actual }
+        inicioEnServidor = etapas.minByOrNull { it.desde }?.let { java.time.Instant.ofEpochMilli(it.desde).atZone(ZONA).toLocalDate() }
         return EstadoAguinaldo(
             luces = j.optInt("luces"),
             metaLuces = j.optInt("metaLuces", 10_000),
             etapas = etapas,
-            actual = j.optString("actual", "antes"),
+            actual = actual,
             tabla = filas(j, "tabla"),
             participantes = j.optInt("participantes"),
             ganadores = filas(j, "ganadores"),
@@ -253,7 +272,14 @@ object Aguinaldo {
         val secreto = p[AguinaldoSecretoKey] ?: return null
         if (p[AguinaldoCodigoKey] == null) return null
         val j = pedir("/concurso/mi-estado", JSONObject().put("id", id).put("secreto", secreto)) ?: return null
-        if (!j.optBoolean("ok")) return null
+        if (!j.optBoolean("ok")) {
+            // El servidor ya no la conoce (p. ej. se borraron los datos del ensayo): que pueda inscribirse de nuevo.
+            if (j.optString("error") == "no-inscrito") context.dataStore.edit {
+                it.remove(AguinaldoCodigoKey)
+                it.remove(AguinaldoApodoKey)
+            }
+            return null
+        }
         val inv = j.optJSONObject("invitados")
         val lista = j.optJSONArray("invitadosLista")
         val mis = j.optJSONArray("misiones")
@@ -296,7 +322,7 @@ object Aguinaldo {
     /** Una mision cumplida (mezclar, Banda, letra, mezcla navidena, calificar). Solo si la persona esta inscrita. */
     suspend fun mision(context: Context, tipo: String) {
         runCatching {
-            if (!enCurso()) return
+            if (!enCursoSegunServidor()) return
             val p = context.dataStore.data.first()
             val id = p[AguinaldoIdKey] ?: return
             val secreto = p[AguinaldoSecretoKey] ?: return
@@ -305,12 +331,12 @@ object Aguinaldo {
         }
     }
 
-    /** Minutos escuchados por dia (dia de Colombia), desde el 16 de noviembre hasta hoy. */
+    /** Minutos escuchados por dia (dia de Colombia), desde el primer dia del concurso (segun el servidor) hasta hoy. */
     suspend fun minutosPorDia(database: MusicDatabase): Map<String, Int> {
         val hoy = LocalDate.now(ZONA)
         val ultimo = if (hoy.isAfter(FIN)) FIN else hoy
         val resultado = LinkedHashMap<String, Int>()
-        var dia = maxOf(INICIO, ultimo.minusDays(6))
+        var dia = maxOf(inicioEnServidor ?: INICIO, ultimo.minusDays(6))
         while (!dia.isAfter(ultimo)) {
             val desde = dia.atStartOfDay(ZONA).toInstant().toEpochMilli()
             val hasta = dia.plusDays(1).atStartOfDay(ZONA).toInstant().toEpochMilli() - 1
@@ -327,7 +353,7 @@ object Aguinaldo {
      */
     suspend fun sincronizar(context: Context, database: MusicDatabase, forzar: Boolean = false) {
         runCatching {
-            if (!enCurso()) return
+            if (!enCursoSegunServidor()) return
             candado.withLock {
                 val p = context.dataStore.data.first()
                 val inscrito = p[AguinaldoCodigoKey] != null
