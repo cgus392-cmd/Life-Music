@@ -83,3 +83,24 @@ código. Antes de ir al público, **lo revisan los beta testers en la Sala de co
 4. ¿Le sirven las fechas del punto 2?
 5. ¿Quién puede participar: cualquiera con la app o solo el círculo que CG invite? ¿Hace falta ser mayor de 18?
 6. ¿Cómo se llama el concurso para el público? (el nombre y la imagen los propone Diseño)
+
+## 7. Avance (cada agente anota aquí lo que hizo)
+
+- **14-11, Claude:** B2 empezado.
+  - **Tablas:** `comunidad/concurso-navideno.sql` (commit 522b66a3, probado en SQLite local, **sin aplicar** en la D1
+    remota). Son `nav_etapas`, `nav_participantes`, `nav_invitaciones`, `nav_puntos` y `nav_escucha`.
+  - **Lo que sigue en B2:** los endpoints en `comunidad/src/index.js`, con el mismo estilo de las rutas de
+    prerregistro y calificar:
+    - `POST /concurso/inscribirse`: con id, secreto, apodo, nombre, correo, mayor_de_edad y aparato_hash. Devuelve el
+      código.
+    - `GET /concurso/estado`: etapas, tabla pública por etapa (apodo y puntos) y participantes.
+    - `POST /concurso/mi-estado`: con id y secreto. Devuelve mis puntos por etapa, mis invitados (activos y en
+      espera) y mi etapa.
+    - `POST /concurso/invitacion`: con aparato_hash y código. Lo confirma el teléfono nuevo.
+    - `POST /concurso/escucha`: minutos por día del participante, y también del invitado, para que su invitación se
+      active.
+    - `POST /concurso/evento`: misiones.
+    - **El cierre de cada etapa:** al pasar `hasta`, quedan los N mejores por puntos de esa etapa (empate: quien llegó
+      primero). Se calcula al pedir el estado o con un cron gratis del Worker.
+  - Agregar pruebas como las de `equipo/test/logica.test.mjs` (`node --test`), con la lógica pura en un archivo
+    aparte.
