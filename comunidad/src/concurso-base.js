@@ -171,7 +171,19 @@ async function miEstado(request, env, h) {
        from nav_invitaciones where codigo = ?1 and anulada = 0`,
   ).bind(p.codigo).first();
   const porEtapa = Object.fromEntries(mios.results.map((r) => [r.etapa, r.puntos]));
+  // Cada invitado, sin nombre (la app solo pinta su bombillo): cuanto lleva para el anillo de «en camino».
+  const deInvitados = await env.DB.prepare(
+    `select i.activa_en as activa, coalesce(sum(e.minutos), 0) as minutos, count(e.dia) as dias
+       from nav_invitaciones i left join nav_escucha e on e.participante = 'inv:' || i.aparato_hash and e.minutos > 0
+      where i.codigo = ?1 and i.anulada = 0 group by i.aparato_hash order by i.confirmada_en`,
+  ).bind(p.codigo).all();
+  // Las misiones ya cumplidas en esta ronda (calificar cuenta en cualquier ronda).
+  const hechas = await env.DB.prepare(
+    "select distinct tipo from nav_puntos where participante = ?1 and ((etapa = ?2 and tipo in ('mezcla','banda','letra','navidena')) or tipo = 'calificar')",
+  ).bind(p.id, etapa).all();
   return h.json({
+    invitadosLista: deInvitados.results.map((r) => ({ activo: !!r.activa, minutos: Math.min(r.minutos, 30), dias: Math.min(r.dias, 2) })),
+    misiones: hechas.results.map((r) => r.tipo),
     ok: true,
     apodo: p.apodo,
     codigo: p.codigo,
