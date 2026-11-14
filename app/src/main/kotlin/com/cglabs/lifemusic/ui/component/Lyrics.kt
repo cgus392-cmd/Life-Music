@@ -2395,6 +2395,11 @@ fun Lyrics(
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
                                     context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.share_lyrics)))
+                                    // 2.1.1 · Mision del Aguinaldo: compartir una letra en tu estado.
+                                    val appContext = context.applicationContext
+                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                        com.cglabs.lifemusic.aguinaldo.Aguinaldo.mision(appContext, com.cglabs.lifemusic.aguinaldo.Aguinaldo.MISION_LETRA)
+                                    }
                                 } catch (e: Exception) {
                                     Toast.makeText(context, context.getString(R.string.failed_to_create_image, e.message), Toast.LENGTH_SHORT).show()
                                 } finally {

@@ -1163,6 +1163,19 @@ val GuiasVistasKey = stringSetPreferencesKey("guiasVistas")
 /** 2.1.x · Canciones cuya letra eligio o edito la persona a mano: la eleccion automatica nunca las toca. */
 val LetrasElegidasAManoKey = stringSetPreferencesKey("letrasElegidasAMano")
 
+// 2.1.1 · El Aguinaldo de Life Music (concurso navideño). Ficha: docs/versiones/2.1.1/concurso-navideno.md.
+/** El id y el secreto de este telefono SOLO para el Aguinaldo: con el secreto, solo este telefono suma. */
+val AguinaldoIdKey = stringPreferencesKey("aguinaldoId")
+val AguinaldoSecretoKey = stringPreferencesKey("aguinaldoSecreto")
+/** El codigo propio (lifemusic.app/i/CODIGO): existe solo si la persona se inscribio. */
+val AguinaldoCodigoKey = stringPreferencesKey("aguinaldoCodigo")
+val AguinaldoApodoKey = stringPreferencesKey("aguinaldoApodo")
+/** Esta instalacion empezo de cero (primer arranque de la app): solo asi puede ser invitada. */
+val AguinaldoNuevoKey = booleanPreferencesKey("aguinaldoNuevo")
+/** La invitacion: "" sin decidir, "confirmada:CODIGO" o "no" (dijo «No, gracias»). */
+val AguinaldoInvitacionKey = stringPreferencesKey("aguinaldoInvitacion")
+val AguinaldoUltimoEnvioKey = longPreferencesKey("aguinaldoUltimoEnvio")
+
 /** El estilo de Nova: «calida» (de fabrica), «energica», «breve» o «curiosa». */
 val NovaEstiloKey = stringPreferencesKey("novaEstilo")
 

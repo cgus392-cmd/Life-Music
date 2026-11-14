@@ -97,8 +97,14 @@ fun EnVivoScreen(navController: NavController, codigo: String) {
     LaunchedEffect(codigo) {
         val yo = Bandas.yo(contexto)
         if (!(manager.banda?.codigo == codigo && manager.isInRoom)) Bandas.entrarEnVivo(manager, codigo, yo)
+        var misionBanda = false
         while (true) {
             Bandas.ver(contexto, codigo).onSuccess { vista = it }
+            // 2.1.1 · Mision del Aguinaldo: escuchar juntos en una Banda (dos o mas personas en vivo).
+            if (!misionBanda && (vista?.miembros?.size ?: 0) >= 2) {
+                misionBanda = true
+                com.cglabs.lifemusic.aguinaldo.Aguinaldo.mision(contexto.applicationContext, com.cglabs.lifemusic.aguinaldo.Aguinaldo.MISION_BANDA)
+            }
             delay(20_000)
         }
     }

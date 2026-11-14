@@ -957,7 +957,11 @@ class MainActivity : ComponentActivity() {
                 // actualizacion, como si el usuario no la hubiera visto ya.
                 LaunchedEffect(lastOpenedVersionCode) {
                     when {
-                        lastOpenedVersionCode < 0 -> showWelcomeDialog = true
+                        lastOpenedVersionCode < 0 -> {
+                            showWelcomeDialog = true
+                            // 2.1.1 · Instalacion nueva: este telefono puede confirmar una invitacion del Aguinaldo.
+                            com.cglabs.lifemusic.aguinaldo.Aguinaldo.marcarInstalacionNueva(this@MainActivity)
+                        }
                         lastOpenedVersionCode < BuildConfig.VERSION_CODE -> {
                             if (com.cglabs.lifemusic.ui.screens.recorrido.Recorrido.hayPara(BuildConfig.VERSION_CODE, lastOpenedVersionCode)) abrirRecorrido = true
                             else if (Boletines.para(BuildConfig.VERSION_CODE) != null) mostrarBoletin = true
@@ -981,6 +985,8 @@ class MainActivity : ComponentActivity() {
                 // registro esta llamada no hace nada, ni toca la red.
                 LaunchedEffect(Unit) {
                     com.cglabs.lifemusic.concurso.ConcursoRepository.sincronizar(this@MainActivity, database)
+                    // 2.1.1 · El Aguinaldo: al abrir, manda los minutos (si esta inscrito o fue invitado).
+                    com.cglabs.lifemusic.aguinaldo.Aguinaldo.sincronizar(this@MainActivity, database, forzar = true)
                 }
 
                 // 1.3.1: «¿Te gusta Life Music?». Nunca al abrir ni en la misma sesion
@@ -1168,6 +1174,12 @@ class MainActivity : ComponentActivity() {
                                             // prendida en Ajustes; nada mas suyo en la barra.
                                             val novaEnBarra by rememberPreference(com.cglabs.lifemusic.constants.NovaActivaKey, defaultValue = false)
                                             if (novaEnBarra) com.cglabs.lifemusic.ui.component.NovaBotonEstrella()
+                                            // 2.1.1 · El Aguinaldo: el bombillo abre el concurso navideño mientras dura.
+                                            if (com.cglabs.lifemusic.aguinaldo.Aguinaldo.visible()) {
+                                                IconButton(onClick = { navController.navigate("aguinaldo") }) {
+                                                    Icon(painterResource(R.drawable.lightbulb), contentDescription = "El Aguinaldo de Life Music", tint = androidx.compose.ui.graphics.Color(0xFFFFB547))
+                                                }
+                                            }
                                           if (!auroraActiva) {
                                                 // 1.3.1: la copa del prerregistro del nuevo concurso, desde
                                                 // que el servidor lo abre. Se refresca cada vez que se ve Inicio.
@@ -1694,6 +1706,11 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    // 2.1.1 · El Aguinaldo: «¿Te invitó alguien?» en una instalación nueva, después de la bienvenida.
+                    if (!showWelcomeDialog && !abrirRecorrido && !mostrarLoNuevo) {
+                        com.cglabs.lifemusic.aguinaldo.InvitacionAguinaldo()
+                    }
+
                     if (mostrarBoletin) {
                         Boletines.para(BuildConfig.VERSION_CODE)?.let { boletin ->
                             BoletinDeVersionDialog(
@@ -1756,6 +1773,14 @@ class MainActivity : ComponentActivity() {
         com.cglabs.lifemusic.cast.EnlaceTvPendiente.desdeUri(uri)?.let { codigo ->
             intent.data = null
             com.cglabs.lifemusic.cast.EnlaceTvPendiente.codigo.value = codigo
+            return
+        }
+
+        // 2.1.1 · El link del Aguinaldo (lifemusic.app/i/CODIGO): guarda el codigo para la invitacion y abre el concurso.
+        com.cglabs.lifemusic.aguinaldo.Aguinaldo.codigoDeEnlace(uri)?.let { codigo ->
+            intent.data = null
+            com.cglabs.lifemusic.aguinaldo.Aguinaldo.codigoPendiente.value = codigo
+            navController.navigate("aguinaldo")
             return
         }
 

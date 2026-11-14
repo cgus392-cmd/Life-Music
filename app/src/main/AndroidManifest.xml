@@ -137,6 +137,8 @@
                 <data android:pathPrefix="/tv/enlazar" />
                 <!-- 2.0 · Bandas: el QR de la banda (lifemusic.app/banda/CODIGO). -->
                 <data android:pathPrefix="/banda/" />
+                <!-- 2.1.1 · El Aguinaldo: el link de invitacion (lifemusic.app/i/CODIGO). -->
+                <data android:pathPrefix="/i/" />
             </intent-filter>
 
             <!-- El mismo enlace por esquema propio: el boton de la pagina del QR si el App Link no se verifico. -->

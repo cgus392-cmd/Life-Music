@@ -1276,6 +1276,8 @@ class MusicService :
                 tic++
                 if (tic % 20 == 0) refrescarProgresoReto()
                 if (tic % 600 == 0 && sonando) {
+                    // 2.1.1 · El Aguinaldo: los minutos de hoy (ya con su propio limite de 2 min entre envios).
+                    com.cglabs.lifemusic.aguinaldo.Aguinaldo.sincronizar(this@MusicService, database)
                     try {
                         com.cglabs.lifemusic.concurso.ConcursoRepository.sincronizar(this@MusicService, database)
                     } catch (e: Exception) {
@@ -4190,6 +4192,7 @@ class MusicService :
             scope.launch {
                 delay(1_500)
                 refrescarProgresoReto(reiniciarEnCurso = true)
+                com.cglabs.lifemusic.aguinaldo.Aguinaldo.sincronizar(this@MusicService, database)
                 try {
                     com.cglabs.lifemusic.concurso.ConcursoRepository.sincronizar(this@MusicService, database)
                 } catch (e: Exception) {

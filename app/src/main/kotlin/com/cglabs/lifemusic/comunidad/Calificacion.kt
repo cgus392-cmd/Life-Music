@@ -78,6 +78,8 @@ object Calificacion {
         }
         val ok = ComunidadApi.calificar(id, estrellas.coerceIn(1, 5), comentario?.trim()?.take(MAX_COMENTARIO))
         if (ok) context.dataStore.edit { it[CalificacionEstrellasKey] = estrellas.coerceIn(1, 5) }
+        // 2.1.1 · Mision del Aguinaldo: calificar la app (una vez en todo el concurso; el servidor lo controla).
+        if (ok) com.cglabs.lifemusic.aguinaldo.Aguinaldo.mision(context, com.cglabs.lifemusic.aguinaldo.Aguinaldo.MISION_CALIFICAR)
         return ok
     }
 }

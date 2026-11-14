@@ -179,6 +179,11 @@ fun NavGraphBuilder.navigationBuilder(
         com.cglabs.lifemusic.ui.screens.bandas.EnVivoScreen(navController, entrada.arguments?.getString("codigo").orEmpty())
     }
 
+    // 2.1.1 · El Aguinaldo de Life Music (concurso navideño).
+    composable("aguinaldo") {
+        com.cglabs.lifemusic.aguinaldo.AguinaldoScreen(navController)
+    }
+
     composable("concurso") {
         com.cglabs.lifemusic.concurso.ConcursoScreen(navController, scrollBehavior)
     }

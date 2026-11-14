@@ -1,5 +1,6 @@
 package com.cglabs.lifemusic.ui.screens.mixed
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -141,6 +142,11 @@ fun MixedAnalizandoScreen(navController: NavController) {
         if (!arrancada) {
             arrancada = true
             conexion.service.mixedEditor.value = true
+            // 2.1.1 · Mision del Aguinaldo: mezclar una lista con el Mixed Editor.
+            val appContext = contexto.applicationContext
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                com.cglabs.lifemusic.aguinaldo.Aguinaldo.mision(appContext, com.cglabs.lifemusic.aguinaldo.Aguinaldo.MISION_MEZCLA)
+            }
             android.widget.Toast.makeText(contexto, contexto.getString(R.string.mixed_activado), android.widget.Toast.LENGTH_LONG).show()
             conexion.playQueue(ListQueue(title = titulo, items = canciones))
             navController.navigateUp()
