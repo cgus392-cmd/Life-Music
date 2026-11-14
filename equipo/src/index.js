@@ -814,6 +814,20 @@ async function enrutar(ctx) {
     await anotar(ctx, yo.id, "resena", `Camilo ${que} una reseña de la web.`);
     return respuesta(ctx, { ok: true });
   }
+  // 2.1.1 · El Aguinaldo: CG sube a mano las luces de la comunidad (pedido del 14-11); nunca bajan. La app muestra
+  // el mayor entre las descargas de GitHub y este numero, y siempre como «luces», nunca como «descargas».
+  if (m === "POST" && r0 === "aguinaldo" && r1 === "luces") {
+    if (!env.COMUNIDAD) return error(ctx, "sin-comunidad", 503);
+    const c = await leerCuerpo(ctx);
+    const valor = c && Number.isInteger(c.valor) ? c.valor : -1;
+    if (valor < 0 || valor > 100000) return error(ctx, "valor");
+    const fila = await env.COMUNIDAD.prepare("select valor from config where clave = 'aguinaldo_luces'").first();
+    const antes = fila ? parseInt(fila.valor, 10) || 0 : 0;
+    if (valor <= antes) return error(ctx, "solo-sube", 409, { antes });
+    await env.COMUNIDAD.prepare("insert or replace into config (clave, valor) values ('aguinaldo_luces', ?)").bind(String(valor)).run();
+    await anotar(ctx, yo.id, "aguinaldo", `Camilo subió las luces del Aguinaldo a ${valor}.`);
+    return respuesta(ctx, { ok: true, valor });
+  }
   // El interruptor «Equipo y contratacion»: vuelve a mostrar pases, acta y jornada.
   if (m === "POST" && r0 === "contratacion") {
     const c = await leerCuerpo(ctx);

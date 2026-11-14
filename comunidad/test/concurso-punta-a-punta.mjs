@@ -1,5 +1,6 @@
 // Prueba de punta a punta del Concurso navideño. Se corre con el Worker local: `npx wrangler dev --local --port 8799` (desde comunidad/,
-// con schema.sql y concurso-navideno.sql aplicados con --local y las fechas de nav_etapas movidas a hoy). Luego: node test/concurso-punta-a-punta.mjs
+// con schema.sql y concurso-navideno.sql aplicados con --local, las fechas de nav_etapas movidas a hoy y las tablas nav_* vacías).
+// Luego: node test/concurso-punta-a-punta.mjs
 import { createHash, randomUUID } from "node:crypto";
 const B = "http://127.0.0.1:8799";
 const post = async (r, cuerpo) => (await fetch(B + r, { method: "POST", body: JSON.stringify(cuerpo) })).json();

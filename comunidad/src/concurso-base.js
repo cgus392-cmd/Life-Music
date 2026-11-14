@@ -11,6 +11,37 @@ const ORDEN = ["ronda1", "semifinal", "final"];
 const HEX64 = /^[0-9a-f]{64}$/;
 const CODIGO = /^[2-9A-HJ-NP-Z]{6}$/;
 const LINK = "https://lifemusic.app/i/";
+const RELEASES = "https://api.github.com/repos/cgus392-cmd/Life-Music/releases?per_page=40";
+
+/** Descargas de todos los APK en GitHub, guardadas 10 minutos (sin clave, GitHub deja 60 consultas por hora). */
+async function descargasDeGitHub() {
+  const llave = new Request("https://lifemusic-comunidad.cache/descargas");
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const guardado = cache && (await cache.match(llave));
+  if (guardado) return (await guardado.json()).total;
+  try {
+    const r = await fetch(RELEASES, {
+      signal: AbortSignal.timeout(6000),
+      headers: { "user-agent": "lifemusic-comunidad", accept: "application/vnd.github+json" },
+    });
+    if (!r.ok) return 0;
+    const total = (await r.json()).reduce((s, rel) => s + (rel.assets || []).reduce((x, a) => x + (a.download_count || 0), 0), 0);
+    if (cache) await cache.put(llave, new Response(JSON.stringify({ total }), { headers: { "cache-control": "max-age=600" } }));
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Las luces de la comunidad (la guirnalda de la portada): el mayor entre las descargas reales y el numero que CG sube
+ * a mano desde la Sala (config 'aguinaldo_luces'). Se muestran como «luces», nunca como «descargas».
+ */
+async function lucesDeLaComunidad(env) {
+  const cfg = await env.DB.prepare("select clave, valor from config where clave in ('aguinaldo_luces', 'aguinaldo_meta')").all();
+  const v = Object.fromEntries(cfg.results.map((f) => [f.clave, parseInt(f.valor, 10) || 0]));
+  return { luces: Math.max(v.aguinaldo_luces || 0, await descargasDeGitHub()), meta: v.aguinaldo_meta || 10000 };
+}
 
 async function etapas(env) {
   const { results } = await env.DB.prepare("select id, orden, desde, hasta, pasan from nav_etapas order by orden").all();
@@ -66,7 +97,10 @@ async function estadoPublico(env) {
   if (vivos) filas = filas.filter((f) => vivos.has(f.id));
   const tabla = ordenar(filas).slice(0, 50).map((f, i) => ({ puesto: i + 1, apodo: f.apodo, puntos: f.puntos }));
   const n = await env.DB.prepare("select count(*) as n from nav_participantes where descalificado = 0").first();
+  const comunidad = await lucesDeLaComunidad(env);
   return {
+    luces: comunidad.luces,
+    metaLuces: comunidad.meta,
     etapas: lista.map(({ id, desde, hasta, pasan }) => ({ id, desde, hasta, pasan })),
     actual: e ? e.id : termino ? "terminado" : "antes",
     tablaDe: etapa,
