@@ -151,3 +151,27 @@ código. Antes de ir al público, **lo revisan los beta testers en la Sala de co
     - **Siempre se dice «luces», nunca «descargas»**, en la app, la web y las piezas.
   - **Falta en B5:** el control en la página de la Sala (`web/equipo`), un campo «Subir luces» que llama esa ruta,
     junto a los medidores. Por ahora se puede usar con la sesión del dueño.
+- **14-11, Claude: B3 primera versión (2.1.1-prueba.2, commit 4c85caf9), instalada en el S25 y arranca sin cierres.**
+  - **Código:** `app/.../aguinaldo/`:
+    - `Aguinaldo.kt`: el servidor, las claves, la huella del aparato, los minutos por día de Colombia y las misiones;
+    - `PiezasAguinaldo.kt`: el bombillo prendido, apagado o en camino, la guirnalda, el regalo y el trazo del árbol;
+    - `AguinaldoScreen.kt`;
+    - `InvitacionAguinaldo.kt`.
+  - **Pedido de CG:** todo con **Material You**. Solo las luces (ámbar, rojo y verde) tienen color fijo.
+  - **Ganchos:**
+    - **minutos:** al abrir la app (MainActivity) y mientras suena (MusicService, cada 10 min y al terminar cada
+      canción), con un máximo de un envío cada 2 min;
+    - **misiones:** Mixed Editor (`MixedEditor.kt`), Banda en vivo con 2 personas o más (`EnVivoScreen.kt`),
+      compartir letra (`Lyrics.kt`) y calificar (`Calificacion.kt`);
+    - **instalación nueva:** se marca al ver la bienvenida;
+    - **App Link:** `/i/` en el manifiesto;
+    - **entrada:** el bombillo ámbar en la barra de Inicio mientras `Aguinaldo.visible()`.
+  - **Falta en B3:**
+    - la misión «mezcla navideña», que necesita la lista de CG (su id) para detectar cuando se termina;
+    - la nieve de fondo;
+    - el «tirón» del bombillo al prenderse;
+    - pulir el árbol con la maqueta (`fuente/piezas.js`);
+    - probarlo todo con el servidor publicado.
+  - **Para probar de verdad hay que publicar B2**, con el «publica» de CG. Como la inscripción abre el lunes 16, para
+    que CG y los beta testers prueben antes se puede abrir la inscripción hoy en `nav_etapas` y borrar los datos de
+    prueba el domingo por la noche (`delete from nav_participantes; ...`).
