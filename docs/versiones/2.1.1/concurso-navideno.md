@@ -1,0 +1,85 @@
+# Concurso navideño de Life Music (2.1.1) — bases y plan técnico
+
+Estado: **fase 2 (planteamiento)**, escrito el 14-11-2026 con las decisiones de CG del mismo día. Todavía no hay
+código. Antes de ir al público, **lo revisan los beta testers en la Sala de control** (`lifemusic.app/equipo`).
+
+## 1. Decisiones de CG (no se discuten)
+
+- **El último concurso del año.** Después, Life Music queda en pausa, no retirado.
+- **Duración: 12 a 15 días como máximo.** «Hasta el 21 de diciembre es demasiado; la gente también tiene que comprar
+  ropa».
+- **Mecánica:** misiones, y escuchar música también suma puntos.
+- **Formato:** eliminatorias. Quien no alcanza el corte de cada ronda queda fuera, hasta una **final de 4**.
+- **Lo más importante: los links de invitación.** Cada participante tiene su link propio con un código; quien baja la
+  app por ese link confirma el código al abrirla. La meta del proyecto es llegar a **unas 10.000 descargas**.
+- **Premios** (los paga CG de su bolsillo, sin patrocinio comercial):
+  - 1.º: AirPods Pro 3 originales (**por confirmar si es uno o dos pares**);
+  - 2.º: un carrito de SHEIN o una tarjeta de regalo universal (**falta el valor**);
+  - 3.º: 100.000 COP (**falta cómo se paga**).
+- **Coljuegos: CG pidió no tocar el tema.** Es un círculo cerrado y sin beneficio comercial.
+
+## 2. Calendario propuesto (14 días; falta el sí de CG)
+
+| Etapa | Fechas | Días | Quién pasa |
+|---|---|---|---|
+| Inscripción | 24–25 nov | 2 | Todos reciben su link y **ya pueden invitar** (esas invitaciones cuentan en la ronda 1) |
+| Ronda 1 | 26–29 nov | 4 | La mitad de arriba, con un máximo de 8 |
+| Semifinal | 30 nov–3 dic | 4 | Los 4 mejores |
+| **Final** | 4–7 dic | 4 | 1.º, 2.º y 3.º por puntos de la final |
+| Ganadores | 8 dic | — | Anuncio en la app, la web y redes. Los premios se entregan antes del 15 dic |
+
+- **Cada ronda arranca de cero:** clasifica con los puntos de esa ronda, y la tabla general queda solo para mostrar.
+- **Empates:** gana quien llegó primero a ese puntaje.
+- **Antes, alrededor del 14 al 23 nov:** construir, pruebas de CG y revisión de los beta testers.
+
+## 3. Puntos
+
+| Acción | Puntos | Tope | Cómo se verifica |
+|---|---|---|---|
+| **Invitado activo** | **50** | Sin tope | Teléfono nuevo + el código confirmado + 30 min escuchados en 2 días distintos |
+| Escuchar música | 1 cada 10 min | 30 al día | Minutos reales de reproducción, como en el reto de septiembre (`concurso/`) |
+| Mezclar una lista con el Mixed Editor | 15 | 1 por ronda | Evento al empezar una mezcla con `mixedEditor` prendido |
+| Escuchar juntos en una Banda | 15 | 1 por ronda | Evento de Bandas (sesión con 2 o más personas) |
+| Compartir una letra en tu estado | 10 | 1 por ronda | Evento al compartir la imagen vertical de la letra |
+| Escuchar la «mezcla navideña» completa | 10 | 1 por ronda | Lista navideña que arma CG; cuenta al terminarla |
+| Reportar un error real | 20 | 3 en total | CG lo valida en la Sala |
+| Calificar la app en `lifemusic.app/calificar` | 10 | 1 en todo el concurso | La reseña queda ligada al código |
+
+## 4. Las invitaciones, de punta a punta
+
+1. **El link:** `lifemusic.app/i/CODIGO` (código corto, por ejemplo `CAMI42`). La página dice «X te invita a Life
+   Music», ofrece el APK de su teléfono (`/apk-arm64`, etc.) y **copia el código al portapapeles**.
+2. **El primer arranque** de la app (instalación nueva): en la bienvenida sale «¿Te invitó alguien?» con el código ya
+   puesto si está en el portapapeles. Un toque y se confirma.
+3. **El enlace directo:** la página tiene «Ya la instalé: abrir Life Music» → `lifemusic.app/i/CODIGO` como App Link
+   (como el QR del TV) → la app abre con el código.
+4. **¿Por qué hay que confirmar?** Android no le dice a una app de qué link la bajaron; eso solo pasa en la Play Store
+   (install referrer), y Life Music se publica en GitHub.
+5. **Antitrampa:**
+   - un teléfono = una invitación, con una huella del aparato hecha con sha256;
+   - no puedes invitarte a ti mismo;
+   - el invitado tiene que ser **nuevo**, sin instalación previa de Life Music en ese aparato;
+   - cuenta como **activo** solo después de 30 min escuchados en 2 días distintos;
+   - los emuladores no cuentan;
+   - CG puede anular invitaciones y descalificar desde la Sala.
+
+## 5. Lo que hay que construir (por bloques, en orden)
+
+| Bloque | Qué | Dónde |
+|---|---|---|
+| **B1 · Bases** | Este documento convertido en bases cortas y claras para el público, con privacidad (Ley 1581) y qué es trampa | `docs/versiones/2.1.1/` y la web |
+| **B2 · Servidor** | Tablas: participantes, invitaciones, eventos de puntos, rondas. Endpoints: inscribirse, mi estado, confirmar invitación, reportar minutos y eventos, tabla pública | Worker `comunidad/` (Cloudflare D1, gratis). Reusar la idea de `supabase/concurso.sql` (minutos con tope y secreto por teléfono) |
+| **B3 · App 2.1.1** | Pantalla del concurso (reusar `concurso/ConcursoScreen.kt`, `TrofeoReto.kt` y `MarcadorDePuesto.kt`), «Mi link», «¿Te invitaron?» en la bienvenida, los eventos de las misiones y el App Link `/i/` | `app/src/main/kotlin/com/cglabs/lifemusic/concurso/` |
+| **B4 · Web** | Página `/i/CODIGO`, tabla pública y bases | `web/` (Pages) |
+| **B5 · Sala de control** | CG ve los participantes, valida los reportes, anula invitaciones y descalifica | `equipo/` + `web/equipo` |
+| **B6 · Piezas** | Imagen, video y comunicado, solo con la orden de CG | Sesión «Life Music · Diseño y marca» |
+| **B7 · Pruebas** | CG en el S25 + los beta testers en la Sala, y después el ritual de la 2.1.1 con el «publica» | — |
+
+## 6. Preguntas abiertas para CG
+
+1. ¿El primer premio es un par o dos pares de AirPods Pro 3?
+2. ¿Cuál es el valor del carrito de SHEIN o de la tarjeta?
+3. ¿Cómo se paga el tercer premio?
+4. ¿Le sirven las fechas del punto 2?
+5. ¿Quién puede participar: cualquiera con la app o solo el círculo que CG invite? ¿Hace falta ser mayor de 18?
+6. ¿Cómo se llama el concurso para el público? (el nombre y la imagen los propone Diseño)
