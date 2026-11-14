@@ -55,6 +55,15 @@
     estado: "Ese estado no existe.",
     capa: "Elige una de las cuatro capas.",
   };
+  Object.assign(ERRORES, {
+    autoriza: "Marca la autorización para poder enviar tus datos.", mayor: "Di si eres mayor de edad.", "tipo-id": "Elige el tipo de documento.",
+    "numero-id": "Revisa el número de documento.", titular: "Escribe a nombre de quién está la cuenta o la llave.", metodo: "Elige cómo recibes el pago.",
+    banco: "Escribe el banco.", "llave-tipo": "Elige el tipo de llave.", llave: "Escribe tu llave.", "tipo-cuenta": "Elige el tipo de cuenta.",
+    cuenta: "Revisa el número de cuenta (solo números).", formato: "El certificado tiene que ser PDF, JPG o PNG.", tamano: "El certificado pesa más de 3 MB.",
+    "ya-aprobado": "Tus datos ya están verificados: si algo cambió, habla con Camilo.", "primero-datos": "Primero envía tus datos.",
+    "no-aplica": "El certificado no aplica para menores de edad.", texto: "Escribe un poco más.", demasiadas: "Ya enviaste muchas por hoy. Sigue mañana.",
+    monto: "Revisa el monto.", moneda: "Elige la moneda.", fecha: "Revisa el día y la hora.", "a-nombre": "Escribe a nombre de quién va.",
+  });
   async function api(metodo, ruta, cuerpo) {
     let r;
     try {
@@ -178,6 +187,13 @@
       api("GET", "/medidores").then((d) => (S.med = d)).catch(() => (S.med = null)).then(repintar);
       api("GET", "/monitoreo").then((d) => (S.mon = d)).catch(() => (S.mon = null)).then(repintar);
       api("GET", "/aguinaldo").then((d) => (S.agui = d)).catch(() => (S.agui = null)).then(repintar);
+      api("GET", "/pagos").then((d) => (S.pagos = d)).catch(() => (S.pagos = null)).then(repintar);
+      api("GET", "/sugerencias").then((d) => (S.sug = d)).catch(() => (S.sug = null)).then(repintar);
+    }
+    // 2.1.1 · Cada persona del equipo: su pago de apoyo y sus sugerencias.
+    if (!esDuenio() && !S.yo.requisito && (S.vista === "hoja" || S.vista === "cabina")) {
+      tareas.push(api("GET", "/pago").then((d) => (S.pago = d)).catch(() => (S.pago = null)));
+      tareas.push(api("GET", "/sugerencias").then((d) => (S.sug = d)).catch(() => (S.sug = null)));
     }
     if (S.vista === "cabina" || (S.vista === "duenio" && S.pestana !== "sala")) {
       tareas.push(api("GET", "/cabina").then((d) => (S.cabina = d)));
@@ -683,7 +699,7 @@
       ${bloqueMonitoreo("s7")}${ops ? bloqueConcurso("s5") : bloqueIncidencias("s5")}
       ${ops ? bloqueIncidencias("s7") : ""}${ops ? bloqueRevision("s5") : ""}</div>`;
     const sesion = h`<div class="cabina">${bloqueSesion()}
-      <div class="col-der">${bloqueNotas()}${bloqueConexiones()}${esDuenio() ? "" : bloquePase()}${esDuenio() ? "" : bloqueDatos()}</div></div>`;
+      <div class="col-der">${esDuenio() ? "" : bloquePagoMio()}${esDuenio() ? "" : bloqueSugerir()}${bloqueNotas()}${bloqueConexiones()}${esDuenio() ? "" : bloquePase()}${esDuenio() ? "" : bloqueDatos()}</div></div>`;
     return h`${tope(esDuenio() ? "Producción" : "Cabina")}<div class="marco ${abierta() ? "" : "fuera-del-aire"}">${llamado()}
       ${p.rol === "operaciones" ? h`${operacion}<div class="espacio"></div>${sesion}` : h`${sesion}<div class="espacio"></div>${operacion}`}</div>`;
   }
@@ -800,7 +816,7 @@
   const FRENTE_COLOR = { app: "c-e", tv: "c-a", carro: "c-b", web: "c-c", diseno: "c-d" };
   const COLOR_GENTE = ["c-a", "c-b", "c-e", "c-d"];
   const ESTADO_FRENTE = { "en-marcha": "en marcha", "espera-cg": "espera a CG", "en-pausa": "en pausa", lista: "lista" };
-  const REQUIERE = { tv: "Necesitas un TV con Chromecast o una pantalla para transmitir.", descargada: "Necesitas una canción descargada con letra por línea.", carro: "Necesitas el radio del carro." };
+  const REQUIERE = { tv: "Necesitas un TV con Chromecast o una pantalla para transmitir.", descargada: "Necesitas una canción descargada con letra por línea.", carro: "Necesitas el radio del carro.", "otro-telefono": "Necesitas otro Android que nunca haya tenido Life Music.", banda: "Necesitas a otra persona con Life Music para la Banda." };
   const nombreToma = (t) => `prueba.${t.numero}`;
   const horaCorta = (ms) => fmt({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms);
   const diaMes = (ms) => fmt({ day: "2-digit", month: "short" }).format(ms).replace(".", "").toUpperCase();
@@ -907,6 +923,8 @@
       ${bloqueCinta()}
       <div class="fila-2">${bloqueBitacoraSala()}${bloqueContratacion()}</div>
       ${bloqueAguinaldo()}
+      ${bloquePagos()}
+      ${bloqueSugerenciasDuenio()}
       ${bloqueResenas()}
       <div class="pie-sala"><span>Sin analítica · una sola cookie de sesión · política de datos (Ley 1581)</span>
         <nav><button data-ir="politica">Política de datos</button><button data-accion="codigo-aparato">Enlazar otro aparato</button><button data-accion="salir">Salir</button></nav></div>
@@ -1052,7 +1070,7 @@
       <div class="r-acciones">${x.estado === "pendiente" ? h`${boton(x, "aprobada", "Publicar")}${boton(x, "oculta", "Ocultar")}`
         : h`<span class="estado ${x.estado === "aprobada" ? "ok" : "gris"}">${x.estado === "aprobada" ? "PUBLICADA" : "OCULTA"}</span>${boton(x, x.estado === "aprobada" ? "oculta" : "aprobada", x.estado === "aprobada" ? "Ocultar" : "Publicar")}`}</div></li>`;
     const c = r.cuenta || {};
-    return h`<section class="bloque" aria-label="Reseñas de la web"><div class="bloque-cab"><h2><span class="pz">7</span>Reseñas de la web <small>· lifemusic.app/calificar</small></h2>
+    return h`<section class="bloque" aria-label="Reseñas de la web"><div class="bloque-cab"><h2><span class="pz">9</span>Reseñas de la web <small>· lifemusic.app/calificar</small></h2>
         ${pend.length ? h`<span class="estado esp">${plural(pend.length, "POR REVISAR", "POR REVISAR")}</span>` : h`<span class="estado gris">AL DÍA</span>`}</div>
       ${r.lista.length ? h`<ul class="resenas">${r.lista.map(fila)}</ul>` : h`<div class="en-blanco"><p>Cuando alguien califique Life Music en la web, llega aquí. Sale en público solo si tú la publicas.</p></div>`}
       <p class="med-pie resenas-pie">${plural(c.aprobada || 0, "publicada", "publicadas")} · ${plural(c.oculta || 0, "oculta", "ocultas")} · aquí se ven las pendientes y lo que revisaste en la última semana.</p></section>`;
@@ -1092,6 +1110,121 @@
     </section>`;
   }
 
+  // ── 2.1.1 · Pagos de apoyo y sugerencias (pedido de CG, 14-11) ──
+  // La Sala no mueve plata: CG revisa los datos, programa el pago y lo marca enviado. Los datos van cifrados y se
+  // borran solos 30 dias despues del pago.
+  const NOMBRE_ID = { CC: "Cédula de ciudadanía", TI: "Tarjeta de identidad", CE: "Cédula de extranjería", PA: "Pasaporte", PPT: "Permiso por protección temporal" };
+  const NOMBRE_LLAVE = { celular: "Celular", cedula: "Cédula", correo: "Correo", alfanumerica: "Alfanumérica" };
+  const dinero = (n, mon) => new Intl.NumberFormat("es-CO", { style: "currency", currency: mon, minimumFractionDigits: mon === "COP" ? 0 : 2, maximumFractionDigits: mon === "COP" ? 0 : 2 }).format(n);
+  const fechaLarga = (ms) => fmt({ weekday: "long", day: "numeric", month: "long" }).format(ms);
+  const horaAmPm = (ms) => fmt({ hour: "numeric", minute: "2-digit", hour12: true }).format(ms);
+  const opciones = (o, sel) => Object.entries(o).map(([k, t]) => h`<option value="${k}" ${k === sel ? crudo("selected") : ""}>${t}</option>`);
+
+  function formPago() {
+    return h`<form class="pg-form" id="form-pago" autocomplete="off">
+      <fieldset class="pg-opciones"><legend>¿Eres mayor de edad?</legend>
+        <label><input type="radio" name="pg-mayor" value="si" checked> Sí</label><label><input type="radio" name="pg-mayor" value="no"> No</label></fieldset>
+      <div class="fila-campos">
+        <div class="campo"><label for="pg-tipo-id">Documento</label><select class="control" id="pg-tipo-id">${opciones(NOMBRE_ID, "CC")}</select></div>
+        <div class="campo"><label for="pg-numero-id">Número</label><input class="control" id="pg-numero-id" maxlength="20"></div></div>
+      <fieldset class="pg-opciones"><legend>¿Cómo recibes el pago?</legend>
+        <label><input type="radio" name="pg-metodo" value="llave" checked> Llave (Bre-B)</label><label><input type="radio" name="pg-metodo" value="cuenta"> Cuenta bancaria</label></fieldset>
+      <div class="fila-campos" data-pg="llave">
+        <div class="campo"><label for="pg-llave-tipo">Tipo de llave</label><select class="control" id="pg-llave-tipo">${opciones(NOMBRE_LLAVE, "celular")}</select></div>
+        <div class="campo"><label for="pg-llave">Llave</label><input class="control" id="pg-llave" maxlength="80"></div></div>
+      <div class="fila-campos" data-pg="cuenta" hidden>
+        <div class="campo"><label for="pg-tipo-cuenta">Tipo de cuenta</label><select class="control" id="pg-tipo-cuenta">${opciones({ ahorros: "Ahorros", corriente: "Corriente" }, "ahorros")}</select></div>
+        <div class="campo"><label for="pg-cuenta">Número de cuenta</label><input class="control" id="pg-cuenta" inputmode="numeric" maxlength="30"></div></div>
+      <div class="fila-campos">
+        <div class="campo"><label for="pg-banco">Banco (de la llave o la cuenta)</label><input class="control" id="pg-banco" maxlength="60"></div>
+        <div class="campo"><label for="pg-titular">A nombre de quién está</label><input class="control" id="pg-titular" maxlength="100"></div></div>
+      <div class="campo" data-pg="cert"><label for="pg-cert">Certificado bancario · PDF o foto, hasta 3 MB</label><input class="control" id="pg-cert" type="file" accept="application/pdf,image/jpeg,image/png"></div>
+      <label class="pg-casilla"><input type="checkbox" id="pg-autoriza"><span>Autorizo a CG LABS a usar estos datos solo para mi pago de apoyo. Se guardan cifrados y se borran solos 30 días después del pago.</span></label>
+      <button type="button" class="boton piloto" data-accion="pago-enviar">Enviar mis datos</button></form>`;
+  }
+
+  function bloquePagoMio() {
+    const g = S.pago;
+    if (!g) return "";
+    const d = g.datos;
+    const editar = !d || d.estado === "corregir" || (S.pagoEditar && d.estado !== "aprobado");
+    const estado = !d ? h`<span class="estado gris">SIN DATOS</span>` : d.estado === "aprobado" ? h`<span class="estado ok">DATOS VERIFICADOS</span>`
+      : d.estado === "corregir" ? h`<span class="estado mal">POR CORREGIR</span>` : h`<span class="estado esp">EN REVISIÓN</span>`;
+    const avisos = g.pagos.map((p) => p.estado === "pagado"
+      ? h`<div class="pg-aviso hecho"><b>Pago enviado · ${dinero(p.monto, p.moneda)}</b><p>CG LABS te envió tu pago de apoyo el ${fechaLarga(p.pagadoEn)}${p.aNombre ? `, a nombre de ${p.aNombre}` : ""}. ¡Gracias por tu apoyo!</p></div>`
+      : h`<div class="pg-aviso"><b>CG LABS aprobó tu pago de apoyo</b><p>Verificamos tus datos: completaste tu cargo. Te llegan <b>${dinero(p.monto, p.moneda)}</b> el ${fechaLarga(p.programadoEn)} a las ${horaAmPm(p.programadoEn)}${p.aNombre ? `, a nombre de ${p.aNombre}` : ""}.</p>${p.concepto ? h`<small>${p.concepto}</small>` : ""}</div>`);
+    const resumen = d && !editar ? h`<div class="pg-resumen"><p>${d.metodo === "llave" ? "Llave" : "Cuenta"} terminada en <b>${d.finales}</b>${d.mayor ? (d.certificado ? " · certificado enviado" : " · falta el certificado") : ""}.</p>
+        <p>${d.estado === "aprobado" ? (g.pagos.length ? "CG LABS verificó tus datos." : "CG LABS verificó tus datos. Cuando programe tu pago, lo verás aquí con la fecha y la hora.") : "CG LABS está revisando tus datos."} Se borran solos el ${fechaLarga(d.borrarEn)}.</p>
+        ${d.estado !== "aprobado" ? h`<button class="boton chico" data-accion="pago-editar">Cambiar mis datos</button>` : ""}</div>` : "";
+    return h`<section class="bloque" aria-label="Mi pago de apoyo"><div class="bloque-cab"><h2>Mi pago de apoyo</h2>${estado}</div>
+      ${avisos}
+      ${d && d.estado === "corregir" && d.motivo ? h`<div class="pg-aviso corregir"><b>CG LABS te pide corregir</b><p>${d.motivo}</p></div>` : ""}
+      ${editar ? h`${d ? "" : h`<p class="pg-intro">Llena tus datos para recibir tu pago de apoyo. Solo Camilo los ve.</p>`}${formPago()}` : resumen}</section>`;
+  }
+
+  function bloqueSugerir() {
+    const s = S.sug;
+    if (!s) return "";
+    return h`<section class="bloque" aria-label="Sugerencias"><div class="bloque-cab"><h2>Sugerencias</h2></div>
+      <div class="pg-form"><div class="campo"><label for="sug-texto">¿Qué mejorarías de Life Music o de la Sala?</label><textarea class="control" id="sug-texto" maxlength="1000"></textarea></div>
+        <button type="button" class="boton piloto" data-accion="sugerir">Enviar sugerencia</button></div>
+      ${s.lista.length ? h`<ul class="pg-lista">${s.lista.map((x) => h`<li><time>${diaMes(x.creada_en)} · ${horaCorta(x.creada_en)}</time><p>${x.texto}</p><small>${x.leida_en ? "Camilo ya la leyó" : "Enviada"}</small></li>`)}</ul>` : ""}</section>`;
+  }
+
+  function bloquePagos() {
+    const g = S.pagos;
+    if (!g) return "";
+    const ESTADO = { revision: ["esp", "EN REVISIÓN"], aprobado: ["ok", "DATOS APROBADOS"], corregir: ["mal", "POR CORREGIR"] };
+    const persona = (p) => {
+      const d = p.datos;
+      const [cls, txt] = d ? ESTADO[d.estado] || ["gris", d.estado] : ["gris", "SIN DATOS"];
+      const det = d ? h`<dl class="pg-datos">
+          <div><dt>Edad</dt><dd>${d.mayor ? "Mayor de edad" : "Menor de edad"}</dd></div>
+          <div><dt>Documento</dt><dd>${d.tipoId || "—"} ${d.numeroId || ""}</dd></div>
+          <div><dt>Recibe por</dt><dd>${d.metodo === "llave" ? `Llave ${NOMBRE_LLAVE[d.llaveTipo] || ""}: ${d.llave || "—"}` : `Cuenta de ${d.tipoCuenta || ""}: ${d.cuenta || "—"}`}</dd></div>
+          <div><dt>Banco</dt><dd>${d.banco || "—"}</dd></div>
+          <div><dt>A nombre de</dt><dd>${d.titular || "—"}</dd></div>
+          <div><dt>Certificado</dt><dd>${d.mayor ? (d.certificado ? h`<a href="${API}/pagos/${p.id}/certificado" target="_blank" rel="noopener">Ver certificado</a>` : "Falta") : "No aplica"}</dd></div>
+          <div><dt>Se borra</dt><dd>${diaMes(d.borrarEn)}</dd></div></dl>
+        ${d.estado === "corregir" && d.motivo ? h`<small>Le pediste: ${d.motivo}</small>` : ""}` : h`<p class="sin">Todavía no ha llenado sus datos.</p>`;
+      const pagos = p.pagos.map((x) => h`<li><div><b>${dinero(x.monto, x.moneda)}</b> · ${fechaLarga(x.programadoEn)}, ${horaAmPm(x.programadoEn)}${x.aNombre ? ` · a nombre de ${x.aNombre}` : ""}${x.concepto ? ` · ${x.concepto}` : ""}</div>
+          <span class="estado ${x.estado === "pagado" ? "ok" : x.estado === "anulado" ? "gris" : "esp"}">${x.estado === "pagado" ? "ENVIADO" : x.estado === "anulado" ? "ANULADO" : "PROGRAMADO"}</span>
+          ${x.estado === "aprobado" ? h`<button class="boton chico" data-accion="pago-pagado" data-id="${x.id}">Marcar enviado</button><button class="boton chico" data-accion="pago-anular" data-id="${x.id}">Anular</button>` : ""}</li>`);
+      return h`<li><div class="r-cab"><b>${p.nombre}</b><span class="estado ${cls}">${txt}</span><time>${p.estado === "pausa" ? "EN PAUSA" : p.estado}</time></div>
+        ${det}
+        ${pagos.length ? h`<ul class="pg-pagos">${pagos}</ul>` : ""}
+        <div class="r-acciones">
+          ${d && d.estado !== "aprobado" ? h`<button class="boton chico" data-accion="pago-aprobar" data-id="${p.id}">Aprobar datos</button>` : ""}
+          ${d ? h`<button class="boton chico" data-accion="pago-corregir" data-id="${p.id}" data-nombre="${p.nombre}">Pedir corrección</button>` : ""}
+          <button class="boton chico" data-accion="pago-nuevo" data-id="${p.id}" data-nombre="${p.nombre}" data-titular="${(d && d.titular) || ""}">Programar pago</button></div></li>`;
+    };
+    return h`<section class="bloque" aria-label="Pagos de apoyo"><div class="bloque-cab"><h2><span class="pz">7</span>Pagos de apoyo <small>· solo tú ves esto</small></h2></div>
+      ${g.personas.length ? h`<ul class="resenas">${g.personas.map(persona)}</ul>` : h`<div class="en-blanco"><p>No hay personas en el equipo.</p></div>`}
+      <p class="med-pie resenas-pie">Los datos van cifrados y se borran solos 30 días después de marcar el pago como enviado. La Sala no mueve plata: el pago lo haces tú desde tu banco.</p></section>`;
+  }
+
+  function bloqueSugerenciasDuenio() {
+    const s = S.sug;
+    if (!s) return "";
+    const nuevas = s.lista.filter((x) => !x.leida_en).length;
+    return h`<section class="bloque" aria-label="Sugerencias del equipo"><div class="bloque-cab"><h2><span class="pz">8</span>Sugerencias del equipo</h2>
+        <span class="estado ${nuevas ? "esp" : "gris"}">${nuevas ? plural(nuevas, "NUEVA", "NUEVAS") : "AL DÍA"}</span></div>
+      ${s.lista.length ? h`<ul class="resenas">${s.lista.map((x) => h`<li class="${x.leida_en ? "oculta" : ""}"><div class="r-cab"><b>${x.nombre || "—"}</b><time>${diaMes(x.creada_en)} · ${horaCorta(x.creada_en)}</time></div>
+          <p>${x.texto}</p>${x.leida_en ? "" : h`<div class="r-acciones"><button class="boton chico" data-accion="sugerencia-leida" data-id="${x.id}">Marcar leída</button></div>`}</li>`)}</ul>`
+        : h`<div class="en-blanco"><p>Lo que el equipo sugiera desde su hoja llega aquí.</p></div>`}</section>`;
+  }
+
+  async function subirCertificado(archivo) {
+    let r;
+    try {
+      r = await fetch(API + "/pago/certificado", { method: "POST", credentials: "include", cache: "no-store", headers: { "content-type": archivo.type || "application/octet-stream", "x-equipo": "1" }, body: archivo });
+    } catch {
+      throw Object.assign(new Error("red"), { codigo: "red", estado: 0 });
+    }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(d.error || "red"), { codigo: d.error || "red", estado: r.status, datos: d });
+  }
+
   function bloqueContratacion() {
     const on = !!S.sala.contratacion;
     return h`<section class="bloque" aria-label="Equipo y contratación"><div class="interruptor">
@@ -1129,6 +1262,7 @@
           ${r ? h`<section class="bloque avance" aria-label="Mi avance"><div class="rotulo">Mi avance</div><div class="grande-n">${r.funciona + r.falla + r.noPude}<small>de ${r.total}</small></div>${segs(r.total, r.funciona, r.falla, r.noPude)}
             <ul><li><span class="led verde"></span>${r.funciona === 1 ? "1 funciona" : `${r.funciona} funcionan`}</li><li><span class="led rojo"></span>${plural(r.falla, "falla", "fallas")}${r.falla ? " · ya están en la sala de CG" : ""}</li>
               <li><span class="led"></span>${r.noPude} no pude</li><li><span class="led hueco"></span>${r.faltan} por probar</li></ul></section>` : ""}
+          ${bloquePagoMio()}${bloqueSugerir()}
           <section class="bloque" aria-label="Mi historial"><div class="bloque-cab"><h2>Mi historial</h2></div><ul class="historial">
             ${d.historial.length ? d.historial.map((x) => {
               const hechos = x.funciona + x.falla + x.no_pude;
@@ -1510,6 +1644,90 @@
     }),
     "cerrar-incidencia": (b) => hacer(() => api("POST", `/incidencias/${b.dataset.id}/cerrar`)),
     resena: (b) => hacer(() => api("POST", `/resenas/${b.dataset.id}/estado`, { estado: b.dataset.a })),
+    "pago-editar": () => { S.pagoEditar = true; pintar(); },
+    "pago-enviar": () => {
+      const f = document.getElementById("form-pago");
+      if (!f) return;
+      const val = (id) => f.querySelector("#" + id).value.trim();
+      const mayor = f.querySelector('input[name="pg-mayor"]:checked').value === "si";
+      const metodo = f.querySelector('input[name="pg-metodo"]:checked').value;
+      const archivo = mayor ? f.querySelector("#pg-cert").files[0] : null;
+      const yaTiene = S.pago && S.pago.datos && S.pago.datos.certificado;
+      if (!f.querySelector("#pg-autoriza").checked) { avisar("Marca la autorización para poder enviar tus datos.", true); return; }
+      if (mayor && !archivo && !yaTiene) { avisar("Sube tu certificado bancario (PDF o foto).", true); return; }
+      if (archivo && archivo.size > 3 * 1024 * 1024) { avisar("El certificado pesa más de 3 MB.", true); return; }
+      hacer(async () => {
+        await api("POST", "/pago/datos", {
+          mayor, metodo, tipoId: val("pg-tipo-id"), numeroId: val("pg-numero-id"), llaveTipo: val("pg-llave-tipo"), llave: val("pg-llave"),
+          tipoCuenta: val("pg-tipo-cuenta"), cuenta: val("pg-cuenta"), banco: val("pg-banco"), titular: val("pg-titular"), autoriza: true,
+        });
+        if (archivo) await subirCertificado(archivo);
+        S.pagoEditar = false;
+        avisar("Listo: tus datos quedaron en revisión.");
+      });
+    },
+    sugerir: () => {
+      const t = document.getElementById("sug-texto");
+      if (!t || t.value.trim().length < 3) { avisar("Escribe tu sugerencia.", true); if (t) t.focus(); return; }
+      hacer(async () => { await api("POST", "/sugerencias", { texto: t.value }); avisar("Gracias: tu sugerencia le llegó a Camilo."); });
+    },
+    "sugerencia-leida": (b) => hacer(() => api("POST", `/sugerencias/${b.dataset.id}/leida`)),
+    "pago-aprobar": (b) => hacer(async () => { await api("POST", `/pagos/${b.dataset.id}/datos`, { aprobar: true }); avisar("Datos aprobados."); }),
+    "pago-corregir": (b) => {
+      const d = ventana({
+        titulo: `Pedirle a ${b.dataset.nombre} que corrija`,
+        cuerpo: h`<div class="campo"><label for="pg-motivo">Qué debe corregir (lo verá en su hoja)</label><textarea class="control" id="pg-motivo" maxlength="300"></textarea></div>`,
+        pie: h`<button class="boton" data-cerrar>Cancelar</button><button class="boton piloto" id="si-corregir">Enviar</button>`,
+      });
+      d.querySelector("#si-corregir").addEventListener("click", () => {
+        const motivo = d.querySelector("#pg-motivo").value.trim();
+        if (motivo.length < 3) { avisar("Escribe qué debe corregir.", true); return; }
+        d.close();
+        hacer(() => api("POST", `/pagos/${b.dataset.id}/datos`, { corregir: motivo }));
+      });
+    },
+    "pago-nuevo": (b) => {
+      const d = ventana({
+        titulo: `Programar el pago de ${b.dataset.nombre}`,
+        cuerpo: h`<div class="pg-form">
+          <div class="fila-campos"><div class="campo"><label for="pn-monto">Monto</label><input class="control" id="pn-monto" type="number" min="0" step="0.01" inputmode="decimal"></div>
+            <div class="campo"><label for="pn-moneda">Moneda</label><select class="control" id="pn-moneda"><option value="USD">Dólares (USD)</option><option value="COP">Pesos (COP)</option></select></div></div>
+          <div class="fila-campos"><div class="campo"><label for="pn-fecha">Día</label><input class="control" id="pn-fecha" type="date" value="${(S.yo && S.yo.hoy) || ""}"></div>
+            <div class="campo"><label for="pn-hora">Hora (Colombia)</label><input class="control" id="pn-hora" type="time" value="15:00"></div></div>
+          <div class="campo"><label for="pn-nombre">A nombre de</label><input class="control" id="pn-nombre" maxlength="100" value="${b.dataset.titular || ""}"></div>
+          <div class="campo"><label for="pn-concepto">Concepto (opcional)</label><input class="control" id="pn-concepto" maxlength="120" placeholder="Apoyo por las pruebas de la 2.1.1"></div></div>`,
+        pie: h`<button class="boton" data-cerrar>Cancelar</button><button class="boton piloto" id="si-programar">Aprobar y programar</button>`,
+      });
+      d.querySelector("#si-programar").addEventListener("click", () => {
+        const q = (id) => d.querySelector("#" + id).value.trim();
+        const monto = parseFloat(q("pn-monto").replace(",", "."));
+        const cuando = Date.parse(`${q("pn-fecha")}T${q("pn-hora") || "00:00"}:00-05:00`);
+        if (!(monto > 0)) { avisar("Escribe el monto.", true); return; }
+        if (!Number.isFinite(cuando)) { avisar("Elige el día y la hora.", true); return; }
+        if (q("pn-nombre").length < 3) { avisar("Escribe a nombre de quién va.", true); return; }
+        d.close();
+        hacer(async () => {
+          await api("POST", `/pagos/${b.dataset.id}/nuevo`, { monto, moneda: q("pn-moneda"), programadoEn: cuando, aNombre: q("pn-nombre"), concepto: q("pn-concepto") });
+          avisar(`Pago programado. ${b.dataset.nombre} ya lo ve en su hoja.`);
+        });
+      });
+    },
+    "pago-pagado": (b) => {
+      const d = ventana({
+        titulo: "Marcar el pago como enviado",
+        cuerpo: h`<p>La persona lo verá como enviado. Sus datos de pago se borran solos en 30 días.</p>`,
+        pie: h`<button class="boton" data-cerrar>Cancelar</button><button class="boton piloto" id="si-pagado">Marcar enviado</button>`,
+      });
+      d.querySelector("#si-pagado").addEventListener("click", () => { d.close(); hacer(() => api("POST", `/pagos/pago/${b.dataset.id}/estado`, { estado: "pagado" })); });
+    },
+    "pago-anular": (b) => {
+      const d = ventana({
+        titulo: "Anular este pago",
+        cuerpo: h`<p>El pago desaparece de la hoja de la persona. No se puede deshacer; si te equivocaste, prográmalo de nuevo.</p>`,
+        pie: h`<button class="boton" data-cerrar>Cancelar</button><button class="boton peligro" id="si-anular-pago">Anular</button>`,
+      });
+      d.querySelector("#si-anular-pago").addEventListener("click", () => { d.close(); hacer(() => api("POST", `/pagos/pago/${b.dataset.id}/estado`, { estado: "anulado" })); });
+    },
     "agui-luces": () => {
       const n = document.getElementById("agui-luces");
       const valor = parseInt(n && n.value, 10);
@@ -1597,6 +1815,16 @@
     },
     "olvidar-pase": () => { S.ultimoPase = null; pintar(); },
   };
+  // 2.1.1 · El formulario del pago: llave o cuenta, y el certificado solo para mayores de edad.
+  document.addEventListener("change", (e) => {
+    const f = e.target.closest && e.target.closest("#form-pago");
+    if (!f) return;
+    const metodo = f.querySelector('input[name="pg-metodo"]:checked').value;
+    const mayor = f.querySelector('input[name="pg-mayor"]:checked').value === "si";
+    f.querySelector('[data-pg="llave"]').hidden = metodo !== "llave";
+    f.querySelector('[data-pg="cuenta"]').hidden = metodo !== "cuenta";
+    f.querySelector('[data-pg="cert"]').hidden = !mayor;
+  });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-accion], [data-ir]");
     if (!b || b.disabled) return;

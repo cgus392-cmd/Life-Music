@@ -20,6 +20,7 @@ import {
   taparDocumento, aparatoDe, texto, fechaValida, aMinutos, semanaIso, msDeColombia,
   CAPAS, MARCAS, GRUPOS, resumenHoja, estadoToma, textoTelefono, androidValido,
 } from "./logica.js";
+import { rutasDePagos } from "./pagos.js";
 
 const PRODUCCION = /^https:\/\/(www\.)?lifemusic\.app$/;
 const DESARROLLO = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -536,6 +537,15 @@ async function enrutar(ctx) {
         "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow",
       },
     });
+  }
+
+  // ── 2.1.1 · Pagos de apoyo y sugerencias (pedido de CG, 14-11): ver pagos.js ──
+  if (r0 === "pago" || r0 === "pagos" || r0 === "sugerencias") {
+    const rp = await rutasDePagos(ctx, {
+      yo, duenio, m, r0, r1, r2, r3, conActa,
+      H: { respuesta, error, leerCuerpo, anotar, texto, nuevoId, ID },
+    });
+    if (rp) return rp;
   }
 
   // ── La hoja de pruebas (2.0). Se marca a cualquier hora: sin jornada (decision de CG, 18-10) ──
