@@ -202,6 +202,22 @@ private fun getTextColor(playerBackground: PlayerBackgroundStyle): Color {
 
 
 object CanvasArtworkPlaybackCache {
+    /**
+     * 2.1.x · «Recargar Canvas» en los tres puntos del reproductor (pedido de CG, 14-11). Cada recarga sube este
+     * numero: quien muestra un Canvas lo escucha y vuelve a buscar, sin lo guardado.
+     */
+    val recargas = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    @Synchronized
+    fun quitar(mediaId: String) {
+        map.remove(mediaId)
+    }
+
+    fun recargar(mediaId: String) {
+        quitar(mediaId)
+        recargas.value = recargas.value + 1
+    }
+
     private const val defaultMaxSize = 256
     private val map = LinkedHashMap<String, CanvasArtwork>(defaultMaxSize, 0.75f, true)
     @Volatile private var maxSize = defaultMaxSize
@@ -731,16 +747,19 @@ private fun ThumbnailItem(
                     if (country.length == 2) country.lowercase(Locale.ROOT) else "us"
                 }
 
-                LaunchedEffect(item.mediaId) {
+                val recargaDeCanvas by CanvasArtworkPlaybackCache.recargas.collectAsState()
+                LaunchedEffect(item.mediaId, recargaDeCanvas) {
                     CanvasArtworkPlaybackCache.get(item.mediaId)?.let { cached ->
                         canvasArtwork = cached
                         return@LaunchedEffect
                     }
 
-                    if (canvasFetchInFlight) return@LaunchedEffect
+                    // 2.1.x · Sin candado: LaunchedEffect ya garantiza una sola busqueda a la vez, y el candado podia
+                    // quedarse puesto si la busqueda se cancelaba, y entonces no se volvia a buscar nunca.
                     canvasFetchInFlight = true
+                    canvasArtwork = null
 
-                    val fetched = withContext(Dispatchers.IO) {
+                    suspend fun buscar() = withContext(Dispatchers.IO) {
                         val metadata = item.metadata
                         val albumName = (metadata?.album?.title ?: item.mediaMetadata.albumTitle)?.toString()
                         val duration = metadata?.duration
@@ -788,6 +807,12 @@ private fun ThumbnailItem(
                     
                     
                     
+                    // 2.1.x · Si no trajo nada (red lenta, proveedor caido), se intenta una vez mas a los 5 s.
+                    val fetched = buscar() ?: run {
+                        kotlinx.coroutines.delay(5_000)
+                        buscar()
+                    }
+
                     val requestedArtist = item.mediaMetadata.artist?.toString() ?: ""
                     val requestedTitle = item.mediaMetadata.title?.toString() ?: ""
                     

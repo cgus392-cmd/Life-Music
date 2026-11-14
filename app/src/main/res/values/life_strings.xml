@@ -1127,6 +1127,8 @@
     <string name="ambient_rest_clock_desc">Big and thin, at the top, the way the system formats it</string>
     <!-- Clip (1.1.10) -->
     <string name="clip_titulo">Clip</string>
+    <string name="canvas_recargar">Reload Canvas</string>
+    <string name="canvas_recargando">Looking for the Canvas again…</string>
     <string name="clip_duracion">Length</string>
     <string name="clip_formato">Format</string>
     <string name="clip_vertical">Vertical · stories</string>

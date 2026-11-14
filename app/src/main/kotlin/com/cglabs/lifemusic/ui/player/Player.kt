@@ -683,15 +683,17 @@ fun BottomSheetPlayer(
     var canvasArtwork by remember(mediaMetadata?.id) { mutableStateOf<CanvasArtwork?>(null) }
     var canvasFetchInFlight by remember(mediaMetadata?.id) { mutableStateOf(false) }
 
-    LaunchedEffect(mediaMetadata?.id, playerBackground) {
+    val recargaDeCanvas by CanvasArtworkPlaybackCache.recargas.collectAsState()
+    LaunchedEffect(mediaMetadata?.id, playerBackground, recargaDeCanvas) {
         if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC || !enableCanvas) {
             canvasArtwork = null
             return@LaunchedEffect
         }
         val item = mediaMetadata ?: return@LaunchedEffect
 
-        if (canvasFetchInFlight) return@LaunchedEffect
+        // 2.1.x · Sin candado (ver Thumbnail): una recarga tiene que poder buscar aunque la anterior no termino.
         canvasFetchInFlight = true
+        canvasArtwork = null
         // La busqueda (cache + proveedores + filtro de artista) vive en
         // BusquedaDeCanvas.kt; la comparte con el modo ambiente.
         canvasArtwork = buscarCanvas(item)

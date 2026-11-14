@@ -742,6 +742,8 @@
     <string name="ambient_rest_clock_desc">Grande y fina, arriba, con el formato del sistema</string>
     <!-- Clip (1.1.10) -->
     <string name="clip_titulo">Clip</string>
+    <string name="canvas_recargar">Recargar Canvas</string>
+    <string name="canvas_recargando">Buscando el Canvas de nuevo…</string>
     <string name="clip_duracion">Duración</string>
     <string name="clip_formato">Formato</string>
     <string name="clip_vertical">Vertical · historias</string>

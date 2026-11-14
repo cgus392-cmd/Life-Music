@@ -492,6 +492,27 @@ fun PlayerMenu(
                             }
                         )
                     )
+
+                    // 2.1.x · Recargar Canvas: olvida el de esta cancion y lo busca de nuevo (pedido de CG, 14-11).
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.canvas_recargar)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.refresh),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = {
+                                com.cglabs.lifemusic.ui.player.CanvasArtworkPlaybackCache.recargar(mediaMetadata.id)
+                                android.widget.Toast.makeText(
+                                    context, context.getString(R.string.canvas_recargando), android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                                onDismiss()
+                            }
+                        )
+                    )
                 }
             )
         }
