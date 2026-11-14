@@ -177,6 +177,7 @@
       const repintar = () => { if (S.vista === "duenio" && S.pestana === "sala" && S.sala) pintar(); };
       api("GET", "/medidores").then((d) => (S.med = d)).catch(() => (S.med = null)).then(repintar);
       api("GET", "/monitoreo").then((d) => (S.mon = d)).catch(() => (S.mon = null)).then(repintar);
+      api("GET", "/aguinaldo").then((d) => (S.agui = d)).catch(() => (S.agui = null)).then(repintar);
     }
     if (S.vista === "cabina" || (S.vista === "duenio" && S.pestana !== "sala")) {
       tareas.push(api("GET", "/cabina").then((d) => (S.cabina = d)));
@@ -905,6 +906,7 @@
       <div class="fila-2 ancha">${bloqueConsola()}${bloqueMedidores()}</div>
       ${bloqueCinta()}
       <div class="fila-2">${bloqueBitacoraSala()}${bloqueContratacion()}</div>
+      ${bloqueAguinaldo()}
       ${bloqueResenas()}
       <div class="pie-sala"><span>Sin analítica · una sola cookie de sesión · política de datos (Ley 1581)</span>
         <nav><button data-ir="politica">Política de datos</button><button data-accion="codigo-aparato">Enlazar otro aparato</button><button data-accion="salir">Salir</button></nav></div>
@@ -1050,10 +1052,44 @@
       <div class="r-acciones">${x.estado === "pendiente" ? h`${boton(x, "aprobada", "Publicar")}${boton(x, "oculta", "Ocultar")}`
         : h`<span class="estado ${x.estado === "aprobada" ? "ok" : "gris"}">${x.estado === "aprobada" ? "PUBLICADA" : "OCULTA"}</span>${boton(x, x.estado === "aprobada" ? "oculta" : "aprobada", x.estado === "aprobada" ? "Ocultar" : "Publicar")}`}</div></li>`;
     const c = r.cuenta || {};
-    return h`<section class="bloque" aria-label="Reseñas de la web"><div class="bloque-cab"><h2><span class="pz">6</span>Reseñas de la web <small>· lifemusic.app/calificar</small></h2>
+    return h`<section class="bloque" aria-label="Reseñas de la web"><div class="bloque-cab"><h2><span class="pz">7</span>Reseñas de la web <small>· lifemusic.app/calificar</small></h2>
         ${pend.length ? h`<span class="estado esp">${plural(pend.length, "POR REVISAR", "POR REVISAR")}</span>` : h`<span class="estado gris">AL DÍA</span>`}</div>
       ${r.lista.length ? h`<ul class="resenas">${r.lista.map(fila)}</ul>` : h`<div class="en-blanco"><p>Cuando alguien califique Life Music en la web, llega aquí. Sale en público solo si tú la publicas.</p></div>`}
       <p class="med-pie resenas-pie">${plural(c.aprobada || 0, "publicada", "publicadas")} · ${plural(c.oculta || 0, "oculta", "ocultas")} · aquí se ven las pendientes y lo que revisaste en la última semana.</p></section>`;
+  }
+
+  // 2.1.1 · El Aguinaldo (B5): las luces de la comunidad (solo suben), participantes, invitaciones y el ensayo.
+  // Nombre y correo los ve solo Camilo; en publico sale el apodo.
+  function bloqueAguinaldo() {
+    const a = S.agui;
+    if (!a) return "";
+    const NOMBRE = { inscripcion: "Inscripción", ronda1: "Ronda 1", semifinal: "Semifinal", final: "Final" };
+    const ms = (t) => Date.parse(String(t).replace(" ", "T") + "Z");
+    const enJuego = a.participantes.filter((p) => !p.descalificado).length;
+    const persona = (p) => h`<li class="${p.descalificado ? "oculta" : ""}"><div class="r-cab"><b>${p.apodo}</b>
+        <span class="estado ${p.descalificado ? "mal" : "ok"}">${p.descalificado ? "FUERA" : `${p.puntos} PTS`}</span><time>${diaMes(ms(p.inscrito_en))} · ${horaCorta(ms(p.inscrito_en))}</time></div>
+      <p>Código ${p.codigo} · ${plural(p.activos, "luz prendida", "luces prendidas")} · ${p.espera} en camino</p>
+      <small>${p.nombre} · ${p.correo} · solo lo ves tú</small>
+      ${p.descalificado && p.motivo ? h`<small>Motivo: ${p.motivo}</small>` : ""}
+      <div class="r-acciones">${p.descalificado
+        ? h`<button class="boton chico" data-accion="agui-devolver" data-id="${p.id}">Devolver al concurso</button>`
+        : h`<button class="boton chico" data-accion="agui-descalificar" data-id="${p.id}" data-nombre="${p.apodo}">Descalificar</button>`}</div></li>`;
+    const invitacion = (i) => h`<li class="${i.anulada ? "oculta" : ""}"><div class="r-cab"><b>Invitado de ${i.apodo || i.codigo}</b>
+        <span class="estado ${i.anulada ? "gris" : i.activa_en ? "ok" : "esp"}">${i.anulada ? "ANULADA" : i.activa_en ? "LUZ PRENDIDA" : "EN CAMINO"}</span><time>${diaMes(ms(i.confirmada_en))} · ${horaCorta(ms(i.confirmada_en))}</time></div>
+      <p>${i.minutos} de 30 min · ${plural(i.dias ? i.dias.split(",").filter(Boolean).length : 0, "día", "días")} de 2 · teléfono ${i.aparato}</p>
+      ${i.anulada ? "" : h`<div class="r-acciones"><button class="boton chico" data-accion="agui-anular" data-id="${i.aparato}">Anular</button></div>`}</li>`;
+    const etapa = a.actual ? NOMBRE[a.actual] || a.actual : "Fuera de fechas";
+    return h`<section class="bloque" aria-label="El Aguinaldo de Life Music"><div class="bloque-cab"><h2><span class="pz">6</span>El Aguinaldo <small>· ${etapa}${a.ensayo ? " · ensayo de probadores" : ""}</small></h2>
+        <span class="estado ${a.actual ? "ok" : "gris"}">${plural(enJuego, "EN JUEGO", "EN JUEGO")}</span></div>
+      <div class="interruptor"><div><b>Luces de la comunidad · ${a.luces.toLocaleString("es-CO")} de ${a.meta.toLocaleString("es-CO")}</b><small>La guirnalda de la app muestra este número (o las descargas reales, si son más). Solo sube.</small></div>
+        <div class="r-acciones"><input class="control" id="agui-luces" type="number" inputmode="numeric" min="${a.luces + 1}" max="100000" placeholder="${a.luces + 1}" aria-label="Nuevo número de luces">
+        <button class="boton chico" data-accion="agui-luces">Subir luces</button></div></div>
+      <h4 class="rotulo agui-tit">Participantes · ${a.participantes.length}</h4>
+      ${a.participantes.length ? h`<ul class="resenas">${a.participantes.map(persona)}</ul>` : h`<div class="en-blanco"><p>Cuando alguien se inscriba desde la app, aparece aquí con su apodo, sus puntos y sus luces.</p></div>`}
+      <h4 class="rotulo agui-tit">Invitaciones · ${a.invitaciones.length}</h4>
+      ${a.invitaciones.length ? h`<ul class="resenas">${a.invitaciones.map(invitacion)}</ul>` : h`<div class="en-blanco"><p>Cada teléfono nuevo que confirme un código aparece aquí. La luz se prende con 30 minutos en 2 días.</p></div>`}
+      ${a.ensayo ? h`<div class="interruptor-pie"><button class="boton chico peligro" data-accion="agui-borrar">Borrar el ensayo</button><small>Borra inscripciones, puntos e invitaciones y deja la inscripción para el lunes 16. Solo funciona antes del lunes.</small></div>` : ""}
+    </section>`;
   }
 
   function bloqueContratacion() {
@@ -1474,6 +1510,42 @@
     }),
     "cerrar-incidencia": (b) => hacer(() => api("POST", `/incidencias/${b.dataset.id}/cerrar`)),
     resena: (b) => hacer(() => api("POST", `/resenas/${b.dataset.id}/estado`, { estado: b.dataset.a })),
+    "agui-luces": () => {
+      const n = document.getElementById("agui-luces");
+      const valor = parseInt(n && n.value, 10);
+      if (!Number.isInteger(valor) || valor <= S.agui.luces) { avisar(`Escribe un número mayor que ${S.agui.luces.toLocaleString("es-CO")}: las luces solo suben.`, true); if (n) n.focus(); return; }
+      hacer(async () => { await api("POST", "/aguinaldo/luces", { valor }); avisar(`Listo: las luces quedaron en ${valor.toLocaleString("es-CO")}.`); });
+    },
+    "agui-anular": (b) => {
+      const d = ventana({
+        titulo: "Anular esta invitación",
+        cuerpo: h`<p>Deja de contar para siempre y, si ya había prendido su luz, se le quitan los 50 puntos a quien invitó. Úsalo con aparatos repetidos o emuladores.</p>`,
+        pie: h`<button class="boton" data-cerrar>Cancelar</button><button class="boton peligro" id="si-anular">Anular</button>`,
+      });
+      d.querySelector("#si-anular").addEventListener("click", () => { d.close(); hacer(() => api("POST", `/aguinaldo/invitaciones/${b.dataset.id}/anular`)); });
+    },
+    "agui-descalificar": (b) => {
+      const d = ventana({
+        titulo: `Descalificar a ${b.dataset.nombre}`,
+        cuerpo: h`<div class="campo"><label for="agui-motivo">Motivo (solo lo ves tú)</label><textarea class="control" id="agui-motivo" maxlength="200"></textarea></div>`,
+        pie: h`<button class="boton" data-cerrar>Cancelar</button><button class="boton peligro" id="si-descalificar">Descalificar</button>`,
+      });
+      d.querySelector("#si-descalificar").addEventListener("click", () => {
+        const motivo = d.querySelector("#agui-motivo").value.trim();
+        if (motivo.length < 3) { avisar("Escribe el motivo.", true); return; }
+        d.close();
+        hacer(() => api("POST", `/aguinaldo/participantes/${b.dataset.id}/descalificar`, { motivo }));
+      });
+    },
+    "agui-devolver": (b) => hacer(() => api("POST", `/aguinaldo/participantes/${b.dataset.id}/descalificar`, { devolver: true })),
+    "agui-borrar": () => {
+      const d = ventana({
+        titulo: "Borrar el ensayo del Aguinaldo",
+        cuerpo: h`<p>Se borran todas las inscripciones, puntos, minutos e invitaciones del ensayo y la inscripción vuelve a abrir el lunes 16. No se puede deshacer. Los probadores podrán inscribirse de nuevo desde la app.</p>`,
+        pie: h`<button class="boton" data-cerrar>Cancelar</button><button class="boton peligro" id="si-borrar">Borrar el ensayo</button>`,
+      });
+      d.querySelector("#si-borrar").addEventListener("click", () => { d.close(); hacer(async () => { await api("POST", "/aguinaldo/ensayo/borrar"); avisar("Ensayo borrado. La inscripción abre el lunes 16."); }); });
+    },
     revision: (b) => hacer(() => api("POST", `/revision/${b.dataset.item}`)),
     contrafirmar: (b) => contrafirmar(b.dataset.id),
     "anular-pase": (b) => hacer(() => api("POST", `/invitaciones/${b.dataset.id}/anular`)),

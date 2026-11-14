@@ -35,6 +35,8 @@ const ID = /^[0-9a-f-]{36}$/;
 // Decision de CG (22-10): la Sala quedo cerrada para el equipo hasta nuevo aviso.
 // 12-11: CG la reabre para los probadores («activemosla»). Para cerrarla otra vez, true.
 const SALA_CERRADA = false;
+// 2.1.1 · El Aguinaldo: el ensayo de los probadores (abrio el 14-11) se puede borrar hasta que empieza el de verdad.
+const ENSAYO_HASTA = "2026-11-16T00:00:00-05:00";
 
 // ── Respuestas ───────────────────────────────────────────────────────────────
 
@@ -275,7 +277,7 @@ async function enrutar(ctx) {
   const db = env.DB;
   const partes = ctx.ruta.split("/").filter(Boolean);
   const m = req.method;
-  const [r0, r1, r2] = partes;
+  const [r0, r1, r2, r3] = partes;
   const cfg = await config(env);
   const festivos = festivosDe(cfg);
 
@@ -827,6 +829,65 @@ async function enrutar(ctx) {
     await env.COMUNIDAD.prepare("insert or replace into config (clave, valor) values ('aguinaldo_luces', ?)").bind(String(valor)).run();
     await anotar(ctx, yo.id, "aguinaldo", `Camilo subió las luces del Aguinaldo a ${valor}.`);
     return respuesta(ctx, { ok: true, valor });
+  }
+  // 2.1.1 · El panel del Aguinaldo (B5): participantes con sus puntos, invitaciones y las acciones de CG.
+  if (r0 === "aguinaldo" && env.COMUNIDAD) {
+    const C = env.COMUNIDAD;
+    const todas = async (sql, ...b) => (await C.prepare(sql).bind(...b).all()).results;
+    if (m === "GET" && !r1) {
+      const etapas = await todas("select id, desde, hasta, pasan from nav_etapas order by orden");
+      const enCurso = etapas.find((e) => ctx.ahora >= Date.parse(e.desde) && ctx.ahora < Date.parse(e.hasta));
+      const etapa = !enCurso || enCurso.id === "inscripcion" ? "ronda1" : enCurso.id;
+      const cfg = Object.fromEntries((await todas("select clave, valor from config where clave in ('aguinaldo_luces', 'aguinaldo_meta')")).map((f) => [f.clave, f.valor]));
+      const participantes = await todas(
+        `select p.id, p.apodo, p.nombre, p.correo, p.codigo, p.etapa, p.descalificado, p.motivo, p.inscrito_en,
+                coalesce((select sum(n.puntos) from nav_puntos n where n.participante = p.id and n.etapa = ?1), 0) as puntos,
+                (select count(*) from nav_invitaciones i where i.codigo = p.codigo and i.anulada = 0 and i.activa_en is not null) as activos,
+                (select count(*) from nav_invitaciones i where i.codigo = p.codigo and i.anulada = 0 and i.activa_en is null) as espera
+           from nav_participantes p order by p.descalificado, puntos desc, p.inscrito_en`, etapa);
+      const invitaciones = await todas(
+        `select substr(i.aparato_hash, 1, 12) as aparato, i.codigo, p.apodo, i.confirmada_en, i.minutos, i.dias, i.activa_en, i.anulada
+           from nav_invitaciones i left join nav_participantes p on p.codigo = i.codigo
+          order by i.confirmada_en desc limit 200`);
+      return respuesta(ctx, {
+        ok: true, etapas, actual: enCurso ? enCurso.id : null, etapaDePuntos: etapa,
+        luces: +cfg.aguinaldo_luces || 0, meta: +cfg.aguinaldo_meta || 10000,
+        participantes, invitaciones, ensayo: ctx.ahora < Date.parse(ENSAYO_HASTA),
+      });
+    }
+    // Anular una invitacion (aparato repetido, emulador…): deja de contar y se quitan sus 50 puntos.
+    if (m === "POST" && r1 === "invitaciones" && /^[0-9a-f]{12}$/.test(r2 || "") && r3 === "anular") {
+      const r = await C.prepare("update nav_invitaciones set anulada = 1 where substr(aparato_hash, 1, 12) = ?1 and anulada = 0").bind(r2).run();
+      if (!r.meta.changes) return error(ctx, "no-existe", 404);
+      await C.prepare("delete from nav_puntos where tipo = 'invitado' and detalle = ?1").bind(r2).run();
+      await anotar(ctx, yo.id, "aguinaldo", "Camilo anuló una invitación del Aguinaldo.");
+      return respuesta(ctx, { ok: true });
+    }
+    // Descalificar (con motivo) o devolver a un participante.
+    if (m === "POST" && r1 === "participantes" && ID.test(r2 || "") && r3 === "descalificar") {
+      const c = await leerCuerpo(ctx);
+      const si = !(c && c.devolver === true);
+      const motivo = si ? String((c && c.motivo) || "").trim().slice(0, 200) : null;
+      if (si && motivo.length < 3) return error(ctx, "motivo");
+      const r = await C.prepare("update nav_participantes set descalificado = ?2, motivo = ?3 where id = ?1").bind(r2, si ? 1 : 0, motivo).run();
+      if (!r.meta.changes) return error(ctx, "no-existe", 404);
+      await anotar(ctx, yo.id, "aguinaldo", si ? "Camilo descalificó a un participante del Aguinaldo." : "Camilo devolvió a un participante al Aguinaldo.");
+      return respuesta(ctx, { ok: true });
+    }
+    // Borrar el ensayo: todo a cero y la inscripcion vuelve al lunes 16. Solo antes de que empiece el concurso de
+    // verdad, para que nunca se pueda borrar a los participantes reales.
+    if (m === "POST" && r1 === "ensayo" && r2 === "borrar") {
+      if (ctx.ahora >= Date.parse(ENSAYO_HASTA)) return error(ctx, "ya-empezo", 409);
+      await C.batch([
+        C.prepare("delete from nav_puntos"),
+        C.prepare("delete from nav_escucha"),
+        C.prepare("delete from nav_invitaciones"),
+        C.prepare("delete from nav_participantes"),
+        C.prepare("update nav_etapas set desde = ?1 where id = 'inscripcion'").bind(ENSAYO_HASTA),
+      ]);
+      await anotar(ctx, yo.id, "aguinaldo", "Camilo borró el ensayo del Aguinaldo: la inscripción abre el lunes 16.");
+      return respuesta(ctx, { ok: true });
+    }
   }
   // El interruptor «Equipo y contratacion»: vuelve a mostrar pases, acta y jornada.
   if (m === "POST" && r0 === "contratacion") {

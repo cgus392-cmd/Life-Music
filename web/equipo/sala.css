@@ -366,3 +366,7 @@
   .sala .resenas{grid-template-columns:minmax(0,1fr)}
   .sala .resenas li:nth-child(odd){border-right:0}
 }
+/* 2.1.1 · El Aguinaldo (B5) */
+.sala #agui-luces{width:9em}
+.sala .agui-tit{margin:0;padding:18px 18px 8px;border-top:1px solid var(--linea)}
+.sala .interruptor-pie small{font-size:12px;color:var(--texto-3)}
