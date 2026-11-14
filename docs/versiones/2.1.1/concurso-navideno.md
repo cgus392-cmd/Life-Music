@@ -1,5 +1,10 @@
 # Concurso navideño de Life Music (2.1.1) — bases y plan técnico
 
+> **Nombre público: «El Aguinaldo de Life Music»** (lo eligió CG el 14-11, según Diseño). El lema es «cada amigo que
+> invitas prende una luz» y la meta, 10.000. Las piezas con los prompts de Flow para 7 videos y 12 imágenes, más el
+> calendario de publicaciones, están en `Brand/redes/2026-11-concurso-navideno/LEEME.md`. Para el video «Cómo
+> participar», Diseño necesita dos pantallas reales de la 2.1.1 grabadas en el S25: la **inscripción** y **«Mi link»**.
+
 Estado: **fase 2 (planteamiento)**, escrito el 14-11-2026 con las decisiones de CG del mismo día. Todavía no hay
 código. Antes de ir al público, **lo revisan los beta testers en la Sala de control** (`lifemusic.app/equipo`).
 
