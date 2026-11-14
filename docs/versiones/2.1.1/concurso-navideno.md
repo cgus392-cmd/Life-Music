@@ -138,3 +138,16 @@ código. Antes de ir al público, **lo revisan los beta testers en la Sala de co
       y la tabla pública con `GET /concurso/estado`;
     - **B3 app:** la pantalla, «Mi link», «¿Te invitaron?» en la bienvenida, el reporte de escucha (como el reto de
       septiembre en `concurso/`) y los eventos de las misiones.
+- **14-11, Claude: maqueta aprobada y las luces de la comunidad.**
+  - **Maqueta aprobada por CG:** `Brand/maquetas/2026-11-14-aguinaldo/`, con 4 láminas, un LEEME (colores, dp,
+    animaciones, gama baja y TalkBack), `kit/` con 18 SVG y `fuente/piezas.js`, la geometría para Canvas. **Esa es la
+    guía de B3.**
+  - **Las luces de la comunidad** (pedido de CG): el número de la guirnalda es el **mayor** entre las descargas reales
+    de GitHub y un número que CG **sube a mano desde la Sala** y que **nunca baja**.
+    - En la Sala: `POST /equipo/api/aguinaldo/luces {valor}`, solo para el dueño. Rechaza bajar y lo anota en la
+      bitácora.
+    - En el estado: `GET /concurso/estado` trae `luces` y `metaLuces` (10.000, en la config `aguinaldo_meta`).
+    - Commit fefb36e6. Probado en local: 9.000 luces con 845 descargas reales en GitHub.
+    - **Siempre se dice «luces», nunca «descargas»**, en la app, la web y las piezas.
+  - **Falta en B5:** el control en la página de la Sala (`web/equipo`), un campo «Subir luces» que llama esa ruta,
+    junto a los medidores. Por ahora se puede usar con la sesión del dueño.
