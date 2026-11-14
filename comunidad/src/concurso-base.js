@@ -1,0 +1,283 @@
+/* Concurso navideño (2.1.1) · las rutas que usan la base D1. Bloque B2, 14-11-2026.
+   La logica pura (y probada) esta en concurso.js. Las rutas se describen alli arriba.
+   `h` trae las utilidades de index.js: json, sha256, leerCuerpo, texto, UUID y CORREO. */
+
+import {
+  MISIONES, PUNTOS, apodoValido, clasificados, diaEnColombia, diasValidos, etapaDePuntos, etapaDelDia, etapaEn,
+  generarCodigo, invitacionActiva, ordenar, puntosDeEscucha,
+} from "./concurso.js";
+
+const ORDEN = ["ronda1", "semifinal", "final"];
+const HEX64 = /^[0-9a-f]{64}$/;
+const CODIGO = /^[2-9A-HJ-NP-Z]{6}$/;
+const LINK = "https://lifemusic.app/i/";
+
+async function etapas(env) {
+  const { results } = await env.DB.prepare("select id, orden, desde, hasta, pasan from nav_etapas order by orden").all();
+  return results;
+}
+
+async function participante(env, h, c) {
+  const id = typeof c.id === "string" ? c.id.toLowerCase() : "";
+  if (!h.UUID.test(id) || typeof c.secreto !== "string") return null;
+  return env.DB.prepare("select * from nav_participantes where id = ?1 and secreto_hash = ?2")
+    .bind(id, await h.sha256(c.secreto)).first();
+}
+
+/** Los puntos de una etapa por participante (sin descalificados), con el momento de su ultimo punto. */
+async function tablaDe(env, etapa) {
+  const { results } = await env.DB.prepare(
+    `select p.id, p.apodo, coalesce(sum(n.puntos), 0) as puntos, coalesce(max(n.creado_en), p.inscrito_en) as ultimo
+       from nav_participantes p left join nav_puntos n on n.participante = p.id and n.etapa = ?1
+      where p.descalificado = 0 group by p.id`,
+  ).bind(etapa).all();
+  return results;
+}
+
+/** Quienes compiten en una etapa: null = todos (ronda 1); si no, los que pasaron de las anteriores. */
+async function enCarrera(env, lista, etapa) {
+  let vivos = null;
+  for (const e of ORDEN) {
+    if (e === etapa) break;
+    let filas = await tablaDe(env, e);
+    if (vivos) filas = filas.filter((f) => vivos.has(f.id));
+    const def = lista.find((x) => x.id === e);
+    vivos = new Set(clasificados(filas, def ? def.pasan : null));
+  }
+  return vivos;
+}
+
+const sigue = (vivos, id) => !vivos || vivos.has(id);
+
+/** La etapa de puntos en este momento, o null fuera del concurso. */
+function etapaActual(lista, ahora = Date.now()) {
+  const e = etapaEn(lista, ahora);
+  return e ? etapaDePuntos(e.id) : null;
+}
+
+async function estadoPublico(env) {
+  const lista = await etapas(env);
+  const ahora = Date.now();
+  const e = etapaEn(lista, ahora);
+  const termino = lista.length > 0 && ahora >= Date.parse(lista[lista.length - 1].hasta);
+  const etapa = e ? etapaDePuntos(e.id) : termino ? "final" : "ronda1";
+  let filas = await tablaDe(env, etapa);
+  const vivos = e || termino ? await enCarrera(env, lista, etapa) : null;
+  if (vivos) filas = filas.filter((f) => vivos.has(f.id));
+  const tabla = ordenar(filas).slice(0, 50).map((f, i) => ({ puesto: i + 1, apodo: f.apodo, puntos: f.puntos }));
+  const n = await env.DB.prepare("select count(*) as n from nav_participantes where descalificado = 0").first();
+  return {
+    etapas: lista.map(({ id, desde, hasta, pasan }) => ({ id, desde, hasta, pasan })),
+    actual: e ? e.id : termino ? "terminado" : "antes",
+    tablaDe: etapa,
+    tabla,
+    participantes: n ? n.n : 0,
+    ganadores: termino ? tabla.slice(0, 3) : [],
+  };
+}
+
+async function inscribirse(request, env, h) {
+  const c = await h.leerCuerpo(request);
+  if (!c) return h.json({ ok: false, error: "cuerpo" }, 400);
+  const id = typeof c.id === "string" ? c.id.toLowerCase() : "";
+  if (!h.UUID.test(id) || typeof c.secreto !== "string" || c.secreto.length < 32 || c.secreto.length > 128) {
+    return h.json({ ok: false, error: "id" }, 400);
+  }
+  const apodo = typeof c.apodo === "string" ? c.apodo.trim() : "";
+  if (!apodoValido(apodo)) return h.json({ ok: false, error: "apodo" }, 400);
+  const nombre = h.texto(c.nombre, 60);
+  if (!nombre || nombre.length < 2) return h.json({ ok: false, error: "nombre" }, 400);
+  const correo = h.texto(c.correo, 120)?.toLowerCase();
+  if (!correo || !h.CORREO.test(correo)) return h.json({ ok: false, error: "correo" }, 400);
+  if (c.acepta !== true) return h.json({ ok: false, error: "bases" }, 400);
+  if (c.mayor !== true) return h.json({ ok: false, error: "edad" }, 400);
+  const aparato = typeof c.aparato === "string" ? c.aparato.toLowerCase() : "";
+  if (!HEX64.test(aparato)) return h.json({ ok: false, error: "aparato" }, 400);
+
+  // Ya inscrito desde este telefono: se le devuelve su codigo.
+  const ya = await participante(env, h, c);
+  if (ya) return h.json({ ok: true, codigo: ya.codigo, link: LINK + ya.codigo, yaEstabas: true });
+
+  // Se puede entrar en la inscripcion y durante la ronda 1; despues ya no.
+  const e = etapaEn(await etapas(env), Date.now());
+  if (!e || !["inscripcion", "ronda1"].includes(e.id)) return h.json({ ok: false, error: "cerrado" }, 409);
+
+  const huella = await h.sha256("aparato:" + aparato);
+  const otro = await env.DB.prepare("select 1 from nav_participantes where aparato_hash = ?1").bind(huella).first();
+  if (otro) return h.json({ ok: false, error: "aparato-inscrito" }, 409);
+  const mismo = await env.DB.prepare("select 1 from nav_participantes where lower(apodo) = lower(?1)").bind(apodo).first();
+  if (mismo) return h.json({ ok: false, error: "apodo-tomado" }, 409);
+
+  for (let intento = 0; intento < 5; intento++) {
+    const codigo = generarCodigo();
+    const r = await env.DB.prepare(
+      `insert or ignore into nav_participantes (id, secreto_hash, codigo, apodo, nombre, correo, mayor_de_edad, aparato_hash)
+       values (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7)`,
+    ).bind(id, await h.sha256(c.secreto), codigo, apodo, nombre, correo, huella).run();
+    if (r.meta && r.meta.changes > 0) return h.json({ ok: true, codigo, link: LINK + codigo });
+  }
+  return h.json({ ok: false, error: "reintenta" }, 503);
+}
+
+async function miEstado(request, env, h) {
+  const c = await h.leerCuerpo(request);
+  if (!c) return h.json({ ok: false, error: "cuerpo" }, 400);
+  const p = await participante(env, h, c);
+  if (!p) return h.json({ ok: false, error: "no-inscrito" }, 404);
+  const lista = await etapas(env);
+  const etapa = etapaActual(lista) || "ronda1";
+  const vivos = await enCarrera(env, lista, etapa);
+  const filas = (await tablaDe(env, etapa)).filter((f) => sigue(vivos, f.id));
+  const puesto = ordenar(filas).findIndex((f) => f.id === p.id) + 1;
+  const mios = await env.DB.prepare("select etapa, coalesce(sum(puntos), 0) as puntos from nav_puntos where participante = ?1 group by etapa")
+    .bind(p.id).all();
+  const inv = await env.DB.prepare(
+    `select sum(case when activa_en is not null then 1 else 0 end) as activos,
+            sum(case when activa_en is null then 1 else 0 end) as espera
+       from nav_invitaciones where codigo = ?1 and anulada = 0`,
+  ).bind(p.codigo).first();
+  const porEtapa = Object.fromEntries(mios.results.map((r) => [r.etapa, r.puntos]));
+  return h.json({
+    ok: true,
+    apodo: p.apodo,
+    codigo: p.codigo,
+    link: LINK + p.codigo,
+    descalificado: p.descalificado === 1,
+    etapa,
+    sigue: p.descalificado === 0 && sigue(vivos, p.id),
+    puesto: puesto > 0 ? puesto : null,
+    puntos: porEtapa[etapa] || 0,
+    porEtapa,
+    invitados: { activos: (inv && inv.activos) || 0, espera: (inv && inv.espera) || 0 },
+  });
+}
+
+async function invitacion(request, env, h) {
+  const c = await h.leerCuerpo(request);
+  if (!c) return h.json({ ok: false, error: "cuerpo" }, 400);
+  const aparato = typeof c.aparato === "string" ? c.aparato.toLowerCase() : "";
+  const codigo = typeof c.codigo === "string" ? c.codigo.trim().toUpperCase() : "";
+  if (!HEX64.test(aparato) || !CODIGO.test(codigo)) return h.json({ ok: false, error: "datos" }, 400);
+  // Solo un telefono que abre Life Music por primera vez puede ser invitado.
+  if (c.nuevo !== true) return h.json({ ok: false, error: "no-nuevo" }, 409);
+  if (!etapaActual(await etapas(env))) return h.json({ ok: false, error: "cerrado" }, 409);
+  const quien = await env.DB.prepare("select id, aparato_hash, descalificado from nav_participantes where codigo = ?1").bind(codigo).first();
+  if (!quien || quien.descalificado === 1) return h.json({ ok: false, error: "codigo" }, 404);
+  const huella = await h.sha256("aparato:" + aparato);
+  if (huella === quien.aparato_hash) return h.json({ ok: false, error: "propio" }, 409);
+  const participa = await env.DB.prepare("select 1 from nav_participantes where aparato_hash = ?1").bind(huella).first();
+  if (participa) return h.json({ ok: false, error: "ya-participa" }, 409);
+  const r = await env.DB.prepare("insert or ignore into nav_invitaciones (aparato_hash, codigo) values (?1, ?2)").bind(huella, codigo).run();
+  if (!(r.meta && r.meta.changes > 0)) return h.json({ ok: false, error: "ya-invitado" }, 409);
+  return h.json({ ok: true });
+}
+
+async function escucha(request, env, h) {
+  const c = await h.leerCuerpo(request);
+  if (!c) return h.json({ ok: false, error: "cuerpo" }, 400);
+  const aparato = typeof c.aparato === "string" ? c.aparato.toLowerCase() : "";
+  if (!HEX64.test(aparato)) return h.json({ ok: false, error: "aparato" }, 400);
+  const hoy = diaEnColombia(Date.now());
+  const dias = diasValidos(c.dias).filter(([d]) => d <= hoy);
+  const lista = await etapas(env);
+  const huella = await h.sha256("aparato:" + aparato);
+  let sumados = 0;
+
+  // 1. Un participante: sus puntos por escuchar, en la etapa de cada dia.
+  const p = c.id ? await participante(env, h, c) : null;
+  if (p && p.descalificado === 0) {
+    const vivosPor = {};
+    for (const [dia, minutos] of dias) {
+      const etapa = etapaDelDia(lista, dia);
+      if (!etapa) continue;
+      if (!(etapa in vivosPor)) vivosPor[etapa] = await enCarrera(env, lista, etapa);
+      if (!sigue(vivosPor[etapa], p.id)) continue;
+      const antes = await env.DB.prepare("select minutos from nav_escucha where participante = ?1 and dia = ?2").bind(p.id, dia).first();
+      const prev = antes ? antes.minutos : 0;
+      if (minutos <= prev) continue;
+      await env.DB.prepare(
+        "insert into nav_escucha (participante, dia, minutos) values (?1, ?2, ?3) on conflict (participante, dia) do update set minutos = excluded.minutos",
+      ).bind(p.id, dia, minutos).run();
+      const pts = puntosDeEscucha(prev, minutos);
+      if (pts > 0) {
+        await env.DB.prepare("insert into nav_puntos (participante, etapa, tipo, puntos, detalle) values (?1, ?2, 'escucha', ?3, ?4)")
+          .bind(p.id, etapa, pts, dia).run();
+        sumados += pts;
+      }
+    }
+  }
+
+  // 2. Un telefono invitado: su escucha activa la invitacion y le da 50 a quien lo invito.
+  const inv = await env.DB.prepare("select codigo, activa_en, anulada from nav_invitaciones where aparato_hash = ?1").bind(huella).first();
+  let activada = false;
+  if (inv && !inv.activa_en && inv.anulada === 0) {
+    const clave = "inv:" + huella;
+    for (const [dia, minutos] of dias) {
+      await env.DB.prepare(
+        "insert into nav_escucha (participante, dia, minutos) values (?1, ?2, ?3) on conflict (participante, dia) do update set minutos = max(minutos, excluded.minutos)",
+      ).bind(clave, dia, minutos).run();
+    }
+    const { results } = await env.DB.prepare("select dia, minutos from nav_escucha where participante = ?1 and minutos > 0").bind(clave).all();
+    const total = results.reduce((s, r) => s + r.minutos, 0);
+    if (invitacionActiva(total, results.map((r) => r.dia))) {
+      const r = await env.DB.prepare(
+        "update nav_invitaciones set activa_en = datetime('now'), minutos = ?2, dias = ?3 where aparato_hash = ?1 and activa_en is null",
+      ).bind(huella, total, results.map((x) => x.dia).join(",")).run();
+      const etapa = etapaActual(lista);
+      const quien = await env.DB.prepare("select id, descalificado from nav_participantes where codigo = ?1").bind(inv.codigo).first();
+      if (r.meta && r.meta.changes > 0 && etapa && quien && quien.descalificado === 0 && sigue(await enCarrera(env, lista, etapa), quien.id)) {
+        await env.DB.prepare("insert into nav_puntos (participante, etapa, tipo, puntos, detalle) values (?1, ?2, 'invitado', ?3, ?4)")
+          .bind(quien.id, etapa, PUNTOS.invitado, huella.slice(0, 12)).run();
+        activada = true;
+      }
+    }
+  }
+  return h.json({ ok: true, sumados, invitacionActivada: activada });
+}
+
+async function evento(request, env, h) {
+  const c = await h.leerCuerpo(request);
+  if (!c) return h.json({ ok: false, error: "cuerpo" }, 400);
+  const tipo = typeof c.tipo === "string" ? c.tipo : "";
+  if (!MISIONES.includes(tipo)) return h.json({ ok: false, error: "tipo" }, 400);
+  const p = await participante(env, h, c);
+  if (!p || p.descalificado === 1) return h.json({ ok: false, error: "no-inscrito" }, 404);
+  const lista = await etapas(env);
+  const etapa = etapaActual(lista);
+  if (!etapa) return h.json({ ok: false, error: "cerrado" }, 409);
+  if (!sigue(await enCarrera(env, lista, etapa), p.id)) return h.json({ ok: false, error: "fuera" }, 409);
+  // Calificar cuenta una sola vez en todo el concurso; las demas, una por ronda (el indice unico lo asegura).
+  if (tipo === "calificar") {
+    const ya = await env.DB.prepare("select 1 from nav_puntos where participante = ?1 and tipo = 'calificar'").bind(p.id).first();
+    if (ya) return h.json({ ok: true, sumados: 0 });
+  }
+  const r = await env.DB.prepare("insert or ignore into nav_puntos (participante, etapa, tipo, puntos) values (?1, ?2, ?3, ?4)")
+    .bind(p.id, etapa, tipo, PUNTOS[tipo]).run();
+  return h.json({ ok: true, sumados: r.meta && r.meta.changes > 0 ? PUNTOS[tipo] : 0 });
+}
+
+/** Para la pagina lifemusic.app/i/CODIGO: el apodo de quien invita. */
+async function quienInvita(env, h, codigo) {
+  const c = (codigo || "").trim().toUpperCase();
+  if (!CODIGO.test(c)) return h.json({ ok: false, error: "codigo" }, 400);
+  const p = await env.DB.prepare("select apodo from nav_participantes where codigo = ?1 and descalificado = 0").bind(c).first();
+  return p ? h.json({ ok: true, apodo: p.apodo }, 200, { "cache-control": "public, max-age=300" }) : h.json({ ok: false, error: "codigo" }, 404);
+}
+
+/** Las rutas del concurso. Devuelve null si la ruta no es suya. Las escrituras ya llegan filtradas (solo la app). */
+export async function rutasDelConcurso(request, env, h, ruta, url) {
+  if (!ruta.startsWith("/concurso/")) return null;
+  if (request.method === "GET") {
+    if (ruta === "/concurso/estado") return h.json(await estadoPublico(env), 200, { "cache-control": "public, max-age=30" });
+    if (ruta === "/concurso/invita") return quienInvita(env, h, url.searchParams.get("codigo"));
+    return null;
+  }
+  if (request.method === "POST") {
+    if (ruta === "/concurso/inscribirse") return inscribirse(request, env, h);
+    if (ruta === "/concurso/mi-estado") return miEstado(request, env, h);
+    if (ruta === "/concurso/invitacion") return invitacion(request, env, h);
+    if (ruta === "/concurso/escucha") return escucha(request, env, h);
+    if (ruta === "/concurso/evento") return evento(request, env, h);
+  }
+  return null;
+}

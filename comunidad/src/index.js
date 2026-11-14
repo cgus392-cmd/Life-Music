@@ -15,12 +15,15 @@
      GET  /insignia.svg             la insignia del README
      POST /resenas                  {notas, nombre, correo, comentario, espera, sitio}
      GET  /resenas                  las reseñas que CG aprobo y el resumen
+     /concurso/...                  el Concurso navideño (2.1.1): ver concurso.js
 
    Las escrituras solo llegan desde la app: un navegador siempre manda Origin en
    un POST de otro sitio, y aqui se rechaza. La app no lo manda. La unica excepcion
    es /resenas, que llega de lifemusic.app/calificar (Origin propio) con un freno
    de 3 por hora por conexion. Las reseñas salen en publico solo si CG las aprueba
    desde la Sala de control (el Worker del equipo tiene esta base enlazada). */
+
+import { rutasDelConcurso } from "./concurso-base.js";
 
 const ORIGENES = [/^https:\/\/([a-z0-9-]+\.)?lifemusic\.pages\.dev$/, /^https:\/\/(www\.)?lifemusic\.app$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const MAX_CUERPO = 4096;
@@ -267,6 +270,9 @@ export function insignia(r) {
 </g></svg>`;
 }
 
+// Las utilidades que usan las rutas del concurso navideño (concurso-base.js).
+const H = { json, sha256, leerCuerpo, texto, UUID, CORREO };
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -296,6 +302,8 @@ export default {
           return json({ servicio: "lifemusic-comunidad", estado: "falla", base: "sin-respuesta" }, 503);
         }
       }
+      const delConcurso = await rutasDelConcurso(request, env, H, ruta, url);
+      if (delConcurso) return delConcurso;
       if (ruta === "/prerregistro/estado") return json(await estado(env), 200, { "cache-control": "public, max-age=30" });
       if (ruta === "/calificaciones/resumen") return json(await resumen(env), 200, { "cache-control": "public, max-age=300" });
       if (ruta === "/resenas") return json(await resenasPublicas(env), 200, { "cache-control": "public, max-age=120" });
@@ -312,6 +320,9 @@ export default {
       if (ruta === "/resenas") return resenar(request, env);
       // Las demas escrituras, solo desde la app (sin Origin).
       if (origen) return json({ error: "solo-app" }, 403);
+      // 2.1.1 · Concurso navideño (concurso-base.js).
+      const delConcurso = await rutasDelConcurso(request, env, H, ruta, url);
+      if (delConcurso) return delConcurso;
       if (ruta === "/prerregistro") return prerregistrar(request, env);
       if (ruta === "/prerregistro/salir") return salir(request, env);
       if (ruta === "/calificar") return calificar(request, env);

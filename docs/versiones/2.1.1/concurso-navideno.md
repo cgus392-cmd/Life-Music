@@ -109,3 +109,27 @@ código. Antes de ir al público, **lo revisan los beta testers en la Sala de co
       primero). Se calcula al pedir el estado o con un cron gratis del Worker.
   - Agregar pruebas como las de `equipo/test/logica.test.mjs` (`node --test`), con la lógica pura en un archivo
     aparte.
+- **14-11, Claude (más tarde): B2 HECHO en local.**
+  - **Lógica pura:** `comunidad/src/concurso.js`, con 7 pruebas en `test/concurso.test.mjs`.
+  - **Rutas con la base:** `comunidad/src/concurso-base.js`, conectadas en `src/index.js`:
+    - `GET /concurso/estado`
+    - `GET /concurso/invita?codigo=`
+    - `POST /concurso/inscribirse`
+    - `POST /concurso/mi-estado`
+    - `POST /concurso/invitacion`
+    - `POST /concurso/escucha`
+    - `POST /concurso/evento`
+  - **Prueba de punta a punta:** `test/concurso-punta-a-punta.mjs`, **26 de 26** contra `wrangler dev --local`. Cubre la
+    inscripción, el apodo y el teléfono únicos, la edad, la página de invitación, las invitaciones (ya invitado, propia,
+    participante, no nuevo), la activación con 30 min en 2 días y un solo pago, la escucha con tope y sin duplicar, el
+    secreto, las misiones, la tabla pública sin correos y el «solo-app».
+  - **SIN PUBLICAR.** Con el «publica» de CG:
+    1. `npx wrangler d1 execute lifemusic-comunidad --remote --file concurso-navideno.sql`;
+    2. `npx wrangler deploy`, desde `comunidad/`.
+  - **Decisión mía (CG puede cambiarla):** se puede inscribir en la inscripción **y durante la ronda 1**. Después ya
+    no.
+  - **Lo que sigue:**
+    - **B4 web:** la página `lifemusic.app/i/CODIGO`, que usa `GET /concurso/invita`, copia el código y lleva al APK,
+      y la tabla pública con `GET /concurso/estado`;
+    - **B3 app:** la pantalla, «Mi link», «¿Te invitaron?» en la bienvenida, el reporte de escucha (como el reto de
+      septiembre en `concurso/`) y los eventos de las misiones.
