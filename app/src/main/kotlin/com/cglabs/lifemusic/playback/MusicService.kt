@@ -756,6 +756,9 @@ class MusicService :
     val isAutomixing = MutableStateFlow(false)
     private var crossfadeJob: Job? = null
 
+    /** 2.1.1 · La persona salto en plena mezcla: al cerrar el fundido se vuelve a planear la siguiente. */
+    private var mezclaCortadaPorSalto = false
+
     private lateinit var mediaSession: MediaLibrarySession
 
     
@@ -4538,9 +4541,25 @@ class MusicService :
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
             saltoDeLaPersonaMs = ultimoSaltoMs
             nova?.callar()
+            // 2.1.1 · Prueba.4 (reporte de los probadores, 14-11): si la persona salta o adelanta en plena mezcla,
+            // la mezcla se corta ya. Antes el fundido seguia con la cancion nueva hasta acabar: arrancaba bajita, la
+            // saliente seguia sonando detras y la pastilla, las ondas y el tocadiscos quedaban pegados o palpitando.
+            if (isCrossfading.value && fadingPlayer != null && crossfadeJob?.isActive == true) {
+                cortarMezclaPorSalto()
+                return
+            }
             prepareAutomixForCurrentPair()
             scheduleCrossfade()
         }
+    }
+
+    /** Se corta la mezcla en curso: el final del fundido deja todo en su sitio y vuelve a planear la siguiente. */
+    private fun cortarMezclaPorSalto() {
+        android.util.Log.i("LifeMusicMixed", "la persona salto en plena mezcla: se corta")
+        mezclaCortadaPorSalto = true
+        transicionEnCurso.value = null
+        automixDebugInfo.value = null
+        crossfadeJob?.cancel()
     }
 
     private fun currentAutomixPair(): AutomixPair? {
@@ -5738,6 +5757,11 @@ class MusicService :
                 automixEstilo.value = null
                 cleanupCrossfade()
                 activeAutomixPlan = null
+                if (mezclaCortadaPorSalto) {
+                    mezclaCortadaPorSalto = false
+                    prepareAutomixForCurrentPair()
+                    scheduleCrossfade()
+                }
             }
         }
     }
