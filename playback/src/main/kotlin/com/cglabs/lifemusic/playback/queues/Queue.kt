@@ -22,22 +22,30 @@ interface Queue {
         val position: Long = 0L,
     ) {
         fun filterExplicit(enabled: Boolean = true) =
-            if (enabled) {
-                copy(
-                    items = items.filterExplicit(),
-                )
-            } else {
-                this
-            }
+            if (enabled) filtrando { it.metadata?.explicit == true } else this
 
         fun filterVideoSongs(disableVideos: Boolean = false) =
-            if (disableVideos) {
-                copy(
-                    items = items.filterVideoSongs(true),
-                )
-            } else {
-                this
+            if (disableVideos) filtrando { it.metadata?.isVideoSong == true } else this
+
+        /**
+         * 2.1.1 · Prueba.4 (reporte de un usuario, 14-11): quitar canciones de la cola sin mover el indice hacia
+         * caer N canciones mas abajo de la tocada (N = las quitadas antes de ella; con «Ahorro de datos» u «Ocultar
+         * videos», los videos de «Tus me gusta»). Ahora la elegida se queda siempre —la persona la toco— y el indice
+         * la sigue senalando.
+         */
+        private fun filtrando(quitar: (MediaItem) -> Boolean): Status {
+            val quedan = ArrayList<MediaItem>(items.size)
+            var indice = 0
+            items.forEachIndexed { i, item ->
+                if (i == mediaItemIndex) {
+                    indice = quedan.size
+                    quedan.add(item)
+                } else if (!quitar(item)) {
+                    quedan.add(item)
+                }
             }
+            return copy(items = quedan, mediaItemIndex = indice)
+        }
     }
 }
 
