@@ -65,7 +65,16 @@ data class SongEntity(
         inLibrary = if (!liked) inLibrary ?: LocalDateTime.now() else inLibrary
     ).also {
         CoroutineScope(Dispatchers.IO).launch {
+            // 2.1.1 · Tanda 0 (14-11): este es el segundo envio, suelto, de cada «me gusta». Se rastrea para medirlo.
+            val que = if (!liked) "me gusta" else "quitar me gusta"
             YouTube.likeVideo(id, !liked)
+                .onSuccess { android.util.Log.i("LifeMusicSync", "envio suelto $que $id «$title»: OK") }
+                .onFailure { e ->
+                    android.util.Log.i(
+                        "LifeMusicSync",
+                        "envio suelto $que $id «$title»: FALLO ${e.javaClass.simpleName}: ${e.message?.replace('\n', ' ')?.take(220)}",
+                    )
+                }
         }
     }
 

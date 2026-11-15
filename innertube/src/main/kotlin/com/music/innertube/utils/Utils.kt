@@ -22,18 +22,33 @@ suspend fun Result<PlaylistPage>.completed(): Result<PlaylistPage> = runCatching
         seenContinuations.add(continuation)
         requestCount++
         
-        val continuationPage = YouTube.playlistContinuation(continuation).getOrNull() ?: break
-        
+        val continuationPage = YouTube.playlistContinuation(continuation).getOrElse { e ->
+            // 2.1.1 · Tanda 0 (14-11): aqui la lista queda a medias y se devuelve como si estuviera completa.
+            android.util.Log.i(
+                "LifeMusicSync",
+                "lista ${page.playlist.id}: FALLO la pagina ${requestCount + 1}, se corta con ${songs.size} canciones " +
+                    "(${e.javaClass.simpleName}: ${e.message?.replace('\n', ' ')?.take(160)})",
+            )
+            null
+        } ?: break
+
         if (continuationPage.songs.isEmpty()) {
             consecutiveEmptyResponses++
-            if (consecutiveEmptyResponses >= 2) break
+            if (consecutiveEmptyResponses >= 2) {
+                android.util.Log.i("LifeMusicSync", "lista ${page.playlist.id}: dos paginas vacias seguidas, se corta con ${songs.size}")
+                break
+            }
         } else {
             consecutiveEmptyResponses = 0
             songs += continuationPage.songs
         }
-        
+
         continuation = continuationPage.continuation
     }
+    if (requestCount >= maxRequests && continuation != null) {
+        android.util.Log.i("LifeMusicSync", "lista ${page.playlist.id}: tope de $maxRequests paginas, se corta con ${songs.size}")
+    }
+    android.util.Log.i("LifeMusicSync", "lista ${page.playlist.id}: ${songs.size} canciones en ${requestCount + 1} paginas")
     PlaylistPage(
         playlist = page.playlist,
         songs = songs,

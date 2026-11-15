@@ -226,6 +226,7 @@ class SyncUtils @Inject constructor(
                 return@launch
             }
 
+            rastroSync("sync completa automatica al abrir la app (ultima hace ${currentTime - lastSync} s)")
             syncChannel.send(SyncOperation.FullSync)
         }
     }
@@ -235,12 +236,14 @@ class SyncUtils @Inject constructor(
     }
 
     fun likeSong(s: SongEntity) {
+        rastroSync("toca ${if (s.liked) "me gusta" else "quitar me gusta"} ${s.id} «${s.title}» (queda en la app: liked=${s.liked})")
         syncScope.launch {
             syncChannel.send(SyncOperation.LikeSong(s))
         }
     }
 
     fun syncLikedSongs() {
+        rastroSync("sync me gusta: pedida (al abrir «Tus me gusta» o desde ajustes)")
         syncScope.launch {
             syncChannel.send(SyncOperation.LikedSongs)
         }
@@ -391,27 +394,33 @@ class SyncUtils @Inject constructor(
     }
 
     private suspend fun executeLikeSong(s: SongEntity) = withContext(Dispatchers.IO) {
+        val que = if (s.liked) "me gusta" else "quitar me gusta"
         if (!isLoggedIn()) {
-            Timber.w("Skipping likeSong - user not logged in")
+            rastroSync("envio $que ${s.id} «${s.title}»: OMITIDO, sin sesion de YouTube")
             return@withContext
         }
 
+        val inicio = System.currentTimeMillis()
         withRetry {
             YouTube.likeVideo(s.id, s.liked)
+        }.onSuccess { r ->
+            // El Result de adentro es el que dice si YouTube lo acepto (el withRetry de aqui nunca ve el error).
+            r.onSuccess { rastroSync("envio $que ${s.id} «${s.title}»: OK en ${System.currentTimeMillis() - inicio} ms") }
+                .onFailure { e -> rastroSync("envio $que ${s.id} «${s.title}»: FALLO ${describirError(e)}") }
         }.onFailure { e ->
-            Timber.e(e, "Failed to like song on YouTube: ${s.id}")
+            rastroSync("envio $que ${s.id} «${s.title}»: FALLO tras reintentos ${describirError(e)}")
         }
-
-
     }
 
     private suspend fun executeSyncLikedSongs() = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) {
-            Timber.w("Skipping syncLikedSongs - user not logged in")
+            rastroSync("sync me gusta: OMITIDA, sin sesion de YouTube")
             return@withContext
         }
 
         updateState { copy(likedSongs = SyncStatus.Syncing, currentOperation = "Syncing liked songs") }
+        val inicioSync = System.currentTimeMillis()
+        rastroSync("sync me gusta: empieza")
 
         withRetry {
             YouTube.playlist("LM").completed()
@@ -422,6 +431,14 @@ class SyncUtils @Inject constructor(
                     val remoteIds = remoteSongs.map { it.id }.toSet()
                     val localSongs = database.likedSongsByNameAsc().first()
                     val espejo = EspejoDeSync(context.filesDir, "me_gusta", remoteIds)
+                    // 2.1.1 · Tanda 0 del blindaje (14-11): el rastro dice con datos que hace cada sincronizacion.
+                    rastroSync(
+                        "sync me gusta: YouTube trajo ${remoteSongs.size} (${remoteIds.size} distintas; la lista dice " +
+                            "«${page.playlist.songCountText}»), en la app hay ${localSongs.size} marcadas, foto anterior " +
+                            "${espejo.tamanoAntes ?: "sin foto"}, confiable=${espejo.confiable}",
+                    )
+                    val quitadas = mutableListOf<String>()
+                    var resubidas = 0
 
                     // 2.0.2: antes se quitaba el «me gusta» comparando fechas (con la hora local leida
                     // como UTC) y se perdian canciones. Ahora solo se quita lo que estaba en YouTube y
@@ -430,11 +447,14 @@ class SyncUtils @Inject constructor(
                         try {
                             if (espejo.sePuedeQuitar(song.id)) {
                                 database.update(song.song.localToggleLike())
+                                quitadas += "${song.id} «${song.song.title}» (marcada ${song.song.likedDate})"
                             } else if (espejo.nuncaSubio(song.id)) {
+                                resubidas++
                                 withRetry {
                                     YouTube.likeVideo(song.id, true)
-                                }.onFailure { e ->
-                                    Timber.e(e, "Failed to like song on YouTube: ${song.id}")
+                                }.onSuccess { r ->
+                                    r.onSuccess { rastroSync("sync me gusta: resube ${song.id} «${song.song.title}»: OK") }
+                                        .onFailure { e -> rastroSync("sync me gusta: resube ${song.id} «${song.song.title}»: FALLO ${describirError(e)}") }
                                 }
                             }
                             delay(DB_OPERATION_DELAY_MS)
@@ -443,9 +463,15 @@ class SyncUtils @Inject constructor(
                         }
                     }
                     espejo.guardar()
+                    if (quitadas.isNotEmpty()) {
+                        rastroSync("sync me gusta: QUITA ${quitadas.size} porque estaban en la foto y YouTube ya no las trae:")
+                        quitadas.take(40).forEach { rastroSync("   quitada $it") }
+                    }
 
-                    
+
                     val now = LocalDateTime.now()
+                    var nuevas = 0
+                    val remarcadas = mutableListOf<String>()
                     remoteSongs.forEachIndexed { index, song ->
                         try {
                             val dbSong = database.song(song.id).firstOrNull()
@@ -457,9 +483,11 @@ class SyncUtils @Inject constructor(
                                     insert(song.toMediaMetadata()) {
                                         it.copy(liked = true, likedDate = timestamp, isVideo = isVideoSong)
                                     }
+                                    nuevas++
                                 } else if (!dbSong.song.liked || dbSong.song.isVideo != isVideoSong) {
                                     val newLikedDate = if (!dbSong.song.liked) timestamp else dbSong.song.likedDate
                                     update(dbSong.song.copy(liked = true, likedDate = newLikedDate, isVideo = isVideoSong))
+                                    if (!dbSong.song.liked) remarcadas += "${song.id} «${song.title}» puesto $index, fecha nueva $newLikedDate"
                                 }
                             }
                             delay(DB_OPERATION_DELAY_MS)
@@ -467,19 +495,29 @@ class SyncUtils @Inject constructor(
                             Timber.e(e, "Failed to process song: ${song.id}")
                         }
                     }
+                    if (remarcadas.isNotEmpty()) {
+                        rastroSync("sync me gusta: VUELVE A MARCAR ${remarcadas.size} que en la app no estaban marcadas (YouTube las trae):")
+                        remarcadas.take(40).forEach { rastroSync("   remarcada $it") }
+                    }
+                    val alFinal = database.likedSongsByNameAsc().first().size
+                    rastroSync(
+                        "sync me gusta: termina en ${System.currentTimeMillis() - inicioSync} ms · nuevas $nuevas, " +
+                            "remarcadas ${remarcadas.size}, quitadas ${quitadas.size}, resubidas $resubidas · marcadas en la app: " +
+                            "${localSongs.size} → $alFinal",
+                    )
 
                     updateState { copy(likedSongs = SyncStatus.Completed) }
                     Timber.d("Synced ${remoteSongs.size} liked songs")
                 } catch (e: Exception) {
-                    Timber.e(e, "Error processing liked songs")
+                    rastroSync("sync me gusta: ERROR al procesar ${describirError(e)}")
                     updateState { copy(likedSongs = SyncStatus.Error(e.message ?: "Unknown error")) }
                 }
             }.onFailure { e ->
-                Timber.e(e, "Failed to fetch liked songs from YouTube")
+                rastroSync("sync me gusta: FALLO al bajar la lista de YouTube ${describirError(e)}")
                 updateState { copy(likedSongs = SyncStatus.Error(e.message ?: "Unknown error")) }
             }
         }.onFailure { e ->
-            Timber.e(e, "Failed to sync liked songs after retries")
+            rastroSync("sync me gusta: FALLO tras reintentos ${describirError(e)}")
             updateState { copy(likedSongs = SyncStatus.Error(e.message ?: "Unknown error")) }
         }
     }
@@ -1117,7 +1155,8 @@ internal class EspejoDeSync(carpeta: java.io.File, tipo: String, private val rem
     private val antes: Set<String>? = runCatching {
         if (archivo.exists()) archivo.readLines().filter { it.isNotBlank() }.toSet() else null
     }.getOrNull()
-    private val confiable = antes == null || antes.size < 20 || remotos.size * 2 >= antes.size
+    val confiable = antes == null || antes.size < 20 || remotos.size * 2 >= antes.size
+    val tamanoAntes: Int? get() = antes?.size
 
     fun sePuedeQuitar(id: String?) = id != null && confiable && antes?.contains(id) == true && id !in remotos
 
@@ -1134,6 +1173,18 @@ internal class EspejoDeSync(carpeta: java.io.File, tipo: String, private val rem
         }.onFailure { Timber.e(it, "No se pudo guardar ${archivo.name}") }
     }
 }
+
+/**
+ * 2.1.1 · Tanda 0 del blindaje de los «me gusta» (14-11): rastro en el registro del telefono, para diagnosticar con
+ * datos (adb logcat -s LifeMusicSync). Solo local: no sale del telefono. Nunca escribe cookies ni datos de la cuenta.
+ */
+internal fun rastroSync(texto: String) {
+    android.util.Log.i("LifeMusicSync", texto)
+}
+
+/** El error en una linea: tipo y mensaje recortado (ahi viene el codigo HTTP, por ejemplo 401 o 403). */
+internal fun describirError(e: Throwable): String =
+    "${e.javaClass.simpleName}: ${e.message?.replace('\n', ' ')?.take(220)}"
 
 /**
  * 2.0.2 · Una lista que llega vacia, o con menos de la mitad de las canciones que hay en la app (con 10
