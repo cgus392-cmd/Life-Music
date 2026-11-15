@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.LocalDateTime
@@ -59,7 +60,6 @@ sealed class SyncOperation {
     data object SavedPlaylists : SyncOperation()
     data object AutoSyncPlaylists : SyncOperation()
     data class SinglePlaylist(val browseId: String, val playlistId: String) : SyncOperation()
-    data class LikeSong(val song: SongEntity) : SyncOperation()
     data object CleanupDuplicates : SyncOperation()
     data object ClearAllSynced : SyncOperation()
 }
@@ -105,6 +105,13 @@ class SyncUtils @Inject constructor(
 
     private var lastfmSendLikes = false
 
+    // 2.1.1 · Bloque 1 del blindaje de los «me gusta» (14-11): bandeja en el telefono, envios en fila propia (no
+    // detras de las sincronizaciones) y una sola sincronizacion de cada tipo en camino.
+    private val bandeja = BandejaMeGusta(context.filesDir)
+    private val envioMutex = kotlinx.coroutines.sync.Mutex()
+    private val completaEnCamino = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val meGustaEnCamino = java.util.concurrent.atomic.AtomicBoolean(false)
+
     companion object {
         private const val MAX_RETRIES = 3
         private const val INITIAL_RETRY_DELAY_MS = 1000L
@@ -120,6 +127,61 @@ class SyncUtils @Inject constructor(
             }
 
         startProcessingQueue()
+
+        SongEntity.alCambiarMeGusta = { id, titulo, meGusta -> anotarMeGusta(id, titulo, meGusta) }
+        syncScope.launch {
+            delay(3_000)
+            subirPendientes("al abrir la app")
+        }
+    }
+
+    /**
+     * 2.1.1 · Bloque 1: la persona toco el corazon. Se anota en el telefono y se sube ya, en su propia fila: antes
+     * esperaba detras de las sincronizaciones y salia minutos despues (medido el 14-11: 3 min 21 s).
+     */
+    fun anotarMeGusta(id: String, titulo: String, meGusta: Boolean) {
+        bandeja.anotar(id, meGusta, System.currentTimeMillis())
+        rastroSync("toca ${if (meGusta) "me gusta" else "quitar me gusta"} $id «$titulo»: anotado, sube ya")
+        syncScope.launch { subir(id, titulo) }
+    }
+
+    /** Sube lo que la bandeja tenga pendiente para [id]. Uno a la vez, para que un «me gusta» y su «quitar» no se crucen. */
+    private suspend fun subir(id: String, titulo: String = "") {
+        envioMutex.withLock {
+            val c = bandeja.pendiente(id) ?: return
+            val que = if (c.meGusta) "me gusta" else "quitar me gusta"
+            if (!isLoggedIn()) {
+                rastroSync("envio $que $id «$titulo»: en espera, sin sesion de YouTube")
+                return
+            }
+            val inicio = System.currentTimeMillis()
+            val r = YouTube.likeVideo(id, c.meGusta)
+            val error = r.exceptionOrNull()
+            if (error == null) {
+                val confirmado = bandeja.confirmar(id, c.meGusta, System.currentTimeMillis())
+                rastroSync(
+                    "envio $que $id «$titulo»: OK en ${System.currentTimeMillis() - inicio} ms" +
+                        if (confirmado) "" else " (la persona ya cambio de idea: sube lo nuevo)",
+                )
+                if (!confirmado) syncScope.launch { subir(id, titulo) }
+            } else {
+                val intentos = bandeja.fallo(id)
+                val espera = BandejaMeGusta.esperaDeReintento(intentos)
+                rastroSync("envio $que $id «$titulo»: FALLO ${describirError(error)} · intento $intentos, reintenta en ${espera / 1000} s")
+                syncScope.launch {
+                    delay(espera)
+                    subir(id, titulo)
+                }
+            }
+        }
+    }
+
+    private suspend fun subirPendientes(motivo: String) {
+        bandeja.limpiar(System.currentTimeMillis())
+        val pendientes = bandeja.pendientes()
+        if (pendientes.isEmpty()) return
+        rastroSync("bandeja: ${pendientes.size} por subir ($motivo)")
+        pendientes.forEach { subir(it.id) }
     }
 
     private fun startProcessingQueue() {
@@ -138,8 +200,8 @@ class SyncUtils @Inject constructor(
 
     private suspend fun processOperation(operation: SyncOperation) {
         when (operation) {
-            is SyncOperation.FullSync -> executeFullSync()
-            is SyncOperation.LikedSongs -> executeSyncLikedSongs()
+            is SyncOperation.FullSync -> try { executeFullSync() } finally { completaEnCamino.set(false) }
+            is SyncOperation.LikedSongs -> try { executeSyncLikedSongs() } finally { meGustaEnCamino.set(false) }
             is SyncOperation.LibrarySongs -> executeSyncLibrarySongs()
             is SyncOperation.UploadedSongs -> executeSyncUploadedSongs()
             is SyncOperation.LikedAlbums -> executeSyncLikedAlbums()
@@ -148,7 +210,6 @@ class SyncUtils @Inject constructor(
             is SyncOperation.SavedPlaylists -> executeSyncSavedPlaylists()
             is SyncOperation.AutoSyncPlaylists -> executeSyncAutoSyncPlaylists()
             is SyncOperation.SinglePlaylist -> executeSyncPlaylist(operation.browseId, operation.playlistId)
-            is SyncOperation.LikeSong -> executeLikeSong(operation.song)
             is SyncOperation.CleanupDuplicates -> executeCleanupDuplicatePlaylists()
             is SyncOperation.ClearAllSynced -> executeClearAllSyncedContent()
         }
@@ -226,6 +287,12 @@ class SyncUtils @Inject constructor(
                 return@launch
             }
 
+            // 2.1.1 · Falla 6 (medida el 14-11): Inicio y Biblioteca la pedian 4 veces en 5 s, y como la hora solo se
+            // guarda al terminar, las 4 pasaban. Ahora, si ya hay una en camino, no se pide otra.
+            if (!completaEnCamino.compareAndSet(false, true)) {
+                rastroSync("sync completa: ya hay una en camino, no se pide otra")
+                return@launch
+            }
             rastroSync("sync completa automatica al abrir la app (ultima hace ${currentTime - lastSync} s)")
             syncChannel.send(SyncOperation.FullSync)
         }
@@ -235,14 +302,18 @@ class SyncUtils @Inject constructor(
         performFullSync()
     }
 
-    fun likeSong(s: SongEntity) {
-        rastroSync("toca ${if (s.liked) "me gusta" else "quitar me gusta"} ${s.id} «${s.title}» (queda en la app: liked=${s.liked})")
-        syncScope.launch {
-            syncChannel.send(SyncOperation.LikeSong(s))
-        }
-    }
+    /**
+     * 2.1.1 · Bloque 1: ya no envia nada. El envio lo hace la bandeja en el momento de tocar ([SongEntity.toggleLike]
+     * → [anotarMeGusta]). Antes aqui se encolaba un segundo envio que salia minutos despues, detras de las sincronizaciones.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun likeSong(s: SongEntity) = Unit
 
     fun syncLikedSongs() {
+        if (!meGustaEnCamino.compareAndSet(false, true)) {
+            rastroSync("sync me gusta: ya hay una en camino, no se pide otra")
+            return
+        }
         rastroSync("sync me gusta: pedida (al abrir «Tus me gusta» o desde ajustes)")
         syncScope.launch {
             syncChannel.send(SyncOperation.LikedSongs)
@@ -393,25 +464,6 @@ class SyncUtils @Inject constructor(
         }
     }
 
-    private suspend fun executeLikeSong(s: SongEntity) = withContext(Dispatchers.IO) {
-        val que = if (s.liked) "me gusta" else "quitar me gusta"
-        if (!isLoggedIn()) {
-            rastroSync("envio $que ${s.id} «${s.title}»: OMITIDO, sin sesion de YouTube")
-            return@withContext
-        }
-
-        val inicio = System.currentTimeMillis()
-        withRetry {
-            YouTube.likeVideo(s.id, s.liked)
-        }.onSuccess { r ->
-            // El Result de adentro es el que dice si YouTube lo acepto (el withRetry de aqui nunca ve el error).
-            r.onSuccess { rastroSync("envio $que ${s.id} «${s.title}»: OK en ${System.currentTimeMillis() - inicio} ms") }
-                .onFailure { e -> rastroSync("envio $que ${s.id} «${s.title}»: FALLO ${describirError(e)}") }
-        }.onFailure { e ->
-            rastroSync("envio $que ${s.id} «${s.title}»: FALLO tras reintentos ${describirError(e)}")
-        }
-    }
-
     private suspend fun executeSyncLikedSongs() = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) {
             rastroSync("sync me gusta: OMITIDA, sin sesion de YouTube")
@@ -421,9 +473,12 @@ class SyncUtils @Inject constructor(
         updateState { copy(likedSongs = SyncStatus.Syncing, currentOperation = "Syncing liked songs") }
         val inicioSync = System.currentTimeMillis()
         rastroSync("sync me gusta: empieza")
+        // 2.1.1 · Bloque 1: primero sube lo que la persona hizo y no ha llegado, para que YouTube ya lo traiga.
+        subirPendientes("antes de sincronizar")
 
         withRetry {
-            YouTube.playlist("LM").completed()
+            // 2.1.1 · Estricto: si falla una pagina, la sincronizacion falla entera y no quita nada (falla 3).
+            YouTube.playlist("LM").completed(estricto = true)
         }.onSuccess { result ->
             result.onSuccess { page ->
                 try {
@@ -438,26 +493,28 @@ class SyncUtils @Inject constructor(
                             "${espejo.tamanoAntes ?: "sin foto"}, confiable=${espejo.confiable}",
                     )
                     val quitadas = mutableListOf<String>()
+                    val respetadas = mutableListOf<String>()
                     var resubidas = 0
+                    val ahoraMs = System.currentTimeMillis()
 
                     // 2.0.2: antes se quitaba el «me gusta» comparando fechas (con la hora local leida
                     // como UTC) y se perdian canciones. Ahora solo se quita lo que estaba en YouTube y
                     // ya no esta; lo que nunca subio se sube.
                     localSongs.filterNot { it.id in remoteIds || it.song.isLocal }.forEach { song ->
                         try {
-                            if (espejo.sePuedeQuitar(song.id)) {
+                            // 2.1.1 · Respeto: lo que la persona toco hace poco o aun no sube no se quita (falla 2).
+                            if (bandeja.respeto(song.id, ahoraMs) != null) {
+                                respetadas += "${song.id} «${song.song.title}» (la persona le dio me gusta hace poco)"
+                            } else if (espejo.sePuedeQuitar(song.id)) {
                                 database.update(song.song.localToggleLike())
                                 quitadas += "${song.id} «${song.song.title}» (marcada ${song.song.likedDate})"
+                                delay(DB_OPERATION_DELAY_MS)
                             } else if (espejo.nuncaSubio(song.id)) {
                                 resubidas++
-                                withRetry {
-                                    YouTube.likeVideo(song.id, true)
-                                }.onSuccess { r ->
-                                    r.onSuccess { rastroSync("sync me gusta: resube ${song.id} «${song.song.title}»: OK") }
-                                        .onFailure { e -> rastroSync("sync me gusta: resube ${song.id} «${song.song.title}»: FALLO ${describirError(e)}") }
-                                }
+                                YouTube.likeVideo(song.id, true)
+                                    .onSuccess { rastroSync("sync me gusta: resube ${song.id} «${song.song.title}»: OK") }
+                                    .onFailure { e -> rastroSync("sync me gusta: resube ${song.id} «${song.song.title}»: FALLO ${describirError(e)}") }
                             }
-                            delay(DB_OPERATION_DELAY_MS)
                         } catch (e: Exception) {
                             Timber.e(e, "Failed to update song: ${song.id}")
                         }
@@ -477,6 +534,13 @@ class SyncUtils @Inject constructor(
                             val dbSong = database.song(song.id).firstOrNull()
                             val timestamp = now.minusSeconds(index.toLong())
                             val isVideoSong = song.isVideoSong
+                            // 2.1.1 · Respeto: si la persona le quito el «me gusta» hace poco, aunque YouTube
+                            // todavia lo traiga no se vuelve a poner («lo quite y volvio», falla 2).
+                            if (dbSong != null && !dbSong.song.liked && bandeja.respeto(song.id, ahoraMs) == false) {
+                                respetadas += "${song.id} «${song.title}» (la persona le quito el me gusta hace poco)"
+                                return@forEachIndexed
+                            }
+                            var escribio = false
 
                             database.transaction {
                                 if (dbSong == null) {
@@ -484,13 +548,16 @@ class SyncUtils @Inject constructor(
                                         it.copy(liked = true, likedDate = timestamp, isVideo = isVideoSong)
                                     }
                                     nuevas++
+                                    escribio = true
                                 } else if (!dbSong.song.liked || dbSong.song.isVideo != isVideoSong) {
                                     val newLikedDate = if (!dbSong.song.liked) timestamp else dbSong.song.likedDate
                                     update(dbSong.song.copy(liked = true, likedDate = newLikedDate, isVideo = isVideoSong))
                                     if (!dbSong.song.liked) remarcadas += "${song.id} «${song.title}» puesto $index, fecha nueva $newLikedDate"
+                                    escribio = true
                                 }
                             }
-                            delay(DB_OPERATION_DELAY_MS)
+                            // 2.1.1 · La pausa solo cuando se escribio: antes eran 50 ms por cancion siempre (32 s con 646).
+                            if (escribio) delay(DB_OPERATION_DELAY_MS)
                         } catch (e: Exception) {
                             Timber.e(e, "Failed to process song: ${song.id}")
                         }
@@ -499,11 +566,16 @@ class SyncUtils @Inject constructor(
                         rastroSync("sync me gusta: VUELVE A MARCAR ${remarcadas.size} que en la app no estaban marcadas (YouTube las trae):")
                         remarcadas.take(40).forEach { rastroSync("   remarcada $it") }
                     }
+                    if (respetadas.isNotEmpty()) {
+                        rastroSync("sync me gusta: RESPETA ${respetadas.size} que la persona toco hace poco (YouTube aun no lo refleja):")
+                        respetadas.take(40).forEach { rastroSync("   respetada $it") }
+                    }
+                    bandeja.limpiar(System.currentTimeMillis())
                     val alFinal = database.likedSongsByNameAsc().first().size
                     rastroSync(
                         "sync me gusta: termina en ${System.currentTimeMillis() - inicioSync} ms · nuevas $nuevas, " +
-                            "remarcadas ${remarcadas.size}, quitadas ${quitadas.size}, resubidas $resubidas · marcadas en la app: " +
-                            "${localSongs.size} → $alFinal",
+                            "remarcadas ${remarcadas.size}, quitadas ${quitadas.size}, respetadas ${respetadas.size}, " +
+                            "resubidas $resubidas · marcadas en la app: ${localSongs.size} → $alFinal",
                     )
 
                     updateState { copy(likedSongs = SyncStatus.Completed) }

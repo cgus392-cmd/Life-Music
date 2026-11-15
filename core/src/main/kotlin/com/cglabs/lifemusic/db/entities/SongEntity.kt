@@ -64,18 +64,30 @@ data class SongEntity(
         likedDate = if (!liked) LocalDateTime.now() else null,
         inLibrary = if (!liked) inLibrary ?: LocalDateTime.now() else inLibrary
     ).also {
-        CoroutineScope(Dispatchers.IO).launch {
-            // 2.1.1 · Tanda 0 (14-11): este es el segundo envio, suelto, de cada «me gusta». Se rastrea para medirlo.
-            val que = if (!liked) "me gusta" else "quitar me gusta"
-            YouTube.likeVideo(id, !liked)
-                .onSuccess { android.util.Log.i("LifeMusicSync", "envio suelto $que $id «$title»: OK") }
-                .onFailure { e ->
-                    android.util.Log.i(
-                        "LifeMusicSync",
-                        "envio suelto $que $id «$title»: FALLO ${e.javaClass.simpleName}: ${e.message?.replace('\n', ' ')?.take(220)}",
-                    )
-                }
+        // 2.1.1 · Bloque 1 del blindaje (14-11): un solo camino. La bandeja de SyncUtils anota el cambio en el
+        // telefono, lo sube al instante y lo reintenta si falla. Sin ella (no deberia pasar), el envio directo de antes.
+        val bandeja = alCambiarMeGusta
+        if (bandeja != null) {
+            bandeja(id, title, !liked)
+        } else {
+            CoroutineScope(Dispatchers.IO).launch {
+                val que = if (!liked) "me gusta" else "quitar me gusta"
+                YouTube.likeVideo(id, !liked)
+                    .onSuccess { android.util.Log.i("LifeMusicSync", "envio directo $que $id «$title»: OK") }
+                    .onFailure { e ->
+                        android.util.Log.i(
+                            "LifeMusicSync",
+                            "envio directo $que $id «$title»: FALLO ${e.javaClass.simpleName}: ${e.message?.replace('\n', ' ')?.take(220)}",
+                        )
+                    }
+            }
         }
+    }
+
+    companion object {
+        /** 2.1.1 · Quien sube los «me gusta» a YouTube: la bandeja de SyncUtils (id, titulo, me gusta). */
+        @Volatile
+        var alCambiarMeGusta: ((String, String, Boolean) -> Unit)? = null
     }
 
     fun toggleLibrary(syncToYouTube: Boolean = true) = copy(

@@ -40,6 +40,26 @@ Pedido de CG el 14-11: los «me gusta» tardan o nunca llegan, aparecen y al vol
 
 Por eso el primer paso es el rastro `LifeMusicSync`: con él se confirma desde el teléfono, con datos, cuál de las fallas está pasando.
 
+## Resultados de la tanda 0 (14-11, 21:46-22:00, S25 de CG, prueba.5)
+
+**Confirmado con el registro:**
+- **Al abrir la app se piden 4 sincronizaciones completas en 5 s.** Cada una se ejecuta entera, y la de «me gusta» tarda 38-46 s; buena parte de eso son pausas de 50 ms por canción.
+  - Causa: `tryAutoSync` se llama desde `HomeViewModel.kt:666,684` y `LibraryViewModels.kt:301`, y el enfriamiento (`SyncUtils.kt:223`) solo se guarda al terminar.
+  - Esta es la falla 6, nueva.
+- **Los envíos de la cola tardan 2,5-3,4 minutos.** Esperan detrás de esas sincronizaciones: «La Rueda» se tocó a las 21:48:37 y su envío de la cola salió a las 21:51:58.
+  - El envío suelto sí sale en 0,3-0,6 s y YouTube responde OK.
+  - Si el suelto falla, el «me gusta» tarda minutos o se pierde al cerrar la app, porque la cola vive en memoria.
+- **YouTube reflejó rápido.** Los «me gusta» nuevos aparecieron en la lista LM en segundos. El «ya no me gusta» de «Triste y Vacía» ya no venía en la siguiente sincronización.
+  - En esta prueba no hubo quitadas ni remarcadas: 5 sincronizaciones con 0/0, y la app quedó igual a YouTube (648).
+- **YouTube trae 648, pero la lista dice tener 721.** Faltan 73 «me gusta» que YouTube cuenta y no envía. Ninguna página falló: llegaron 7 páginas completas. Esas 73 nunca llegan a la app.
+  - Hipótesis sin verificar: videos borrados, privados o bloqueados en la región, que YouTube cuenta pero no lista.
+
+**No reproducido en esta prueba:**
+- Lo de «apareció y luego ya no estaba».
+- Las viejísimas arriba.
+
+Las fallas 2, 3 y 4 siguen confirmadas en el código, pero hoy no se activaron. Para atraparlas, el rastro queda en las próximas pruebas: si a CG le vuelve a pasar, «revisa log» lo muestra con nombres y fechas.
+
 ## Blindaje propuesto, en tres bloques
 
 ### Bloque 1 · Que lo que haces en la app mande (lo más importante)

@@ -5,8 +5,12 @@ import com.music.innertube.pages.LibraryPage
 import com.music.innertube.pages.PlaylistPage
 import java.security.MessageDigest
 
+/**
+ * Junta todas las paginas de una lista. 2.1.1 · Con [estricto], si falla una pagina la lista entera falla, en vez de
+ * devolverse a medias como si estuviera completa (asi se perdian «me gusta»: falla 3 del blindaje, 14-11).
+ */
 @JvmName("completedLibrary")
-suspend fun Result<PlaylistPage>.completed(): Result<PlaylistPage> = runCatching {
+suspend fun Result<PlaylistPage>.completed(estricto: Boolean = false): Result<PlaylistPage> = runCatching {
     val page = getOrThrow()
     val songs = page.songs.toMutableList()
     var continuation = page.songsContinuation
@@ -29,6 +33,7 @@ suspend fun Result<PlaylistPage>.completed(): Result<PlaylistPage> = runCatching
                 "lista ${page.playlist.id}: FALLO la pagina ${requestCount + 1}, se corta con ${songs.size} canciones " +
                     "(${e.javaClass.simpleName}: ${e.message?.replace('\n', ' ')?.take(160)})",
             )
+            if (estricto) throw IllegalStateException("lista ${page.playlist.id} a medias: fallo la pagina ${requestCount + 1}", e)
             null
         } ?: break
 
