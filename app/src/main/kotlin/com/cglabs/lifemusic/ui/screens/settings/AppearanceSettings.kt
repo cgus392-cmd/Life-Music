@@ -229,6 +229,7 @@ highlightKey: String? = null, seccion: String? = null) {
         UseNewPlayerDesignKey,
         defaultValue = UseNewPlayerDesignDefault
     )
+    val (reproductorGota, onReproductorGotaChange) = rememberPreference(com.cglabs.lifemusic.constants.ReproductorGotaKey, defaultValue = false)
     val (showCodecOnPlayer, onShowCodecOnPlayerChange) = rememberPreference(
         com.cglabs.lifemusic.constants.ShowCodecOnPlayerKey,
         defaultValue = false
@@ -753,17 +754,20 @@ highlightKey: String? = null, seccion: String? = null) {
     }
 
     if (showPlayerBackgroundDialog) {
-        EnumDialog(
+        // 2.1.x · «Gota» es un estilo mas de la lista (null); los demas la apagan.
+        EnumDialog<PlayerBackgroundStyle?>(
             onDismiss = { showPlayerBackgroundDialog = false },
             onSelect = {
-                onPlayerBackgroundChange(it)
+                onReproductorGotaChange(it == null)
+                if (it != null) onPlayerBackgroundChange(it)
                 showPlayerBackgroundDialog = false
             },
             title = stringResource(R.string.player_background_style),
-            current = playerBackground,
-            values = availableBackgroundStyles,
+            current = if (reproductorGota) null else playerBackground,
+            values = listOf<PlayerBackgroundStyle?>(null) + availableBackgroundStyles,
             valueText = {
                 when (it) {
+                    null -> stringResource(R.string.reproductor_gota)
                     PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
                     PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
                     PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
@@ -1429,6 +1433,7 @@ highlightKey: String? = null, seccion: String? = null) {
                             onCheckedChange = { isChecked ->
                                 onUseNewPlayerDesignChange(!isChecked)
                                 if (isChecked) {
+                                    onReproductorGotaChange(false)
                                     onPlayerBackgroundChange(PlayerBackgroundStyle.APPLE_MUSIC)
                                 }
                             },
@@ -1447,6 +1452,7 @@ highlightKey: String? = null, seccion: String? = null) {
                         val newAppleMusicInspired = useNewPlayerDesign
                         onUseNewPlayerDesignChange(!newAppleMusicInspired)
                         if (newAppleMusicInspired) {
+                            onReproductorGotaChange(false)
                             onPlayerBackgroundChange(PlayerBackgroundStyle.APPLE_MUSIC)
                         }
                     }
@@ -1474,12 +1480,12 @@ highlightKey: String? = null, seccion: String? = null) {
                     onClick = { onHidePlayerSliderChange(!hidePlayerSlider) }
                 ) else null,
                 Material3SettingsItem(
-    isHighlighted = (highlightKey == stringResource(R.string.player_background_style)),
+    isHighlighted = (highlightKey == stringResource(R.string.player_background_style) || highlightKey == stringResource(R.string.reproductor_gota)),
                     icon = painterResource(R.drawable.gradient),
                     title = { Text(stringResource(R.string.player_background_style)) },
                     description = {
                         Text(
-                            when (playerBackground) {
+                            if (reproductorGota) stringResource(R.string.reproductor_gota) else when (playerBackground) {
                                 PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
                                 PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
                                 PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)

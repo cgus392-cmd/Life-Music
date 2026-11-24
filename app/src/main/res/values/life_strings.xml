@@ -1941,4 +1941,6 @@
     <string name="mixed_motivo_empieza_outro">the outro starts</string>
     <string name="mixed_motivo_baja_energia">the energy drops</string>
     <string name="mixed_motivo_el_coro">the chorus, the loudest part of the song</string>
+    <string name="reproductor_gota">Drop</string>
+    <string name="reproductor_gota_desc">The cover falls like a drop of water and the kick drum moves the surface</string>
 </resources>

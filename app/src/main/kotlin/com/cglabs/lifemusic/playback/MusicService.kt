@@ -562,6 +562,32 @@ class MusicService :
             false
         }
     }
+    // 2.1.x · El compas para el reproductor «Gota» (DetectorDeGolpes): solo mientras esta abierto y sonando aqui.
+    /** Un golpe: cuando se oye y que tan fuerte es. Fuerza -1 = se salto el audio, los pendientes ya no valen. */
+    class Golpe(val cuandoNs: Long, val fuerza: Float)
+    val golpes = kotlinx.coroutines.flow.MutableSharedFlow<Golpe>(
+        extraBufferCapacity = 48,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+    )
+    @Volatile private var oyendoGolpes = false
+    @Volatile private var tempoSugerido = 0f
+    private var golpesContados = 0
+
+    fun oirGolpes(activo: Boolean) {
+        oyendoGolpes = activo
+        playerMeters.values.forEach { it.golpesActivo = activo }
+    }
+
+    /** El tempo ya analizado de la cancion (el del Mixed Editor), para no irse al doble o a la mitad. */
+    suspend fun sugerirTempoDe(id: String) {
+        val bpm = withContext(Dispatchers.IO) {
+            mapaDe(id)?.bpm?.takeIf { it > 40f }
+                ?: database.beatInfo(id)?.vigente()?.takeIf { it.bpm > 40f && it.confidence > 0.5f }?.bpm ?: 0f
+        }
+        tempoSugerido = bpm
+        playerMeters.values.forEach { it.bpmSugerido = bpm }
+    }
+
     /** El modo ambiente lo enciende al entrar y lo apaga al salir; apagado no cuesta nada. */
     fun medirNivel(activo: Boolean) {
         midiendoNivel = activo
@@ -1640,6 +1666,21 @@ class MusicService :
         val medidor = LevelMeterAudioProcessor()
         medidor.activo = midiendoNivel
         medidor.alMedir = { n, g -> nivelAudio.value = NivelAudio(n, g) }
+        medidor.golpesActivo = oyendoGolpes
+        medidor.bpmSugerido = tempoSugerido
+        medidor.alGolpe = { ns, f, bpm ->
+            // En un fundido hay dos reproductores: solo cuenta el que manda.
+            if (runCatching { playerMeters[player] === medidor }.getOrDefault(false)) {
+                golpes.tryEmit(Golpe(ns, f))
+                if (f >= 0f && ++golpesContados % 16 == 1) {
+                    android.util.Log.i(
+                        "LifeMusicGota",
+                        "compas ${"%.1f".format(bpm)} bpm (analizado ${"%.1f".format(tempoSugerido)}), fuerza ${"%.2f".format(f)}, " +
+                            "avisado ${(ns - System.nanoTime()) / 1_000_000} ms antes de oirse",
+                    )
+                }
+            }
+        }
 
         val vocalProcessor = VocalReducerAudioProcessor()
         vocalReducer = vocalProcessor
@@ -4098,7 +4139,7 @@ class MusicService :
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ) = DefaultAudioSink
+            ): androidx.media3.exoplayer.audio.AudioSink = SinkConReloj(DefaultAudioSink
                 .Builder(this@MusicService)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
@@ -4131,7 +4172,7 @@ class MusicService :
                         SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
                         SonicAudioProcessor(),
                     ),
-                ).build()
+                ).build(), medidor)
         }
 
     override fun onPlaybackStatsReady(

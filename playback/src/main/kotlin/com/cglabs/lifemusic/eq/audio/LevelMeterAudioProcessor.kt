@@ -44,6 +44,24 @@ class LevelMeterAudioProcessor : BaseAudioProcessor() {
     /** Avisa tras cada bloque medido, desde el hilo de audio. Debe ser barato. */
     @Volatile var alMedir: ((nivel: Float, graves: Float) -> Unit)? = null
 
+    // 2.1.x · El compas para el reproductor «Gota»: otra cosa que el nivel, y apagada no cuesta nada.
+    /** Sigue el compas mientras alguien lo pida. */
+    @Volatile var golpesActivo: Boolean = false
+        set(value) {
+            field = value
+            if (!value) pedirVaciado = true
+        }
+
+    /** Cuanto falta para que se oiga lo que entra ahora; lo pone el sink justo antes de cada bloque. */
+    @Volatile var adelantoUs: Long = 250_000L
+
+    /** Un golpe del compas: cuando se oye (System.nanoTime), su fuerza 0..1 y el tempo. Fuerza -1 = se salto el audio. */
+    @Volatile var alGolpe: ((cuandoNs: Long, fuerza: Float, bpm: Float) -> Unit)? = null
+    @Volatile var bpmSugerido: Float = 0f
+        set(value) { field = value; detector.bpmSugerido = value }
+    @Volatile private var pedirVaciado = false
+    private val detector = DetectorDeGolpes { ns, f, bpm -> alGolpe?.invoke(ns, f, bpm) }
+
     private var channelCount = 0
     private var sampleRate = 0
     private var lpCoef = 0f
@@ -66,10 +84,15 @@ class LevelMeterAudioProcessor : BaseAudioProcessor() {
         val bloquesPorSegundo = sr / BLOQUE
         caidaNivel = exp(-1f / (CAIDA_NIVEL_S * bloquesPorSegundo))
         caidaGraves = exp(-1f / (CAIDA_GRAVES_S * bloquesPorSegundo))
+        detector.configurar(sampleRate)
         return inputAudioFormat
     }
 
-    override fun onFlush() { lp = 0f }
+    override fun onFlush() {
+        lp = 0f
+        detector.vaciar()
+        if (golpesActivo) alGolpe?.invoke(System.nanoTime(), -1f, 0f)
+    }
 
     override fun onReset() { lp = 0f; envNivel = 0f; envGraves = 0f; nivel = 0f; graves = 0f }
 
@@ -104,6 +127,19 @@ class LevelMeterAudioProcessor : BaseAudioProcessor() {
                 graves = envGraves.coerceIn(0f, 1f)
                 alMedir?.invoke(nivel, graves)
                 restantes -= bloque
+            }
+        }
+
+        if (golpesActivo) {
+            if (pedirVaciado) { pedirVaciado = false; detector.vaciar() }
+            val vista = inputBuffer.duplicate().order(ByteOrder.nativeOrder())
+            val seOyeNs = System.nanoTime() + adelantoUs * 1_000L
+            for (i in 0 until frameCount) {
+                var mono = 0f
+                for (c in 0 until channelCount) mono += vista.short.toFloat()
+                if (detector.muestra(mono / channelCount / 32_768f)) {
+                    detector.cerrarPaso(seOyeNs + (i + 1L) * 1_000_000_000L / sampleRate)
+                }
             }
         }
 

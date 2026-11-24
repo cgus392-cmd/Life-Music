@@ -317,7 +317,23 @@ fun BottomSheetPlayer(
         key = PlayerBackgroundStyleKey,
         defaultValue = PlayerBackgroundStyleDefault
     )
-    val playerBackground = if (isLocalMedia) PlayerBackgroundStyle.DEFAULT else playerBackgroundPref
+    // 2.1.x · Reproductor «Gota» (24-11): manda en vertical. Con el Mixed Editor mezclando o en horizontal queda el de
+    // siempre, que es el que sabe pintar la mezcla. Los textos y los iconos van en blanco, como con el fondo borroso.
+    val reproductorGota by rememberPreference(com.cglabs.lifemusic.constants.ReproductorGotaKey, false)
+    val mezclandoAhora by playerConnection.service.mixedEditor.collectAsState()
+    val gotaActiva = reproductorGota && !mezclandoAhora &&
+        LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
+    val estadoGota = com.cglabs.lifemusic.ui.player.gota.rememberEstadoGota(
+        activo = gotaActiva,
+        id = mediaMetadata?.id,
+        url = (mediaMetadata?.thumbnailUrl ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artworkUri?.toString())
+            ?.let { com.cglabs.lifemusic.ui.player.gota.enGrande(it) },
+    )
+    val playerBackground = when {
+        gotaActiva -> PlayerBackgroundStyle.BLUR
+        isLocalMedia -> PlayerBackgroundStyle.DEFAULT
+        else -> playerBackgroundPref
+    }
     val playerButtonsStyle by rememberEnumPreference(
         key = PlayerButtonsStyleKey,
         defaultValue = PlayerButtonsStyle.DEFAULT
@@ -684,8 +700,8 @@ fun BottomSheetPlayer(
     var canvasFetchInFlight by remember(mediaMetadata?.id) { mutableStateOf(false) }
 
     val recargaDeCanvas by CanvasArtworkPlaybackCache.recargas.collectAsState()
-    LaunchedEffect(mediaMetadata?.id, playerBackground, recargaDeCanvas) {
-        if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC || !enableCanvas) {
+    LaunchedEffect(mediaMetadata?.id, playerBackground, gotaActiva, recargaDeCanvas) {
+        if ((playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && !gotaActiva) || !enableCanvas) {
             canvasArtwork = null
             return@LaunchedEffect
         }
@@ -999,7 +1015,7 @@ fun BottomSheetPlayer(
                     .fillMaxSize()
                     .background(bottomSheetBackgroundColor)
             ) {
-                when (playerBackground) {
+                if (gotaActiva) com.cglabs.lifemusic.ui.player.gota.FondoGota(estadoGota) else when (playerBackground) {
                     PlayerBackgroundStyle.BLUR -> {
                         AnimatedContent(
                             targetState = backgroundThumbnailUrl,
@@ -2999,7 +3015,95 @@ fun BottomSheetPlayer(
                 }
             }
 
-            else -> {
+            else -> if (gotaActiva) {
+                val errorGota by playerConnection.error.collectAsState()
+                val formatoGota = remember(currentAudioFormat, currentFormatEntity) {
+                    val codec = currentAudioFormat?.sampleMimeType?.substringAfter("audio/")?.uppercase() ?: currentFormatEntity?.codecs?.uppercase()
+                    val tasa = (currentFormatEntity?.bitrate ?: currentAudioFormat?.bitrate)?.takeIf { it > 0 }?.let { "${it / 1000} KBPS" }
+                    listOfNotNull(codec?.takeIf { it.isNotBlank() }, tasa).joinToString("  ").ifBlank { null }
+                }
+                mediaMetadata?.let { meta ->
+                    com.cglabs.lifemusic.ui.player.gota.ReproductorGota(
+                        estado = estadoGota,
+                        meta = meta,
+                        datos = com.cglabs.lifemusic.ui.player.gota.DatosGota(
+                            gusta = currentSong?.song?.liked == true,
+                            sonando = effectiveIsPlaying,
+                            cargando = playbackState == androidx.media3.common.Player.STATE_BUFFERING,
+                            puedeAnterior = canSkipPrevious,
+                            puedeSiguiente = canSkipNext,
+                            invitado = isListenTogetherGuest,
+                            silenciado = isMuted,
+                            duracion = if (duration == C.TIME_UNSET) 0L else duration,
+                            salida = if (isCasting) castDeviceName else null,
+                            etiqueta = if (showCodecOnPlayer) formatoGota else null,
+                            error = errorGota,
+                            transmitiendo = isCasting,
+                        ),
+                        acciones = com.cglabs.lifemusic.ui.player.gota.AccionesGota(
+                            play = {
+                                when {
+                                    isListenTogetherGuest -> playerConnection.toggleMute()
+                                    isCasting -> if (castIsPlaying) castHandler?.pause() else castHandler?.play()
+                                    playbackState == STATE_ENDED -> {
+                                        playerConnection.player.seekTo(0, 0)
+                                        playerConnection.player.playWhenReady = true
+                                    }
+                                    else -> playerConnection.togglePlayPause()
+                                }
+                            },
+                            anterior = { playerConnection.seekToPrevious() },
+                            siguiente = { playerConnection.seekToNext() },
+                            anteriorSinVolver = { playerConnection.player.seekToPreviousMediaItem() },
+                            meGusta = { playerConnection.toggleLike() },
+                            meGustaLargo = descargarConCorazon,
+                            dondeEstaElCorazon = { centroCorazon = it },
+                            menu = {
+                                menuState.show {
+                                    OldPlayerMenu(
+                                        mediaMetadata = meta,
+                                        navController = navController,
+                                        playerBottomSheetState = state,
+                                        onShowDetailsDialog = { bottomSheetPageState.show { ShowMediaInfo(meta.id) } },
+                                        onDismiss = menuState::dismiss,
+                                    )
+                                }
+                            },
+                            artista = { id ->
+                                navController.navigate("artist/$id")
+                                state.collapseSoft()
+                            },
+                            buscar = { ms ->
+                                if (isCasting) {
+                                    castHandler?.seekTo(ms)
+                                    lastManualSeekTime = System.currentTimeMillis()
+                                } else {
+                                    playerConnection.player.seekTo(ms)
+                                }
+                                position = ms
+                            },
+                            reintentar = { playerConnection.player.prepare() },
+                            abrirLetra = { showInlineLyrics = true },
+                        ),
+                        servicio = playerConnection.service,
+                        expandido = state.isExpanded,
+                        posicion = { effectivePosition },
+                        verLetra = showInlineLyrics,
+                        letra = {
+                            InlineLyricsView(
+                                mediaMetadata = mediaMetadata,
+                                showLyrics = showInlineLyrics,
+                                positionProvider = { effectivePosition },
+                            )
+                        },
+                        canvas = canvasArtwork,
+                        abajo = queueSheetState.collapsedBound,
+                        modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                            .nestedScroll(state.preUpPostDownNestedScrollConnection),
+                    )
+                }
+            } else {
                 val bottomPadding by animateDpAsState(
                     targetValue = if (isFullScreen) 0.dp else queueSheetState.collapsedBound,
                     label = "bottomPadding"
@@ -3111,6 +3215,7 @@ fun BottomSheetPlayer(
             pureBlack = pureBlack,
             showInlineLyrics = showInlineLyrics,
             playerBackground = playerBackground,
+            gota = gotaActiva,
             onToggleLyrics = {
                 showInlineLyrics = !showInlineLyrics
             },

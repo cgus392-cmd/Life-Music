@@ -1565,4 +1565,6 @@
     <string name="mixed_motivo_empieza_outro">empieza el outro</string>
     <string name="mixed_motivo_baja_energia">baja la energía</string>
     <string name="mixed_motivo_el_coro">el coro, lo más fuerte de la canción</string>
+    <string name="reproductor_gota">Gota</string>
+    <string name="reproductor_gota_desc">La carátula cae como una gota de agua y el bombo mueve la superficie</string>
 </resources>

@@ -71,6 +71,9 @@ val UseNewPlayerDesignKey = booleanPreferencesKey("useNewPlayerDesign")
  * [PlayerBackgroundStyleDefault].
  */
 val UseNewPlayerDesignDefault = false
+
+/** 2.1.x · El reproductor «Gota» (24-11): la caratula cae como una gota y el bombo mueve el agua. Apagado de fabrica. */
+val ReproductorGotaKey = booleanPreferencesKey("reproductorGota")
 val UseNewMiniPlayerDesignKey = booleanPreferencesKey("useNewMiniPlayerDesign")
 val ShowCodecOnPlayerKey = booleanPreferencesKey("showCodecOnPlayer")
 val HidePlayerSliderKey = booleanPreferencesKey("hidePlayerSlider")

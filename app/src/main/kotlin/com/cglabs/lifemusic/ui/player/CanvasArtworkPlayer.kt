@@ -38,6 +38,7 @@ fun CanvasArtworkPlayer(
     fallbackUrl: String?,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
+    alVerse: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val primary = primaryUrl?.takeIf { it.isNotBlank() }
@@ -201,6 +202,8 @@ fun CanvasArtworkPlayer(
             exoPlayer.release()
         }
     }
+
+    LaunchedEffect(isVideoReady) { alVerse?.invoke(isVideoReady) }
 
     val alpha by animateFloatAsState(
         targetValue = if (isVideoReady) 1f else 0f,

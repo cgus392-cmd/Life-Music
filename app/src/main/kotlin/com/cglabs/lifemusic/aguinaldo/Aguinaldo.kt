@@ -127,9 +127,11 @@ object Aguinaldo {
         return enCurso()
     }
 
-    /** Visible en la app: desde unos dias antes y hasta una semana despues, para ver a los ganadores. */
-    fun visible(hoy: LocalDate = LocalDate.now(ZONA)): Boolean =
-        !hoy.isBefore(INICIO.minusDays(3)) && !hoy.isAfter(FIN.plusDays(7))
+    /**
+     * Visible en la app. En pausa desde el 24-11 (CG): el bombillo solo sale si el servidor dice que hay una etapa abierta.
+     * Al reabrirlo hay que preguntarle al servidor al arrancar; hoy solo se le pregunta al entrar al concurso.
+     */
+    fun visible(): Boolean = abiertoEnServidor.value == true
 
     // ─── Enlaces y codigos ─────────────────────────────────────────────────
 

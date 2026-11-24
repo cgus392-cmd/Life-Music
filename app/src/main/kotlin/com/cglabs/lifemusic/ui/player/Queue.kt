@@ -179,6 +179,7 @@ fun Queue(
     pureBlack: Boolean,
     showInlineLyrics: Boolean,
     playerBackground: PlayerBackgroundStyle = PlayerBackgroundStyle.DEFAULT,
+    gota: Boolean = false,
     onToggleLyrics: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -318,7 +319,26 @@ fun Queue(
             Box(Modifier.fillMaxSize().background(Color.Unspecified))
         },
         collapsedContent = {
-            if (useNewPlayerDesign) {
+            if (gota) {
+                // 2.1.x · Reproductor «Gota»: cinco iconos sueltos, con las mismas funciones.
+                com.cglabs.lifemusic.ui.player.gota.FilaGota(
+                    letraAbierta = showInlineLyrics,
+                    audifonos = isBluetoothConnected,
+                    temporizador = if (sleepTimerEnabled) makeTimeString(sleepTimerTimeLeft) else null,
+                    alLetra = onToggleLyrics,
+                    alSalida = { showAudioDeviceBottomSheet = true },
+                    alTemporizador = {
+                        if (!isListenTogetherGuest) {
+                            if (sleepTimerEnabled) playerConnection.service.sleepTimer.clear() else showSleepTimerDialog = true
+                        }
+                    },
+                    alKaraoke = {
+                        playerBottomSheetState.collapseSoft()
+                        navController.navigate("karaoke") { launchSingleTop = true }
+                    },
+                    alCola = { state.expandSoft() },
+                )
+            } else if (useNewPlayerDesign) {
                 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),

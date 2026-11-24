@@ -311,6 +311,7 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
             SearchableSetting("Listen Together", null, "Integrations", "settings/integrations/listen_together"),
             SearchableSetting("YouLyPlus", null, "Content", "settings/content"),
             SearchableSetting("PaxSenix", null, "Content", "settings/content"),
+            SearchableSetting(stringResource(R.string.reproductor_gota), stringResource(R.string.reproductor_gota_desc), "Appearance", "settings/appearance"),
             SearchableSetting("Apple Music Inspired", null, "Appearance", "settings/appearance"),
             SearchableSetting(stringResource(R.string.greeting_enabled), stringResource(R.string.greeting_enabled_desc), "Appearance", "settings/appearance"),
             SearchableSetting(stringResource(R.string.ambient_canvas), stringResource(R.string.ambient_canvas_desc), "Appearance", "settings/appearance"),
