@@ -58,10 +58,6 @@ private val PASO_ARRASTRE = 22.dp
 /** Tras soltar (o tras una tecla), el indicador se queda este tiempo y se retira. */
 private const val REPOSO_MS = 1_100L
 
-/** Aviso del sistema al cambiar un volumen. No es API publica, pero es el que usan todos. */
-private const val ACCION_VOLUMEN = "android.media.VOLUME_CHANGED_ACTION"
-private const val EXTRA_TIPO_STREAM = "android.media.EXTRA_VOLUME_STREAM_TYPE"
-
 /**
  * Franja al borde de la pantalla donde el arrastre vertical cambia el volumen
  * de la musica. Fuera de ella el arrastre vertical no hace nada: antes, bajar
@@ -97,7 +93,7 @@ fun ZonaDeVolumen(
     DisposableEffect(context) {
         val receptor = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, intent: Intent?) {
-                if (intent?.getIntExtra(EXTRA_TIPO_STREAM, -1) != AudioManager.STREAM_MUSIC) return
+                if (intent?.getIntExtra(AmbienteVolumen.EXTRA_TIPO_STREAM, -1) != AudioManager.STREAM_MUSIC) return
                 val nuevo = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                 if (nuevo != nivel) {
                     nivel = nuevo
@@ -105,7 +101,7 @@ fun ZonaDeVolumen(
                 }
             }
         }
-        context.registerReceiver(receptor, IntentFilter(ACCION_VOLUMEN))
+        context.registerReceiver(receptor, IntentFilter(AmbienteVolumen.ACCION_VOLUMEN))
         onDispose { runCatching { context.unregisterReceiver(receptor) } }
     }
 

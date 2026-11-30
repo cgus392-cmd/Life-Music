@@ -186,6 +186,8 @@ fun ReproductorGota(
     LaunchedEffect(expandido) { if (expandido) estado.emerger() }
     LaunchedEffect(datos.sonando) { estado.calmar(!datos.sonando) }
     LaunchedEffect(verLetra) { estado.hundir(verLetra) }
+    // Con Gota abierto, los botones de volumen mueven su barra; en el TV, el volumen sigue siendo del sistema.
+    val volumen = rememberVolumenGota(teclas = expandido && !datos.transmitiendo)
 
     // El canvas, como en los demas reproductores. Encima de la caratula ya asentada; con el a la vista el agua descansa.
     val conCanvas = canvas != null && expandido && estado.asentada && !verLetra && datos.error == null
@@ -356,6 +358,7 @@ fun ReproductorGota(
                 duracion = datos.duracion,
                 etiqueta = datos.etiqueta,
                 habilitada = !datos.invitado,
+                volumen = volumen,
                 alBuscar = acciones.buscar,
             )
             Spacer(Modifier.height(30.dp))

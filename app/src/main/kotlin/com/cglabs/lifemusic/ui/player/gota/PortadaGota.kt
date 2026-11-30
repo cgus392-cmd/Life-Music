@@ -26,6 +26,15 @@ import kotlinx.coroutines.withContext
 /** La direccion de la caratula en tamano grande, como la piden los demas reproductores. */
 fun enGrande(url: String): String = url.resize(1200, 1200)
 
+/**
+ * Si es la miniatura de un video de YouTube, sus otros tamanos, de mayor a menor. Hay videos sin la grande
+ * (maxresdefault da 404) cuya direccion guardada es justo esa: «Lamento Guajiro», de QuillaSalsa Radio (30-11).
+ */
+private fun otrasDeYoutube(url: String): List<String> {
+    val id = Regex("""i\.ytimg\.com/vi(_webp)?/([^/?]+)/""").find(url)?.groupValues?.get(2) ?: return emptyList()
+    return listOf("sddefault", "hqdefault").map { "https://i.ytimg.com/vi/$id/$it.jpg" }
+}
+
 /** Todo lo que el agua necesita de una caratula, listo para pintar. */
 class PortadaGota(
     val id: String,
@@ -47,7 +56,8 @@ class PortadaGota(
         suspend fun cargar(contexto: Context, id: String, url: String?, sencillo: Boolean): PortadaGota = withContext(Dispatchers.Default) {
             val lado = if (sencillo) LADO_SENCILLO else LADO
             // Muchos videos de YouTube no tienen la version grande (maxresdefault da 404): sin esto quedaban sin caratula.
-            val original = listOfNotNull(url?.let(::enGrande), url).distinct().firstNotNullOfOrNull { direccion ->
+            val candidatas = listOfNotNull(url?.let(::enGrande), url) + url?.let(::otrasDeYoutube).orEmpty()
+            val original = candidatas.distinct().firstNotNullOfOrNull { direccion ->
                 val pedido = ImageRequest.Builder(contexto).data(direccion).size(lado, lado).allowHardware(false).build()
                 runCatching { contexto.imageLoader.execute(pedido).image?.toBitmap() }.getOrNull()
                     ?.let { cuadrada(it, deVideo = "i.ytimg.com" in direccion) }

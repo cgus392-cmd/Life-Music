@@ -4,8 +4,12 @@
  */
 package com.cglabs.lifemusic.ui.player.gota
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -32,12 +36,15 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -48,12 +55,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cglabs.lifemusic.R
+import com.cglabs.lifemusic.constants.EnableHapticsKey
 import com.cglabs.lifemusic.utils.makeTimeString
+import com.cglabs.lifemusic.utils.rememberPreference
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Abierta es una capsula de vidrio con los dos tiempos. A los segundos de no tocarla se adelgaza a una linea translucida
  * y el tiempo queda metido en ella (CG, 24-11: como en el video). Un toque la abre; abierta, un toque salta y arrastrar adelanta.
+ *
+ * Con los botones de volumen se vuelve barra de volumen (CG, 30-11): un parlante, el nivel como agua con una olita en su
+ * borde y arrastrar lo ajusta. Al soltar, vuelve a la linea de tiempo desvaneciendose despacio, nunca de golpe.
  */
 @Composable
 internal fun BarraGota(
@@ -63,10 +78,12 @@ internal fun BarraGota(
     duracion: Long,
     etiqueta: String?,
     habilitada: Boolean,
+    volumen: VolumenGota,
     alBuscar: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptico = LocalHapticFeedback.current
+    val (hapticos) = rememberPreference(EnableHapticsKey, defaultValue = false)
     var abierta by remember { mutableStateOf(true) }
     var dedo by remember { mutableStateOf<Float?>(null) }
     var toques by remember { mutableIntStateOf(0) }
@@ -75,6 +92,43 @@ internal fun BarraGota(
     val buscar by rememberUpdatedState(alBuscar)
 
     LaunchedEffect(cancion) { abierta = true; toques++ }
+
+    // --- El modo volumen ---
+    var enVolumen by remember { mutableStateOf(false) }
+    var dedoVolumen by remember { mutableStateOf(false) }
+    val ola = remember { Animatable(0f) }
+    val cambiosVolumen = volumen.cambios
+    LaunchedEffect(cambiosVolumen) {
+        if (cambiosVolumen == 0) return@LaunchedEffect
+        enVolumen = true
+        abierta = true
+        toques++
+        ola.snapTo(1f)
+        ola.animateTo(0f, tween(900, easing = LinearOutSlowInEasing))
+    }
+    LaunchedEffect(cambiosVolumen, dedoVolumen, enVolumen) {
+        if (!enVolumen || dedoVolumen) return@LaunchedEffect
+        delay(1_500)
+        enVolumen = false
+        toques++
+    }
+    var nivelSentido by remember { mutableIntStateOf(volumen.nivel) }
+    LaunchedEffect(volumen.nivel) {
+        if (volumen.nivel == nivelSentido) return@LaunchedEffect
+        nivelSentido = volumen.nivel
+        if (hapticos) haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+    // Aparece rapido; al volver a la linea de tiempo se desvanece despacio (CG: sutil, que no se vea de golpe).
+    val modoVolumen = animateFloatAsState(
+        targetValue = if (enVolumen) 1f else 0f,
+        animationSpec = tween(if (enVolumen) 220 else 700, easing = FastOutSlowInEasing),
+        label = "modoVolumen",
+    )
+    val nivelVolumen = animateFloatAsState(volumen.fraccion, spring(dampingRatio = 0.8f, stiffness = 420f), label = "nivelVolumen")
+    val parlanteAlto = painterResource(R.drawable.volume_up)
+    val parlanteBajo = painterResource(R.drawable.volume_down)
+    val parlanteMudo = painterResource(R.drawable.volume_off)
+    val agua = remember { Path() }
     LaunchedEffect(toques, dedo == null) {
         if (dedo == null) {
             delay(3_000)
@@ -82,7 +136,7 @@ internal fun BarraGota(
         }
     }
     val apertura = animateFloatAsState(
-        targetValue = if (abierta || dedo != null) 1f else 0f,
+        targetValue = if (abierta || dedo != null || enVolumen) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.76f, stiffness = 170f),
         label = "barraGota",
     )
@@ -96,6 +150,8 @@ internal fun BarraGota(
     val textoLleva = remember(lleva, letra) { medidor.measure(lleva, letra) }
     val textoFalta = remember(falta, letra) { medidor.measure(falta, letra) }
     val textoEtiqueta = remember(etiqueta, letra) { etiqueta?.let { medidor.measure(it, letra.copy(fontSize = 10.5.sp, letterSpacing = 1.1.sp)) } }
+    val porciento = (volumen.fraccion * 100f).roundToInt()
+    val textoPorciento = remember(porciento, letra) { medidor.measure("$porciento %", letra) }
     val camino = remember { Path() }
 
     Box(modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.Center) {
@@ -132,14 +188,33 @@ internal fun BarraGota(
             .fillMaxWidth()
             .height(60.dp)
             .semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo(if (total > 0L) (segundos * 1000f / total).coerceIn(0f, 1f) else 0f, 0f..1f)
-                stateDescription = "$lleva, $falta"
+                progressBarRangeInfo = if (enVolumen) {
+                    ProgressBarRangeInfo(volumen.fraccion, 0f..1f)
+                } else {
+                    ProgressBarRangeInfo(if (total > 0L) (segundos * 1000f / total).coerceIn(0f, 1f) else 0f, 0f..1f)
+                }
+                stateDescription = if (enVolumen) "Volumen $porciento %" else "$lleva, $falta"
                 if (habilitada) setProgress { buscar((it * totalAhora).toLong()); true }
             }
             .pointerInput(habilitada) {
-                if (!habilitada) return@pointerInput
                 awaitEachGesture {
                     val baja = awaitFirstDown()
+                    if (enVolumen) {
+                        // En modo volumen: arrastrar lo ajusta desde donde estaba; un toque solo lo mantiene a la vista.
+                        dedoVolumen = true
+                        val desde = volumen.fraccion
+                        val x0 = baja.position.x
+                        val inicia = awaitHorizontalTouchSlopOrCancellation(baja.id) { cambio, _ -> cambio.consume() }
+                        if (inicia != null) {
+                            horizontalDrag(baja.id) { cambio ->
+                                volumen.poner((desde + (cambio.position.x - x0) / size.width).coerceIn(0f, 1f))
+                                cambio.consume()
+                            }
+                        }
+                        dedoVolumen = false
+                        return@awaitEachGesture
+                    }
+                    if (!habilitada) return@awaitEachGesture
                     val estabaAbierta = abierta
                     if (!estabaAbierta) haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     abierta = true
@@ -182,17 +257,19 @@ internal fun BarraGota(
         val tinte = estado.portada?.tinteA
         val luz = if (tinte != null) Color(tinte[0], tinte[1], tinte[2]) else Color.White
         val a1 = a.coerceIn(0f, 1f)
+        val v = modoVolumen.value
+        val tiempo = 1f - v
 
         camino.rewind()
         camino.addRoundRect(RoundRect(izq, cy - alto / 2f, izq + ancho, cy + alto / 2f, r))
         // Abierta: sobre el cristal, lo que va corrido con su frente de agua.
-        if (a1 > 0.02f) {
+        if (a1 > 0.02f && tiempo > 0.01f) {
             clipPath(camino) {
-                drawRect(Color.White.copy(alpha = 0.17f * a1), Offset(izq, cy - alto / 2f), Size(ancho * f, alto))
+                drawRect(Color.White.copy(alpha = 0.17f * a1 * tiempo), Offset(izq, cy - alto / 2f), Size(ancho * f, alto))
                 if (a1 > 0.5f) {
                     val x = izq + ancho * f
                     drawRect(
-                        Brush.horizontalGradient(listOf(Color.Transparent, luz.copy(alpha = 0.42f * (a1 - 0.5f) * 2f)), startX = x - 34.dp.toPx(), endX = x),
+                        Brush.horizontalGradient(listOf(Color.Transparent, luz.copy(alpha = 0.42f * (a1 - 0.5f) * 2f * tiempo)), startX = x - 34.dp.toPx(), endX = x),
                         Offset(x - 34.dp.toPx(), cy - alto / 2f), Size(34.dp.toPx(), alto),
                     )
                 }
@@ -223,14 +300,52 @@ internal fun BarraGota(
         }
         // El tiempo es uno solo: viaja del borde de la capsula al hueco de la linea.
         val xLleva = CaidaGota.mezcla(centroTexto - medio, izq + 21.dp.toPx(), a1)
-        drawText(textoLleva, color = Color.White.copy(alpha = 0.95f), topLeft = Offset(xLleva, cy - textoLleva.size.height / 2f))
-        val t = ((a1 - 0.55f) / 0.45f).coerceIn(0f, 1f)
+        if (tiempo > 0.01f) {
+            drawText(textoLleva, color = Color.White.copy(alpha = 0.95f * tiempo), topLeft = Offset(xLleva, cy - textoLleva.size.height / 2f))
+        }
+        val t = ((a1 - 0.55f) / 0.45f).coerceIn(0f, 1f) * tiempo
         if (t > 0f) {
             val borde = 21.dp.toPx()
             drawText(textoFalta, color = Color.White.copy(alpha = 0.72f * t), topLeft = Offset(izq + ancho - borde - textoFalta.size.width, cy - textoFalta.size.height / 2f))
             textoEtiqueta?.let {
                 drawText(it, color = Color.White.copy(alpha = 0.50f * t), topLeft = Offset(size.width / 2f - it.size.width / 2f, cy - it.size.height / 2f))
             }
+        }
+        // El volumen: el nivel es agua que llena la capsula, con una olita en su borde que se calma tras cada cambio.
+        if (v > 0.01f) {
+            val arriba = cy - alto / 2f
+            val xf = izq + ancho * nivelVolumen.value.coerceIn(0f, 1f)
+            val amplitud = 3.dp.toPx() * ola.value
+            val fase = (1f - ola.value) * 9f
+            agua.rewind()
+            agua.moveTo(izq, arriba)
+            for (i in 0..12) {
+                val y = arriba + alto * i / 12f
+                agua.lineTo(xf + amplitud * sin(fase + i * 0.9f), y)
+            }
+            agua.lineTo(izq, arriba + alto)
+            agua.close()
+            clipPath(camino) {
+                drawPath(agua, Color.White.copy(alpha = 0.22f * v))
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.Transparent, luz.copy(alpha = 0.42f * v)), startX = xf - 34.dp.toPx(), endX = xf),
+                    Offset(xf - 34.dp.toPx(), arriba), Size(34.dp.toPx(), alto),
+                )
+            }
+            val icono = when {
+                volumen.nivel == 0 -> parlanteMudo
+                volumen.fraccion < 0.5f -> parlanteBajo
+                else -> parlanteAlto
+            }
+            val lado = 22.dp.toPx()
+            translate(izq + 18.dp.toPx(), cy - lado / 2f) {
+                with(icono) { draw(Size(lado, lado), alpha = 0.95f * v, colorFilter = ColorFilter.tint(Color.White)) }
+            }
+            drawText(
+                textoPorciento,
+                color = Color.White.copy(alpha = 0.72f * v),
+                topLeft = Offset(izq + ancho - 21.dp.toPx() - textoPorciento.size.width, cy - textoPorciento.size.height / 2f),
+            )
         }
     }
     }
