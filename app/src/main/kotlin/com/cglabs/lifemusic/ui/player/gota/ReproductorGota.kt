@@ -4,7 +4,6 @@
  */
 package com.cglabs.lifemusic.ui.player.gota
 
-import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -91,11 +90,12 @@ import com.cglabs.lifemusic.canvas.CanvasArtwork
 import com.cglabs.lifemusic.models.MediaMetadata
 import com.cglabs.lifemusic.playback.MusicService
 import com.cglabs.lifemusic.ui.component.LocalAppBackdrop
+import com.cglabs.lifemusic.ui.component.LocalGlassEffectConfig
+import com.cglabs.lifemusic.ui.component.backdrop.backdrops.emptyBackdrop
 import com.cglabs.lifemusic.ui.component.backdrop.backdrops.layerBackdrop
 import com.cglabs.lifemusic.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.cglabs.lifemusic.ui.player.CanvasArtworkPlayer
 import com.cglabs.lifemusic.ui.player.PlaybackError
-import com.cglabs.lifemusic.utils.ModoLigero
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -140,9 +140,7 @@ fun rememberEstadoGota(activo: Boolean, id: String?, url: String?): EstadoGota {
     val contexto = LocalContext.current
     val estado = remember {
         EstadoGota(
-            // Para probarlo en el emulador: adb shell setprop log.tag.LifeMusicGota VERBOSE fuerza el agua completa.
-            sencillo = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                (ModoLigero.esGamaBaja(contexto) && !android.util.Log.isLoggable("LifeMusicGota", android.util.Log.VERBOSE)),
+            nivel = NivelGota.de(contexto),
             quieto = runCatching {
                 Settings.Global.getFloat(contexto.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
             }.getOrDefault(false),
@@ -151,7 +149,7 @@ fun rememberEstadoGota(activo: Boolean, id: String?, url: String?): EstadoGota {
     LaunchedEffect(activo, id, url) {
         if (activo && id != null) {
             estado.anunciar(id)
-            estado.poner(PortadaGota.cargar(contexto, id, url))
+            estado.poner(PortadaGota.cargar(contexto, id, url, estado.sencillo))
         }
     }
     return estado
@@ -210,13 +208,31 @@ fun ReproductorGota(
 
     // Lo que el cristal liquido muestrea: el fondo y el agua, grabados en una capa (como la app graba su contenido para
     // el mini reproductor). Va en una caja hermana de los controles: el cristal no puede muestrearse a si mismo.
+    // Con el agua adentro, las cinco piezas de cristal se vuelven a calcular en cada cuadro de la caida (A04s, 24-11: 25
+    // cuadros por segundo). Por eso solo el nivel completo la graba; el medio graba solo el fondo. En el ligero no se
+    // graba nada: sin desenfoque ni lente, la copia seria identica al fondo que ya se ve debajo, que pone la hoja.
     val detras = rememberLayerBackdrop()
+    val cristalDeLaPersona = LocalGlassEffectConfig.current
+    val cristalDeAqui = remember(cristalDeLaPersona) {
+        // Un fondo ya borroso no gana nada con mas desenfoque ni con lente: quedan el tinte, el filo y la sombra.
+        if (estado.sencillo) cristalDeLaPersona.copy(vibrancy = 0f, blurRadius = 0f, lensHeight = 0f, lensAmount = 0f) else cristalDeLaPersona
+    }
     Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(detras)) {
-            FondoGota(estado)
-            Box(Modifier.fillMaxSize().agua(estado))
+        if (estado.sencillo) {
+            Box(Modifier.fillMaxSize().graphicsLayer {}.agua(estado))
+        } else if (estado.nivel == NivelGota.MEDIO) {
+            Box(Modifier.fillMaxSize().layerBackdrop(detras)) { FondoGota(estado) }
+            Box(Modifier.fillMaxSize().graphicsLayer {}.agua(estado))
+        } else {
+            Box(Modifier.fillMaxSize().layerBackdrop(detras)) {
+                FondoGota(estado)
+                Box(Modifier.fillMaxSize().agua(estado))
+            }
         }
-        CompositionLocalProvider(LocalAppBackdrop provides detras) {
+        CompositionLocalProvider(
+            LocalAppBackdrop provides if (estado.sencillo) emptyBackdrop() else detras,
+            LocalGlassEffectConfig provides cristalDeAqui,
+        ) {
         var raizY by remember { mutableStateOf(0f) }
         var manijaY by remember { mutableStateOf(0f) }
         Column(

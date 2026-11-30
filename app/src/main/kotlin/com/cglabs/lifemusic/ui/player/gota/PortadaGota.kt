@@ -39,22 +39,30 @@ class PortadaGota(
 ) {
     companion object {
         private const val LADO = 1000
+        private const val LADO_SENCILLO = 640
         private const val FONDO_ANCHO = 72
         private const val FONDO_ALTO = 156
 
-        suspend fun cargar(contexto: Context, id: String, url: String?): PortadaGota = withContext(Dispatchers.Default) {
-            val original = url?.let {
-                val pedido = ImageRequest.Builder(contexto).data(it).size(LADO, LADO).allowHardware(false).build()
+        /** [url] es la direccion tal cual viene; primero se pide en grande y, si esa no existe, la de siempre. */
+        suspend fun cargar(contexto: Context, id: String, url: String?, sencillo: Boolean): PortadaGota = withContext(Dispatchers.Default) {
+            val lado = if (sencillo) LADO_SENCILLO else LADO
+            // Muchos videos de YouTube no tienen la version grande (maxresdefault da 404): sin esto quedaban sin caratula.
+            val original = listOfNotNull(url?.let(::enGrande), url).distinct().firstNotNullOfOrNull { direccion ->
+                val pedido = ImageRequest.Builder(contexto).data(direccion).size(lado, lado).allowHardware(false).build()
                 runCatching { contexto.imageLoader.execute(pedido).image?.toBitmap() }.getOrNull()
+                    ?.let { cuadrada(it, deVideo = "i.ytimg.com" in direccion) }
             }
-            val nitida = (original?.let(::cuadrada) ?: deRespaldo(id)).also { it.prepareToDraw() }
+            val nitida = (original ?: deRespaldo(id)).also { it.prepareToDraw() }
             val chica = Bitmap.createScaledBitmap(nitida, 24, 24, true)
             val (a, b) = tintes(chica)
-            PortadaGota(id, nitida, borroso(nitida).also { it.prepareToDraw() }, a, b)
+            PortadaGota(id, nitida, borroso(nitida, sombreado = sencillo).also { it.prepareToDraw() }, a, b)
         }
 
-        private fun cuadrada(b: Bitmap): Bitmap {
-            val lado = minOf(b.width, b.height)
+        private fun cuadrada(b: Bitmap, deVideo: Boolean): Bitmap {
+            // Las de 4:3 de YouTube traen el video con dos franjas negras: se toma solo lo del medio.
+            val conFranjas = deVideo && b.width * 3 == b.height * 4
+            val lado = if (conFranjas) b.height * 3 / 4 else minOf(b.width, b.height)
+            if (lado == b.width && lado == b.height) return b
             val salida = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
             val x = (b.width - lado) / 2
             val y = (b.height - lado) / 2
@@ -77,7 +85,8 @@ class PortadaGota(
             return b
         }
 
-        private fun borroso(b: Bitmap): Bitmap {
+        /** [sombreado]: con la sombra de abajo ya puesta, para pintarlo de una sola vez donde no hay shader. */
+        private fun borroso(b: Bitmap, sombreado: Boolean): Bitmap {
             val salida = Bitmap.createBitmap(FONDO_ANCHO, FONDO_ALTO, Bitmap.Config.ARGB_8888)
             val pincel = Paint(Paint.FILTER_BITMAP_FLAG).apply {
                 colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.28f) })
@@ -97,7 +106,16 @@ class PortadaGota(
             luz /= px.size
             val k = (if (luz > 0.46f) 0.46f / luz else 1f) * 0.92f
             for (i in px.indices) {
-                px[i] = Color.rgb((Color.red(px[i]) * k).toInt(), (Color.green(px[i]) * k).toInt(), (Color.blue(px[i]) * k).toInt())
+                var s = k
+                var grano = 0f
+                if (sombreado) {
+                    // La misma sombra del shader, y un tramado de medio paso para que no se vea a franjas.
+                    val v = (i / FONDO_ANCHO + 0.5f) / FONDO_ALTO
+                    s *= CaidaGota.mezcla(1f, 0.50f, CaidaGota.suave(0.30f, 1f, v)) * CaidaGota.mezcla(0.86f, 1f, CaidaGota.suave(0f, 0.16f, v))
+                    grano = (i * 7919 % 97) / 97f
+                }
+                fun canal(c: Int) = (c * s + grano).toInt().coerceIn(0, 255)
+                px[i] = Color.rgb(canal(Color.red(px[i])), canal(Color.green(px[i])), canal(Color.blue(px[i])))
             }
             salida.setPixels(px, 0, FONDO_ANCHO, 0, 0, FONDO_ANCHO, FONDO_ALTO)
             return salida

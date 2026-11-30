@@ -81,7 +81,7 @@ internal fun BarraGota(
             abierta = false
         }
     }
-    val abre by animateFloatAsState(
+    val apertura = animateFloatAsState(
         targetValue = if (abierta || dedo != null) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.76f, stiffness = 170f),
         label = "barraGota",
@@ -99,15 +99,33 @@ internal fun BarraGota(
     val camino = remember { Path() }
 
     Box(modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.Center) {
-    val abierto = abre.coerceIn(0f, 1f)
-    if (abierto > 0.02f) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(5.dp + 53.dp * abre.coerceAtLeast(0f))
-                .graphicsLayer { alpha = abierto }
-                .cristal(),
-        )
+    if (estado.nivel != NivelGota.COMPLETO) {
+        // Cambiarle el alto rehace el vidrio en cada cuadro; fuera del nivel completo se estira ya hecho.
+        val hayCapsula by remember { derivedStateOf { apertura.value > 0.02f } }
+        if (hayCapsula) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(58.dp)
+                    .graphicsLayer {
+                        alpha = apertura.value.coerceIn(0f, 1f)
+                        scaleY = (5f + 53f * apertura.value.coerceAtLeast(0f)) / 58f
+                    }
+                    .cristal(),
+            )
+        }
+    } else {
+        val abre = apertura.value
+        val abierto = abre.coerceIn(0f, 1f)
+        if (abierto > 0.02f) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(5.dp + 53.dp * abre.coerceAtLeast(0f))
+                    .graphicsLayer { alpha = abierto }
+                    .cristal(),
+            )
+        }
     }
     Canvas(
         Modifier
@@ -153,7 +171,7 @@ internal fun BarraGota(
                 }
             },
     ) {
-        val a = abre
+        val a = apertura.value
         val cy = size.height / 2f
         val alto = CaidaGota.mezcla(5.dp.toPx(), 58.dp.toPx(), a.coerceAtLeast(0f))
         val hueco = CaidaGota.mezcla(6.dp.toPx(), 0f, a.coerceIn(0f, 1f))

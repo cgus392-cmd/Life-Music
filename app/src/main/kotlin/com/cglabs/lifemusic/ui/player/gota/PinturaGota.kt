@@ -4,8 +4,12 @@
  */
 package com.cglabs.lifemusic.ui.player.gota
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -24,21 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.cglabs.lifemusic.ui.component.LocalGlassEffectConfig
@@ -54,6 +51,12 @@ internal const val RADIO_GOTA = 0.085f
 /** Los colores de la caratula, muy borrosos. Al cambiar de cancion, uno se funde con el otro. */
 @Composable
 fun FondoGota(estado: EstadoGota) {
+    val pintar = rememberPintorDeFondo(estado)
+    Box(Modifier.fillMaxSize().drawBehind { pintar() })
+}
+
+@Composable
+internal fun rememberPintorDeFondo(estado: EstadoGota): DrawScope.() -> Unit {
     val actual = estado.fondo
     var visible by remember { mutableStateOf(actual) }
     var anterior by remember { mutableStateOf<PortadaGota?>(null) }
@@ -66,24 +69,23 @@ fun FondoGota(estado: EstadoGota) {
         cruce.animateTo(1f, tween(1_100))
         anterior = null
     }
-    val pincelA = rememberPincelDeFondo(anterior)
-    val pincelB = rememberPincelDeFondo(visible)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .drawBehind {
-                pincelA?.invoke(this, 1f)
-                pincelB?.invoke(this, if (pincelA == null) 1f else cruce.value)
-            },
-    )
+    val pincelA = rememberPincelDeFondo(anterior, estado.sencillo)
+    val pincelB = rememberPincelDeFondo(visible, estado.sencillo)
+    return remember(pincelA, pincelB) {
+        val pintar: DrawScope.() -> Unit = {
+            if (pincelB == null) drawRect(Color.Black)
+            pincelA?.invoke(this, 1f)
+            pincelB?.invoke(this, if (pincelA == null) 1f else cruce.value)
+        }
+        pintar
+    }
 }
 
 @Composable
-private fun rememberPincelDeFondo(p: PortadaGota?): (DrawScope.(Float) -> Unit)? = remember(p) {
+private fun rememberPincelDeFondo(p: PortadaGota?, sencillo: Boolean): (DrawScope.(Float) -> Unit)? = remember(p) {
     when {
         p == null -> null
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+        !sencillo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
             val shader = RuntimeShader(SHADER_FONDO)
             val paint = Paint().apply { this.shader = shader }
             var puesto = Size.Zero
@@ -99,10 +101,10 @@ private fun rememberPincelDeFondo(p: PortadaGota?): (DrawScope.(Float) -> Unit)?
             pinta
         }
         else -> {
+            // Ya trae la sombra de abajo (PortadaGota): una sola imagen, una sola pasada.
             val imagen = p.fondo.asImageBitmap()
             val pinta: DrawScope.(Float) -> Unit = { alfa ->
                 drawImage(imagen, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = alfa)
-                drawRect(Brush.verticalGradient(0.30f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f)), alpha = alfa)
             }
             pinta
         }
@@ -118,7 +120,7 @@ internal fun Modifier.agua(estado: EstadoGota): Modifier {
         if (!estado.sencillo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) PintorDeAgua() else null
     }
     val paint = remember { Paint() }
-    var imagen by remember { mutableStateOf<Pair<PortadaGota, ImageBitmap>?>(null) }
+    val sencillo = remember { PintorSencillo() }
     return drawBehind {
         estado.cuadro
         val portada = estado.portada ?: return@drawBehind
@@ -137,49 +139,58 @@ internal fun Modifier.agua(estado: EstadoGota): Modifier {
             val abajo = if (amplio) minOf(size.height, cy + lado * 1.36f) else minOf(size.height, cy + lado * 0.92f)
             drawIntoCanvas { it.nativeCanvas.drawRect(0f, arriba, size.width, abajo, paint) }
         } else {
-            val img = imagen?.takeIf { it.first === portada }?.second
-                ?: portada.nitida.asImageBitmap().also { imagen = portada to it }
-            aguaSencilla(q, img, Offset(cx, cy), lado)
+            with(sencillo) { pintar(q, portada.nitida, Offset(cx, cy), lado) }
         }
     }
 }
 
-/** Sin shader (antes de Android 13 o en gama baja): la misma coreografia, sin refraccion. */
-private fun DrawScope.aguaSencilla(q: CuadroGota, img: ImageBitmap, c: Offset, lado: Float) {
-    for (i in 0..1) {
-        val r = q.aro[i * 3]
-        val f = q.aro[i * 3 + 1]
-        if (f < 0.02f) continue
-        val forma = CaidaGota.suave(lado * 0.38f, lado * 0.85f, r)
-        drawRoundRect(
-            color = Color.White.copy(alpha = 0.45f * f),
-            topLeft = Offset(c.x - r, c.y - r),
-            size = Size(r * 2f, r * 2f),
-            cornerRadius = CornerRadius(CaidaGota.mezcla(r, r * 0.45f, forma)),
-            style = Stroke(1.4.dp.toPx()),
-        )
-    }
-    fun imagenEn(x: Float, y: Float, mitad: Float, radio: Float, deCabeza: Boolean) {
+/** Sin shader (antes de Android 13 o en gama baja): la misma coreografia, sin refraccion. Una sola orden por pieza, sin recortes. */
+private class PintorSencillo {
+    private val relleno = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val borde = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val matriz = Matrix()
+    private var puesta: Bitmap? = null
+    private var tela: BitmapShader? = null
+
+    private fun DrawScope.imagenEn(img: Bitmap, q: CuadroGota, x: Float, y: Float, mitad: Float, radio: Float, deCabeza: Boolean) {
         if (mitad < 1f) return
-        val caja = RoundRect(x - mitad, y - mitad, x + mitad, y + mitad, CornerRadius(radio))
-        val camino = Path().apply { addRoundRect(caja) }
-        clipPath(camino) {
-            rotate(if (deCabeza) 180f else 0f, Offset(x, y)) {
-                drawImage(
-                    img,
-                    dstOffset = IntOffset((x - mitad).roundToInt(), (y - mitad).roundToInt()),
-                    dstSize = IntSize((mitad * 2f).roundToInt(), (mitad * 2f).roundToInt()),
-                    alpha = q.vida,
-                )
-            }
-        }
-        drawPath(camino, Color.White.copy(alpha = 0.28f * q.luz), style = Stroke(1.2.dp.toPx()))
+        val sh = tela?.takeIf { puesta === img }
+            ?: BitmapShader(img, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { tela = it; puesta = img }
+        val s = mitad * 2f / img.width * (if (deCabeza) -1f else 1f)
+        matriz.setTranslate(-img.width / 2f, -img.height / 2f)
+        matriz.postScale(s, s)
+        matriz.postTranslate(x, y)
+        sh.setLocalMatrix(matriz)
+        relleno.shader = sh
+        relleno.alpha = (255f * q.vida).roundToInt().coerceIn(0, 255)
+        borde.color = android.graphics.Color.WHITE
+        borde.alpha = (255f * 0.28f * q.luz).roundToInt().coerceIn(0, 255)
+        borde.strokeWidth = 1.2.dp.toPx()
+        val lienzo = drawContext.canvas.nativeCanvas
+        lienzo.drawRoundRect(x - mitad, y - mitad, x + mitad, y + mitad, radio, radio, relleno)
+        lienzo.drawRoundRect(x - mitad, y - mitad, x + mitad, y + mitad, radio, radio, borde)
     }
-    if (q.hay) {
-        val mitad = lado * 0.5f * q.esc
-        imagenEn(c.x, c.y, mitad, CaidaGota.mezcla(mitad, lado * RADIO_GOTA, q.forma), q.foco < 0f)
-    } else if (q.gota[2] > 0.5f) {
-        imagenEn(c.x + q.gota[0], c.y + q.gota[1], q.gota[2], q.gota[2], true)
+
+    fun DrawScope.pintar(q: CuadroGota, img: Bitmap, c: Offset, lado: Float) {
+        for (i in 0..1) {
+            val r = q.aro[i * 3]
+            val f = q.aro[i * 3 + 1]
+            if (f < 0.02f) continue
+            val forma = CaidaGota.suave(lado * 0.38f, lado * 0.85f, r)
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.45f * f),
+                topLeft = Offset(c.x - r, c.y - r),
+                size = Size(r * 2f, r * 2f),
+                cornerRadius = CornerRadius(CaidaGota.mezcla(r, r * 0.45f, forma)),
+                style = Stroke(1.4.dp.toPx()),
+            )
+        }
+        if (q.hay) {
+            val mitad = lado * 0.5f * q.esc
+            imagenEn(img, q, c.x, c.y, mitad, CaidaGota.mezcla(mitad, lado * RADIO_GOTA, q.forma), q.foco < 0f)
+        } else if (q.gota[2] > 0.5f) {
+            imagenEn(img, q, c.x + q.gota[0], c.y + q.gota[1], q.gota[2], q.gota[2], true)
+        }
     }
 }
 

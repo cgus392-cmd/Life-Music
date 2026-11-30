@@ -60,6 +60,8 @@ import com.cglabs.lifemusic.LocalPlayerConnection
 import com.cglabs.lifemusic.lyrics.LyricsEntry
 import com.cglabs.lifemusic.lyrics.LyricsUtils
 import com.cglabs.lifemusic.ui.component.NovaSubtitulo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** La linea entra un poco antes de cantarse, como en la Life Line. */
 private const val ANTICIPO_MS = 350L
@@ -123,13 +125,18 @@ internal fun LetraGota(
 
     // Solo la letra de ESTA cancion: al cambiar, el flujo trae la anterior un instante.
     val cruda = letraActual?.takeIf { it.id == cancion }?.lyrics?.trim()
-    val lineas = remember(cruda) {
-        cruda?.takeIf { it.isNotEmpty() }
-            ?.let { runCatching { LyricsUtils.parseLyrics(it) }.getOrNull() }
-            ?.filterNot { it.isBackground }
-            ?.takeIf { lista -> lista.any { it.time > 0L } }
-            ?.map { LineaCantada(it) }
+    // Leerla toma su rato en un telefono modesto: fuera del hilo que pinta.
+    var leidas by remember(cruda) { mutableStateOf<List<LineaCantada>?>(null) }
+    LaunchedEffect(cruda) {
+        leidas = withContext(Dispatchers.Default) {
+            cruda?.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { LyricsUtils.parseLyrics(it) }.getOrNull() }
+                ?.filterNot { it.isBackground }
+                ?.takeIf { lista -> lista.any { it.time > 0L } }
+                ?.map { LineaCantada(it) }
+        }
     }
+    val lineas = leidas
     val hay = visible && (lineas != null || novaHabla != null)
     val alto by animateDpAsState(if (hay) ALTO_LETRA else 22.dp, spring(dampingRatio = 0.86f, stiffness = 130f), label = "altoLetraGota")
     val indice by remember(lineas) {
@@ -165,14 +172,7 @@ internal fun LetraGota(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(ALTO_LETRA)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            Brush.verticalGradient(0f to Color.Transparent, 0.13f to Color.Black, 0.90f to Color.Black, 1f to Color.Transparent),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    }
+                    .then(if (estado.sencillo) Modifier else Modifier.bordesDeAgua())
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = alAbrir),
                 label = "letraGota",
             ) { i ->
@@ -206,10 +206,12 @@ internal fun LetraGota(
                             onTextLayout = { disposicion = it },
                             modifier = Modifier
                                 .padding(horizontal = 6.dp)
-                                .graphicsLayer {
-                                    val r = borroso * 9.dp.toPx()
-                                    renderEffect = if (r > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) BlurEffect(r, r, TileMode.Decal) else null
-                                }
+                                .then(
+                                    if (estado.nivel != NivelGota.COMPLETO) Modifier else Modifier.graphicsLayer {
+                                        val r = borroso * 9.dp.toPx()
+                                        renderEffect = if (r > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) BlurEffect(r, r, TileMode.Decal) else null
+                                    },
+                                )
                                 .drawWithContent {
                                     drawContent()
                                     if (linea.palabraPorPalabra) disposicion?.let { llenar(it, hasta) }
@@ -223,6 +225,16 @@ internal fun LetraGota(
 }
 
 private val ALTO_LETRA = 60.dp
+
+/** Arriba y abajo se desvanece, como entrando y saliendo del agua. */
+private fun Modifier.bordesDeAgua(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, 0.13f to Color.Black, 0.90f to Color.Black, 1f to Color.Transparent),
+            blendMode = BlendMode.DstIn,
+        )
+    }
 
 /** Pinta encima lo cantado, con el frente difuminado, en una o dos lineas. */
 private fun ContentDrawScope.llenar(d: TextLayoutResult, hasta: Float) {

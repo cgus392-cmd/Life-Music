@@ -173,7 +173,10 @@ private class Ola {
 }
 
 @Stable
-class EstadoGota internal constructor(val sencillo: Boolean, private val quieto: Boolean) {
+class EstadoGota internal constructor(val nivel: NivelGota, private val quieto: Boolean) {
+    /** Sin shader: el nivel ligero ([NivelGota]). */
+    val sencillo: Boolean get() = nivel == NivelGota.LIGERO
+
     /** Sube en cada cuadro que cambio algo. Se lee solo al pintar. */
     var cuadro by mutableIntStateOf(0)
         private set

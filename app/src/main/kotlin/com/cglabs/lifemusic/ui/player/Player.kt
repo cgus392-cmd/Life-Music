@@ -326,8 +326,7 @@ fun BottomSheetPlayer(
     val estadoGota = com.cglabs.lifemusic.ui.player.gota.rememberEstadoGota(
         activo = gotaActiva,
         id = mediaMetadata?.id,
-        url = (mediaMetadata?.thumbnailUrl ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artworkUri?.toString())
-            ?.let { com.cglabs.lifemusic.ui.player.gota.enGrande(it) },
+        url = (mediaMetadata?.thumbnailUrl ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artworkUri?.toString()),
     )
     val playerBackground = when {
         gotaActiva -> PlayerBackgroundStyle.BLUR
@@ -1015,7 +1014,10 @@ fun BottomSheetPlayer(
                     .fillMaxSize()
                     .background(bottomSheetBackgroundColor)
             ) {
-                if (gotaActiva) com.cglabs.lifemusic.ui.player.gota.FondoGota(estadoGota) else when (playerBackground) {
+                if (gotaActiva) {
+                    // Abierto del todo, el reproductor ya trae su fondo: no se pinta dos veces. El sencillo si usa este.
+                    if (estadoGota.sencillo || !state.isExpanded) com.cglabs.lifemusic.ui.player.gota.FondoGota(estadoGota)
+                } else when (playerBackground) {
                     PlayerBackgroundStyle.BLUR -> {
                         AnimatedContent(
                             targetState = backgroundThumbnailUrl,

@@ -103,6 +103,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -582,6 +583,9 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Si el reproductor «Gota» esta a la vista: lo avisa la hoja del reproductor, mas abajo.
+        val gotaALaVista = remember { mutableStateOf(false) }
+
         LaunchedEffect(playerConnection, enableDynamicTheme, selectedThemeColor) {
             val playerConnection = playerConnection
             if (!enableDynamicTheme || playerConnection == null) {
@@ -591,6 +595,12 @@ class MainActivity : ComponentActivity() {
 
             playerConnection.service.currentMediaMetadata.collectLatest { song ->
                 if (song?.thumbnailUrl != null) {
+                    // Cambiar el color del tema vuelve a armar toda la pantalla (medio segundo en un A04s, 24-11). Con «Gota»
+                    // abierto nada de eso se ve: en un telefono modesto espera a que se cierre y termine de bajar.
+                    if (gotaALaVista.value && com.cglabs.lifemusic.utils.ModoLigero.esGamaBaja(this@MainActivity)) {
+                        snapshotFlow { gotaALaVista.value }.first { !it }
+                        delay(500)
+                    }
                     withContext(Dispatchers.IO) {
                         try {
                             val result = imageLoader.execute(
@@ -795,6 +805,12 @@ class MainActivity : ComponentActivity() {
                     },
                     expandedBound = maxHeight,
                 )
+
+                val (reproductorGota) = rememberPreference(com.cglabs.lifemusic.constants.ReproductorGotaKey, defaultValue = false)
+                LaunchedEffect(playerBottomSheetState, reproductorGota) {
+                    snapshotFlow { reproductorGota && !playerBottomSheetState.isCollapsed && !playerBottomSheetState.isDismissed }
+                        .collect { gotaALaVista.value = it }
+                }
 
                 val onShuffleClick: (() -> Unit)? = remember(playerConnection, playerBottomSheetState) {
                     playerConnection?.let { connection ->
@@ -1592,6 +1608,8 @@ class MainActivity : ComponentActivity() {
                                             slideOutHorizontally { it / 8 } + fadeOut(tween(200))
                                     },
                                     modifier = Modifier
+                                        // Con «Gota» abierto del todo, lo de atras no se ve: que no se pinte debajo.
+                                        .graphicsLayer { alpha = if (reproductorGota && playerBottomSheetState.isExpanded) 0f else 1f }
                                         .layerBackdrop(appBackdrop)
                                         .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                                 ) {
