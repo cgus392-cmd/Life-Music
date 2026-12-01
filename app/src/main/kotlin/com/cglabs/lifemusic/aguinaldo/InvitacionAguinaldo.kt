@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 /**
  * 2.1.1 · El Aguinaldo: en una instalacion nueva, «¿Te invito alguien?». El codigo viene del enlace
  * (lifemusic.app/i/CODIGO) o del portapapeles, que la pagina de invitacion deja copiado. Con «No, gracias» no vuelve
- * a salir. Al confirmar, la luz de quien invito se prende cuando este telefono escuche 30 minutos en 2 dias.
+ * a salir. Al confirmar, la luz de quien invito se prende de una (CG, 30-11: ya no hace falta escuchar 30 minutos).
  */
 @Composable
 fun InvitacionAguinaldo() {
@@ -59,7 +59,7 @@ fun InvitacionAguinaldo() {
         text = {
             Column {
                 if (listo) {
-                    Text("Cuando escuches 30 minutos en 2 días distintos, se prende la luz de tu amigo en El Aguinaldo de Life Music. 🎄")
+                    Text("Listo: ya se prendió la luz de tu amigo en El Aguinaldo de Life Music. 🎄")
                 } else {
                     Text("Si llegaste por el link de un amigo, confirma su código y le prendes una luz en El Aguinaldo.")
                     Spacer(Modifier.height(12.dp))
@@ -91,7 +91,7 @@ fun InvitacionAguinaldo() {
                                 Aguinaldo.codigoPendiente.value = null
                                 android.widget.Toast.makeText(
                                     contexto,
-                                    "¡Listo! Cuando escuches 30 minutos en 2 días, se prende la luz de tu amigo. 🎄",
+                                    "¡Listo! Ya se prendió la luz de tu amigo. 🎄",
                                     android.widget.Toast.LENGTH_LONG,
                                 ).show()
                             } else error = when (r) {

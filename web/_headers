@@ -66,3 +66,12 @@
 # Las copias en lifemusic.pages.dev (y sus vistas previas) no se indexan: la principal es lifemusic.app.
 https://:project.pages.dev/*
   X-Robots-Tag: noindex
+# El Aguinaldo (30-11): el link de invitacion y las bases hablan solo con el servidor de la comunidad.
+/i/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://lifemusic-comunidad.cho--usic.workers.dev; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+/aguinaldo/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://lifemusic-comunidad.cho--usic.workers.dev; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()

@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -88,8 +89,9 @@ data class InscripcionAguinaldo(val ok: Boolean, val codigo: String? = null, val
  */
 object Aguinaldo {
     val ZONA: ZoneId = ZoneId.of("America/Bogota")
-    val INICIO: LocalDate = LocalDate.of(2026, 11, 16)
-    val FIN: LocalDate = LocalDate.of(2026, 11, 29)
+    // Reanudado por CG el 30-11: del 2 al 10 de diciembre. Solo valen sin red; con red manda el servidor.
+    val INICIO: LocalDate = LocalDate.of(2026, 12, 2)
+    val FIN: LocalDate = LocalDate.of(2026, 12, 10)
     const val LINK = "https://lifemusic.app/i/"
     const val MISION_MEZCLA = "mezcla"
     const val MISION_BANDA = "banda"
@@ -128,10 +130,19 @@ object Aguinaldo {
     }
 
     /**
-     * Visible en la app. En pausa desde el 24-11 (CG): el bombillo solo sale si el servidor dice que hay una etapa abierta.
-     * Al reabrirlo hay que preguntarle al servidor al arrancar; hoy solo se le pregunta al entrar al concurso.
+     * El bombillo de Inicio: con una etapa abierta, y tambien en los [CUENTA_REGRESIVA_MS] antes de empezar, para que
+     * quien actualiza vea cuanto falta (CG, 30-11). Lo decide el servidor: con las fechas en 2099 (pausa) no sale.
      */
-    fun visible(): Boolean = abiertoEnServidor.value == true
+    private val bombillo = MutableStateFlow(false)
+    val bombilloVisible: StateFlow<Boolean> = bombillo
+    fun visible(): Boolean = bombillo.value
+    private const val CUENTA_REGRESIVA_MS = 3 * 24 * 60 * 60_000L
+    @Volatile private var ultimaConsulta = 0L
+
+    /** Al mostrar Inicio: le pregunta al servidor si hace mas de 10 minutos que no se sabe nada. */
+    suspend fun alVerInicio() {
+        if (System.currentTimeMillis() - ultimaConsulta > 10 * 60_000L) estado()
+    }
 
     // ─── Enlaces y codigos ─────────────────────────────────────────────────
 
@@ -238,6 +249,10 @@ object Aguinaldo {
         }
         val actual = j.optString("actual", "antes")
         abiertoEnServidor.value = etapas.any { it.id == actual }
+        ultimaConsulta = System.currentTimeMillis()
+        val primera = etapas.minByOrNull { it.desde }?.desde
+        bombillo.value = etapas.any { it.id == actual } ||
+            (actual == "antes" && primera != null && primera - ultimaConsulta in 0..CUENTA_REGRESIVA_MS)
         inicioEnServidor = etapas.minByOrNull { it.desde }?.let { java.time.Instant.ofEpochMilli(it.desde).atZone(ZONA).toLocalDate() }
         return EstadoAguinaldo(
             luces = j.optInt("luces"),
@@ -350,17 +365,18 @@ object Aguinaldo {
     }
 
     /**
-     * Manda los minutos por dia: suma luces si la persona esta inscrita, y si este telefono fue invitado, va prendiendo
-     * la luz de quien lo invito. Como mucho cada 2 minutos (o ya, con [forzar]). Nunca rompe nada si falla.
+     * Manda los minutos por dia de quien esta inscrito, para sus luces. Como mucho cada 2 minutos (o ya, con [forzar]).
+     * Nunca rompe nada si falla.
      */
     suspend fun sincronizar(context: Context, database: MusicDatabase, forzar: Boolean = false) {
         runCatching {
             if (!enCursoSegunServidor()) return
             candado.withLock {
                 val p = context.dataStore.data.first()
+                // Desde el 30-11 la luz del amigo se prende al confirmar el codigo: un telefono invitado ya no manda
+                // sus minutos. Solo manda quien esta inscrito (asi lo dice la politica de privacidad).
                 val inscrito = p[AguinaldoCodigoKey] != null
-                val invitado = p[AguinaldoInvitacionKey].orEmpty().startsWith("confirmada:")
-                if (!inscrito && !invitado) return
+                if (!inscrito) return
                 val ahora = System.currentTimeMillis()
                 if (!forzar && ahora - (p[AguinaldoUltimoEnvioKey] ?: 0L) < ENTRE_ENVIOS_MS) return
                 val dias = JSONObject()

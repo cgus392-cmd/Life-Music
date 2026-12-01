@@ -1,0 +1,71 @@
+{
+ "version": "2.1.1",
+ "imagen": "https://lifemusic.pages.dev/novedades/2.1.1.webp",
+ "es": {
+  "resumen": "Volvimos, y venimos mejores: el reproductor Gota, la vista previa en vivo de todo lo que personalizas y El Aguinaldo de Life Music, del 2 al 10 de diciembre.",
+  "funciones": [
+   {
+    "icono": "music_note",
+    "titulo": "Reproductor Gota",
+    "texto": "La carátula cae como una gota de agua y el bombo mueve la superficie. Se ajusta solo a la potencia de tu teléfono. Elígelo en Apariencia → Reproductor."
+   },
+   {
+    "icono": "equalizer",
+    "titulo": "El volumen dentro de Gota",
+    "texto": "Con los botones de volumen, la línea de tiempo se vuelve una barra de volumen de agua, sin el panel del sistema. Al soltar, vuelve sola y despacio."
+   },
+   {
+    "icono": "palette",
+    "titulo": "Vista previa en vivo",
+    "texto": "En Apariencia ves arriba tu reproductor, tu Inicio, el mini reproductor, la letra o el modo ambiente de verdad, en pequeño, y cambian al instante mientras eliges."
+   },
+   {
+    "icono": "trophy",
+    "titulo": "El Aguinaldo de Life Music",
+    "texto": "Del 2 al 10 de diciembre. Toca el bombillo de Inicio, inscríbete y comparte tu link: cada amigo que confirma tu código prende una luz. Premios: AirPods Pro 3, una tarjeta de regalo y 100.000 pesos."
+   }
+  ],
+  "arreglos": [
+   "La canción que tocas es la que suena, también con el ahorro de datos o filtrando videos.",
+   "Si saltas en plena mezcla, la mezcla se corta y suena la que elegiste.",
+   "Los me gusta se sincronizan con más cuidado.",
+   "Puedes recargar el Canvas desde los tres puntos, y se reintenta solo.",
+   "Las carátulas que salían en blanco en Gota ya se ven.",
+   "En Ajustes, el tamaño de la cuadrícula dice el que de verdad se ve."
+  ]
+ },
+ "en": {
+  "resumen": "We're back, and better: the Drop player, a live preview of everything you customize, and Life Music's Aguinaldo, December 2 to 10.",
+  "funciones": [
+   {
+    "icono": "music_note",
+    "titulo": "The Drop player",
+    "texto": "The cover falls like a drop of water and the kick drum moves the surface. It adjusts itself to your phone's power. Pick it in Appearance → Player."
+   },
+   {
+    "icono": "equalizer",
+    "titulo": "Volume inside Drop",
+    "texto": "With the volume buttons, the timeline turns into a water volume bar, without the system panel. When you let go, it slowly returns on its own."
+   },
+   {
+    "icono": "palette",
+    "titulo": "Live preview",
+    "texto": "In Appearance you see your real player, Home, mini player, lyrics or ambient mode at the top, in miniature, and they change instantly as you choose."
+   },
+   {
+    "icono": "trophy",
+    "titulo": "Life Music's Aguinaldo",
+    "texto": "December 2 to 10. Tap the light bulb on Home, sign up and share your link: every friend who confirms your code turns on a light. Prizes: AirPods Pro 3, a gift card and 100,000 pesos."
+   }
+  ],
+  "arreglos": [
+   "The song you tap is the one that plays, also with data saver or when filtering videos.",
+   "If you skip in the middle of a mix, the mix stops and your pick plays.",
+   "Likes sync more carefully.",
+   "You can reload the Canvas from the three dots, and it retries on its own.",
+   "Covers that showed up blank in Drop now appear.",
+   "In Settings, the grid size shows the one you actually see."
+  ]
+ },
+ "apk": {}
+}

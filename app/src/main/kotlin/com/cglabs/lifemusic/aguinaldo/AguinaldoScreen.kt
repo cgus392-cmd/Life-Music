@@ -70,7 +70,7 @@ private val MISIONES = listOf(
     Triple(Aguinaldo.MISION_MEZCLA, "Mezcla una lista con el Mixed Editor", 15),
     Triple(Aguinaldo.MISION_BANDA, "Escucha juntos en una Banda", 15),
     Triple(Aguinaldo.MISION_LETRA, "Comparte una letra en tu estado", 10),
-    Triple(Aguinaldo.MISION_NAVIDENA, "Escucha la mezcla navideña", 10),
+    // La mezcla navideña quedó sin lista (nada la activa): fuera de la lista hasta que exista (30-11).
     Triple(Aguinaldo.MISION_CALIFICAR, "Califica Life Music", 10),
 )
 
@@ -148,7 +148,7 @@ fun AguinaldoScreen(navController: NavController) {
                 mio?.let { m -> MiAguinaldoCard(m, onQr = { verQr = true }) }
             }
             Premios()
-            e?.let { Arbol(it, miApodo = mio?.apodo) }
+            e?.let { Arbol(it, mio = mio) }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -311,7 +311,7 @@ private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit) {
     Tarjeta {
         Text("Mi link", style = MaterialTheme.typography.titleMedium)
         Text(m.link, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-        Text("Cada amigo que baja la app con tu link y escucha 30 minutos en 2 días te da 50 luces.",
+        Text("Cada amigo que baja la app con tu link y confirma tu código te da 50 luces.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -328,7 +328,7 @@ private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
                 m.invitados.take(8).forEachIndexed { i, inv ->
                     val progreso = (inv.minutos.coerceAtMost(30) / 30f + inv.dias.coerceAtMost(2) / 2f) / 2f
-                    val desc = if (inv.activo) "Invitado ${i + 1}, luz prendida" else "Invitado ${i + 1}, en camino: ${inv.minutos} de 30 minutos, ${inv.dias} de 2 días"
+                    val desc = if (inv.activo) "Invitado ${i + 1}, luz prendida" else "Invitado ${i + 1}, en camino"
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics { contentDescription = desc }) {
                         Bombillo(colores[i % 3], if (inv.activo) EstadoBombillo.PRENDIDO else EstadoBombillo.EN_CAMINO, alto = 51.dp, progreso = progreso, fase = i)
                         if (!inv.activo) Text("${inv.minutos}/30 · ${inv.dias}/2", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -380,10 +380,16 @@ private fun Premios() {
     }
 }
 
-/** La tabla como un arbol de un solo trazo (la linea del logo): cada esquina es un puesto, con apodo y luces. */
+/**
+ * La tabla como un arbol de un solo trazo (la linea del logo): cada esquina es un puesto, con apodo y luces.
+ * Anonimato (CG, 30-11): el servidor manda solo la inicial de cada quien; la fila propia se reconoce por el puesto y
+ * ahi si va el apodo completo, que la persona ya conoce. Con el concurso terminado no se marca ninguna.
+ */
 @Composable
-private fun Arbol(e: EstadoAguinaldo, miApodo: String?) {
+private fun Arbol(e: EstadoAguinaldo, mio: MiAguinaldo?) {
     val filas = if (e.actual == "terminado") e.ganadores else e.tabla
+    val esMia: (FilaAguinaldo) -> Boolean = { f -> e.actual != "terminado" && mio?.puesto != null && f.puesto == mio.puesto }
+    val nombre: (FilaAguinaldo) -> String = { f -> if (esMia(f) && mio != null) mio.apodo else f.apodo }
     if (filas.isEmpty()) return
     val medidor = rememberTextMeasurer()
     val trazo = MaterialTheme.colorScheme.onSurfaceVariant
@@ -399,15 +405,15 @@ private fun Arbol(e: EstadoAguinaldo, miApodo: String?) {
             enArbol.forEachIndexed { i, f ->
                 val p = esquinas[i]
                 drawCircle(colores[i % 3], 7.dp.toPx(), p)
-                val estilo = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (f.apodo == miApodo) resalte else texto)
-                val etiqueta = "${f.puesto}. ${f.apodo} · ${f.luces}"
+                val estilo = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (esMia(f)) resalte else texto)
+                val etiqueta = "${f.puesto}. ${nombre(f)} · ${f.luces}"
                 val medida = medidor.measure(etiqueta, estilo)
                 val x = if (p.x < size.width / 2) (p.x - medida.size.width - 12.dp.toPx()).coerceAtLeast(0f) else (p.x + 12.dp.toPx()).coerceAtMost(size.width - medida.size.width)
                 drawText(medida, topLeft = Offset(x, p.y - medida.size.height / 2f))
             }
         }
         filas.drop(8).forEach { f ->
-            Text("${f.puesto}. ${f.apodo} · ${f.luces} luces", color = if (f.apodo == miApodo) resalte else MaterialTheme.colorScheme.onSurface)
+            Text("${f.puesto}. ${nombre(f)} · ${f.luces} luces", color = if (esMia(f)) resalte else MaterialTheme.colorScheme.onSurface)
         }
     }
 }

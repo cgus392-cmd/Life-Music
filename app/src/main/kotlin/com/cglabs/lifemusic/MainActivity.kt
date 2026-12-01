@@ -1182,8 +1182,11 @@ class MainActivity : ComponentActivity() {
                                             // prendida en Ajustes; nada mas suyo en la barra.
                                             val novaEnBarra by rememberPreference(com.cglabs.lifemusic.constants.NovaActivaKey, defaultValue = false)
                                             if (novaEnBarra) com.cglabs.lifemusic.ui.component.NovaBotonEstrella()
-                                            // 2.1.1 · El Aguinaldo: el bombillo abre el concurso navideño mientras dura.
-                                            if (com.cglabs.lifemusic.aguinaldo.Aguinaldo.visible()) {
+                                            // 2.1.1 · El Aguinaldo: el bombillo abre el concurso navideño mientras dura, y desde 3 días
+                                            // antes con la cuenta regresiva (CG, 30-11). Se le pregunta al servidor al ver Inicio.
+                                            val bombilloAguinaldo by com.cglabs.lifemusic.aguinaldo.Aguinaldo.bombilloVisible.collectAsState()
+                                            LaunchedEffect(Unit) { com.cglabs.lifemusic.aguinaldo.Aguinaldo.alVerInicio() }
+                                            if (bombilloAguinaldo) {
                                                 IconButton(onClick = { navController.navigate("aguinaldo") }) {
                                                     Icon(painterResource(R.drawable.lightbulb), contentDescription = "El Aguinaldo de Life Music", tint = androidx.compose.ui.graphics.Color(0xFFFFB547))
                                                 }

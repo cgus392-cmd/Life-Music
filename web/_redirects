@@ -21,3 +21,7 @@
 # sirve sin cambiar la direccion; la pagina sabe por la ruta que es /tv).
 /tv          /cast/                                                                                   200
 /tv/         /cast/                                                                                   200
+# El Aguinaldo (2.1.1, 30-11-2026): el link de cada participante, lifemusic.app/i/CODIGO (respaldo del App Link), y
+# las bases con la tabla anonima. El script de /i/ vive afuera (/aguinaldo-invita.js) para que esta regla no lo trague.
+/i/*         /i/          200
+/aguinaldo   /aguinaldo/  301
