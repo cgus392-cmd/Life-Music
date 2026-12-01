@@ -37,7 +37,8 @@ const ID = /^[0-9a-f-]{36}$/;
 // 12-11: CG la reabre para los probadores («activemosla»). Para cerrarla otra vez, true.
 const SALA_CERRADA = false;
 // 2.1.1 · El Aguinaldo: el ensayo de los probadores (abrio el 14-11) se puede borrar hasta que empieza el de verdad.
-const ENSAYO_HASTA = "2026-11-16T00:00:00-05:00";
+// Reanudado por CG el 30-11: el ensayo se puede borrar hasta que empieza el de verdad, el 2 de diciembre.
+const ENSAYO_HASTA = "2026-12-02T00:00:00-05:00";
 
 // ── Respuestas ───────────────────────────────────────────────────────────────
 
@@ -884,8 +885,8 @@ async function enrutar(ctx) {
       await anotar(ctx, yo.id, "aguinaldo", si ? "Camilo descalificó a un participante del Aguinaldo." : "Camilo devolvió a un participante al Aguinaldo.");
       return respuesta(ctx, { ok: true });
     }
-    // Borrar el ensayo: todo a cero y la inscripcion vuelve al lunes 16. Solo antes de que empiece el concurso de
-    // verdad, para que nunca se pueda borrar a los participantes reales.
+    // Borrar el ensayo: todo a cero; las fechas no se tocan. Solo antes de que empiece el concurso de verdad, para que
+    // nunca se pueda borrar a los participantes reales.
     if (m === "POST" && r1 === "ensayo" && r2 === "borrar") {
       if (ctx.ahora >= Date.parse(ENSAYO_HASTA)) return error(ctx, "ya-empezo", 409);
       await C.batch([
@@ -893,9 +894,8 @@ async function enrutar(ctx) {
         C.prepare("delete from nav_escucha"),
         C.prepare("delete from nav_invitaciones"),
         C.prepare("delete from nav_participantes"),
-        C.prepare("update nav_etapas set desde = ?1 where id = 'inscripcion'").bind(ENSAYO_HASTA),
       ]);
-      await anotar(ctx, yo.id, "aguinaldo", "Camilo borró el ensayo del Aguinaldo: la inscripción abre el lunes 16.");
+      await anotar(ctx, yo.id, "aguinaldo", "Camilo borró el ensayo del Aguinaldo: todos arrancan de cero el 2 de diciembre.");
       return respuesta(ctx, { ok: true });
     }
   }

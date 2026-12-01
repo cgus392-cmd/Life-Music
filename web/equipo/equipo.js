@@ -1086,7 +1086,7 @@
     const enJuego = a.participantes.filter((p) => !p.descalificado).length;
     const persona = (p) => h`<li class="${p.descalificado ? "oculta" : ""}"><div class="r-cab"><b>${p.apodo}</b>
         <span class="estado ${p.descalificado ? "mal" : "ok"}">${p.descalificado ? "FUERA" : `${p.puntos} PTS`}</span><time>${diaMes(ms(p.inscrito_en))} · ${horaCorta(ms(p.inscrito_en))}</time></div>
-      <p>Código ${p.codigo} · ${plural(p.activos, "luz prendida", "luces prendidas")} · ${p.espera} en camino</p>
+      <p>Código ${p.codigo} · ${plural(p.activos, "luz prendida", "luces prendidas")} · tarjeta de ${Math.min(150000 + 6000 * p.activos, 200000).toLocaleString("es-CO")} pesos si queda 2.º</p>
       <small>${p.nombre} · ${p.correo} · solo lo ves tú</small>
       ${p.descalificado && p.motivo ? h`<small>Motivo: ${p.motivo}</small>` : ""}
       <div class="r-acciones">${p.descalificado
@@ -1094,7 +1094,7 @@
         : h`<button class="boton chico" data-accion="agui-descalificar" data-id="${p.id}" data-nombre="${p.apodo}">Descalificar</button>`}</div></li>`;
     const invitacion = (i) => h`<li class="${i.anulada ? "oculta" : ""}"><div class="r-cab"><b>Invitado de ${i.apodo || i.codigo}</b>
         <span class="estado ${i.anulada ? "gris" : i.activa_en ? "ok" : "esp"}">${i.anulada ? "ANULADA" : i.activa_en ? "LUZ PRENDIDA" : "EN CAMINO"}</span><time>${diaMes(ms(i.confirmada_en))} · ${horaCorta(ms(i.confirmada_en))}</time></div>
-      <p>${i.minutos} de 30 min · ${plural(i.dias ? i.dias.split(",").filter(Boolean).length : 0, "día", "días")} de 2 · teléfono ${i.aparato}</p>
+      <p>Teléfono ${i.aparato}</p>
       ${i.anulada ? "" : h`<div class="r-acciones"><button class="boton chico" data-accion="agui-anular" data-id="${i.aparato}">Anular</button></div>`}</li>`;
     const etapa = a.actual ? NOMBRE[a.actual] || a.actual : "Fuera de fechas";
     return h`<section class="bloque" aria-label="El Aguinaldo de Life Music"><div class="bloque-cab"><h2><span class="pz">6</span>El Aguinaldo <small>· ${etapa}${a.ensayo ? " · ensayo de probadores" : ""}</small></h2>
@@ -1105,8 +1105,8 @@
       <h4 class="rotulo agui-tit">Participantes · ${a.participantes.length}</h4>
       ${a.participantes.length ? h`<ul class="resenas">${a.participantes.map(persona)}</ul>` : h`<div class="en-blanco"><p>Cuando alguien se inscriba desde la app, aparece aquí con su apodo, sus puntos y sus luces.</p></div>`}
       <h4 class="rotulo agui-tit">Invitaciones · ${a.invitaciones.length}</h4>
-      ${a.invitaciones.length ? h`<ul class="resenas">${a.invitaciones.map(invitacion)}</ul>` : h`<div class="en-blanco"><p>Cada teléfono nuevo que confirme un código aparece aquí. La luz se prende con 30 minutos en 2 días.</p></div>`}
-      ${a.ensayo ? h`<div class="interruptor-pie"><button class="boton chico peligro" data-accion="agui-borrar">Borrar el ensayo</button><small>Borra inscripciones, puntos e invitaciones y deja la inscripción para el lunes 16. Solo funciona antes del lunes.</small></div>` : ""}
+      ${a.invitaciones.length ? h`<ul class="resenas">${a.invitaciones.map(invitacion)}</ul>` : h`<div class="en-blanco"><p>Cada teléfono nuevo que confirme un código aparece aquí. La luz se prende al confirmar el código.</p></div>`}
+      ${a.ensayo ? h`<div class="interruptor-pie"><button class="boton chico peligro" data-accion="agui-borrar">Borrar el ensayo</button><small>Borra inscripciones, puntos, minutos e invitaciones del ensayo; las fechas no cambian. Solo funciona antes del 2 de diciembre.</small></div>` : ""}
     </section>`;
   }
 
@@ -1759,10 +1759,10 @@
     "agui-borrar": () => {
       const d = ventana({
         titulo: "Borrar el ensayo del Aguinaldo",
-        cuerpo: h`<p>Se borran todas las inscripciones, puntos, minutos e invitaciones del ensayo y la inscripción vuelve a abrir el lunes 16. No se puede deshacer. Los probadores podrán inscribirse de nuevo desde la app.</p>`,
+        cuerpo: h`<p>Se borran todas las inscripciones, puntos, minutos e invitaciones del ensayo. Las fechas no cambian: la inscripción abre el 2 de diciembre. No se puede deshacer. Los probadores podrán inscribirse de nuevo desde la app.</p>`,
         pie: h`<button class="boton" data-cerrar>Cancelar</button><button class="boton peligro" id="si-borrar">Borrar el ensayo</button>`,
       });
-      d.querySelector("#si-borrar").addEventListener("click", () => { d.close(); hacer(async () => { await api("POST", "/aguinaldo/ensayo/borrar"); avisar("Ensayo borrado. La inscripción abre el lunes 16."); }); });
+      d.querySelector("#si-borrar").addEventListener("click", () => { d.close(); hacer(async () => { await api("POST", "/aguinaldo/ensayo/borrar"); avisar("Ensayo borrado. Todos arrancan de cero el 2 de diciembre."); }); });
     },
     revision: (b) => hacer(() => api("POST", `/revision/${b.dataset.item}`)),
     contrafirmar: (b) => contrafirmar(b.dataset.id),
