@@ -1945,4 +1945,9 @@
     <string name="reproductor_gota_desc">The cover falls like a drop of water and the kick drum moves the surface</string>
     <string name="vista_previa_reproductor">Preview of the player</string>
     <string name="vista_previa_sin_cancion">Play a song to see it here</string>
+    <string name="vista_previa_inicio">Preview of Home</string>
+    <string name="tema_modo_sistema">System</string>
+    <string name="tema_modo_claro">Light</string>
+    <string name="tema_modo_oscuro">Dark</string>
+    <string name="tema_modo_amoled">AMOLED</string>
 </resources>

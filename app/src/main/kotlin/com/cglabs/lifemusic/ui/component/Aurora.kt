@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
@@ -253,6 +254,23 @@ fun VidrioDeBarra(fraccion: Float, oscuro: Boolean, negroPuro: Boolean, modifier
                 .background(base.copy(alpha = 0.95f)),
         )
     }
+}
+
+/**
+ * El saludo de arriba en Inicio: 33 sp arriba y 20 sp ya recogido en la barra ([recogido] 0..1). Lo usan la barra de
+ * MainActivity y la vista previa de Ajustes (30-11).
+ */
+@Composable
+fun TituloDeInicio(recogido: Float) {
+    Text(
+        text = saludoDelMomento(),
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontWeight = if (recogido < 0.5f) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = (33f - 13f * recogido).sp,
+            letterSpacing = (-0.025f + 0.015f * recogido).em,
+        ),
+        maxLines = 1,
+    )
 }
 
 /** «Buenos días», «Buenas tardes» o «Buenas noches», con las mismas franjas del saludo de entrada. */

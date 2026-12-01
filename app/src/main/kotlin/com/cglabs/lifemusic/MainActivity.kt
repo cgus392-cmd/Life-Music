@@ -1166,15 +1166,7 @@ class MainActivity : ComponentActivity() {
                                         title = {
                                             if (enInicio) {
                                                 // El saludo se encoge en su sitio: 33 sp arriba, 20 sp en la barra.
-                                                Text(
-                                                    text = com.cglabs.lifemusic.ui.component.saludoDelMomento(),
-                                                    style = MaterialTheme.typography.titleLarge.copy(
-                                                        fontWeight = if (recogido < 0.5f) FontWeight.Bold else FontWeight.SemiBold,
-                                                        fontSize = (33f - 13f * recogido).sp,
-                                                        letterSpacing = (-0.025f + 0.015f * recogido).em,
-                                                    ),
-                                                    maxLines = 1,
-                                                )
+                                                com.cglabs.lifemusic.ui.component.TituloDeInicio(recogido)
                                             } else {
                                                 BrandTitle(
                                                     text = currentTitle,

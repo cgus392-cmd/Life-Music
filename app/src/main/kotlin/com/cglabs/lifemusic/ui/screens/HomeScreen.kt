@@ -662,7 +662,7 @@ fun HomeScreen(
         onReload = viewModel::refresh
     )
 
-    if (selectedChip != null) {
+    if (selectedChip != null && !com.cglabs.lifemusic.ui.component.LocalSinAtras.current) {
         BackHandler {
             
             viewModel.toggleChip(selectedChip)

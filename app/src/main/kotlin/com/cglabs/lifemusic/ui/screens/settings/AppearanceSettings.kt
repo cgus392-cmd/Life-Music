@@ -1141,6 +1141,9 @@ highlightKey: String? = null, seccion: String? = null) {
     // Vista previa en vivo (parte 1, 30-11): en la seccion del reproductor queda fija arriba y la lista corre debajo.
     // Los estilos de fondo van a su lado, para ver el cambio al instante; por eso ese renglon sale de la lista.
     val conVistaPrevia = seccion == "reproductor" && highlightKey == null
+    // Parte 2 (30-11): en «Tema y colores», el Inicio en pequeno con los cuatro modos al lado y la paleta debajo.
+    val conVistaPreviaTema = seccion == "tema" && highlightKey == null
+    val (modoDelTema, elegirModoDelTema) = rememberModoDelTema()
     Column(
         Modifier
             .fillMaxSize()
@@ -1163,23 +1166,51 @@ highlightKey: String? = null, seccion: String? = null) {
             }
         }
     }
+    if (conVistaPreviaTema) {
+        Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
+        VistaPreviaDeInicio(
+            navController = navController,
+            snackbarHostState = snackbarHostState,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        ) {
+            listOf(
+                ModoDelTema.SISTEMA to R.string.tema_modo_sistema,
+                ModoDelTema.CLARO to R.string.tema_modo_claro,
+                ModoDelTema.OSCURO to R.string.tema_modo_oscuro,
+                ModoDelTema.AMOLED to R.string.tema_modo_amoled,
+            ).forEach { (modo, nombre) ->
+                OpcionDeVistaPrevia(stringResource(nombre), elegida = modoDelTema == modo) { elegirModoDelTema(modo) }
+            }
+        }
+    }
     Column(
         Modifier
             .weight(1f)
             .verticalScroll(scrollState)
             .padding(horizontal = 16.dp),
     ) {
-        if (!conVistaPrevia) {
+        if (!conVistaPrevia && !conVistaPreviaTema) {
             Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
         }
 
-        Spacer(modifier = Modifier.height(if (conVistaPrevia) 8.dp else 16.dp))
+        Spacer(modifier = Modifier.height(if (conVistaPrevia || conVistaPreviaTema) 8.dp else 16.dp))
 
         // Plan del 27-10: sin seccion, la categoria muestra sus subcategorias.
         if (seccion == null && highlightKey == null) {
             IndiceDeAjustes(scrollState, SECCIONES_APARIENCIA) { navController.navigate("settings/appearance?seccion=$it") }
         }
         if (ver("tema")) {
+        if (conVistaPreviaTema) {
+            // La paleta vivia en otra pantalla (Tema); aqui queda junto a la vista previa (fusionar antes de agregar).
+            Text(
+                text = stringResource(R.string.color_palette),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+            )
+            PaletaDeColores()
+            Spacer(Modifier.height(16.dp))
+        }
         Material3SettingsGroup(scrollState = scrollState, 
             title = stringResource(R.string.theme),
             items = buildList {
@@ -1216,7 +1247,7 @@ highlightKey: String? = null, seccion: String? = null) {
                         onClick = { verSelectorDeIcono = true }
                     )
                 )
-                add(
+                if (!conVistaPreviaTema) add(
                     Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.theme)),
                         icon = painterResource(R.drawable.palette),

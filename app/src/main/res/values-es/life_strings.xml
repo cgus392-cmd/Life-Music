@@ -1569,4 +1569,9 @@
     <string name="reproductor_gota_desc">La carátula cae como una gota de agua y el bombo mueve la superficie</string>
     <string name="vista_previa_reproductor">Vista previa del reproductor</string>
     <string name="vista_previa_sin_cancion">Pon a sonar una canción y aquí la verás</string>
+    <string name="vista_previa_inicio">Vista previa de Inicio</string>
+    <string name="tema_modo_sistema">Como el sistema</string>
+    <string name="tema_modo_claro">Claro</string>
+    <string name="tema_modo_oscuro">Oscuro</string>
+    <string name="tema_modo_amoled">AMOLED</string>
 </resources>

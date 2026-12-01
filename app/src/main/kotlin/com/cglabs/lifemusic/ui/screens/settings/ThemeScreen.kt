@@ -108,33 +108,40 @@ val PaletteColors = listOf(
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/** Los cuatro modos del tema. Uno solo para esta pantalla y la vista previa de Apariencia (30-11). */
+enum class ModoDelTema { SISTEMA, CLARO, OSCURO, AMOLED }
+
+/** El modo elegido y como cambiarlo: AMOLED es oscuro con negro puro, tambien en el mini reproductor. */
+@Composable
+fun rememberModoDelTema(): Pair<ModoDelTema, (ModoDelTema) -> Unit> {
+    val (darkMode, onDarkModeChange) = rememberEnumPreference(DarkModeKey, DarkMode.AUTO)
+    val (pureBlack, onPureBlackChange) = rememberPreference(PureBlackKey, defaultValue = false)
+    val (_, onPureBlackMiniPlayerChange) = rememberPreference(PureBlackMiniPlayerKey, defaultValue = false)
+    val actual = when {
+        pureBlack -> ModoDelTema.AMOLED
+        darkMode == DarkMode.ON -> ModoDelTema.OSCURO
+        darkMode == DarkMode.OFF -> ModoDelTema.CLARO
+        else -> ModoDelTema.SISTEMA
+    }
+    val elegir: (ModoDelTema) -> Unit = { modo ->
+        onDarkModeChange(
+            when (modo) {
+                ModoDelTema.SISTEMA -> DarkMode.AUTO
+                ModoDelTema.CLARO -> DarkMode.OFF
+                ModoDelTema.OSCURO, ModoDelTema.AMOLED -> DarkMode.ON
+            }
+        )
+        onPureBlackChange(modo == ModoDelTema.AMOLED)
+        onPureBlackMiniPlayerChange(modo == ModoDelTema.AMOLED)
+    }
+    return actual to elegir
+}
+
 @Composable
 fun ThemeScreen(
     navController: NavController,
 highlightKey: String? = null) {
-    val (darkMode, onDarkModeChange) = rememberEnumPreference(DarkModeKey, DarkMode.AUTO)
-    val (pureBlack, onPureBlackChangeRaw) = rememberPreference(PureBlackKey, defaultValue = false)
-    val (_, onPureBlackMiniPlayerChange) = rememberPreference(
-        PureBlackMiniPlayerKey,
-        defaultValue = false
-    )
-
-    val onPureBlackChange: (Boolean) -> Unit = { enabled ->
-        onPureBlackChangeRaw(enabled)
-        onPureBlackMiniPlayerChange(enabled)
-    }
-    val (selectedThemeColorInt, onSelectedThemeColorChange) = rememberPreference(
-        SelectedThemeColorKey,
-        DefaultThemeColor.toArgb()
-    )
-    val (_, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, defaultValue = true)
-
-    val selectedThemeColor = Color(selectedThemeColorInt)
-
-    val handleColorSelection: (Color) -> Unit = { color ->
-        onSelectedThemeColorChange(color.toArgb())
-        onDynamicThemeChange(color == DefaultThemeColor)
-    }
+    val (modo, elegirModo) = rememberModoDelTema()
 
     Scaffold(
         topBar = {
@@ -185,15 +192,15 @@ highlightKey: String? = null) {
                             modifier = Modifier.weight(1f),
                             title = stringResource(R.string.dark_theme_follow_system),
                             icon = Icons.Rounded.BrightnessAuto,
-                            isSelected = darkMode == DarkMode.AUTO,
-                            onClick = { onDarkModeChange(DarkMode.AUTO); onPureBlackChange(false) }
+                            isSelected = modo == ModoDelTema.SISTEMA,
+                            onClick = { elegirModo(ModoDelTema.SISTEMA) }
                         )
                         ThemeModeCard(
                             modifier = Modifier.weight(1f),
                             title = "Light",
                             icon = Icons.Rounded.LightMode,
-                            isSelected = darkMode == DarkMode.OFF,
-                            onClick = { onDarkModeChange(DarkMode.OFF); onPureBlackChange(false) }
+                            isSelected = modo == ModoDelTema.CLARO,
+                            onClick = { elegirModo(ModoDelTema.CLARO) }
                         )
                     }
                     Row(
@@ -204,15 +211,15 @@ highlightKey: String? = null) {
                             modifier = Modifier.weight(1f),
                             title = "Dark",
                             icon = Icons.Rounded.DarkMode,
-                            isSelected = darkMode == DarkMode.ON && !pureBlack,
-                            onClick = { onDarkModeChange(DarkMode.ON); onPureBlackChange(false) }
+                            isSelected = modo == ModoDelTema.OSCURO,
+                            onClick = { elegirModo(ModoDelTema.OSCURO) }
                         )
                         ThemeModeCard(
                             modifier = Modifier.weight(1f),
                             title = "AMOLED",
                             icon = Icons.Rounded.Contrast,
-                            isSelected = pureBlack,
-                            onClick = { onDarkModeChange(DarkMode.ON); onPureBlackChange(true) }
+                            isSelected = modo == ModoDelTema.AMOLED,
+                            onClick = { elegirModo(ModoDelTema.AMOLED) }
                         )
                     }
                 }
@@ -233,9 +240,28 @@ highlightKey: String? = null) {
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 16.dp, start = 4.dp)
                 )
-                
+
+                PaletaDeColores()
+            }
+        }
+    }
+}
+
+/** La paleta de colores del tema. La usan esta pantalla y Apariencia → Tema y colores, junto a la vista previa (30-11). */
+@Composable
+fun PaletaDeColores(modifier: Modifier = Modifier) {
+    val (selectedThemeColorInt, onSelectedThemeColorChange) = rememberPreference(
+        SelectedThemeColorKey,
+        DefaultThemeColor.toArgb()
+    )
+    val (_, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, defaultValue = true)
+    val selectedThemeColor = Color(selectedThemeColorInt)
+    val handleColorSelection: (Color) -> Unit = { color ->
+        onSelectedThemeColorChange(color.toArgb())
+        onDynamicThemeChange(color == DefaultThemeColor)
+    }
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(32.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f)
@@ -269,9 +295,6 @@ highlightKey: String? = null) {
                         }
                     }
                 }
-            }
-        }
-    }
 }
 
 @Composable

@@ -13,6 +13,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,15 +25,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -46,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.cglabs.lifemusic.LocalPlayerConnection
 import com.cglabs.lifemusic.R
@@ -56,7 +68,11 @@ import com.cglabs.lifemusic.ui.component.backdrop.backdrops.emptyBackdrop
 import com.cglabs.lifemusic.ui.guia.LocalSinGuia
 import com.cglabs.lifemusic.ui.component.expandedAnchor
 import com.cglabs.lifemusic.ui.component.rememberBottomSheetState
+import com.cglabs.lifemusic.ui.component.TituloDeInicio
 import com.cglabs.lifemusic.ui.player.BottomSheetPlayer
+import com.cglabs.lifemusic.ui.screens.HomeScreen
+import com.cglabs.lifemusic.ui.screens.Screens
+import com.cglabs.lifemusic.viewmodels.HomeViewModel
 import com.cglabs.lifemusic.utils.rememberPreference
 
 /** Alto de la vista previa: deja a la vista buena parte de la lista de opciones debajo. */
@@ -78,12 +94,78 @@ fun VistaPreviaDelReproductor(
     modifier: Modifier = Modifier,
     opciones: @Composable ColumnScope.() -> Unit,
 ) {
+    val cancion = LocalPlayerConnection.current?.mediaMetadata?.collectAsState()?.value
+    FilaDeVistaPrevia(modifier, opciones) {
+        PantallaEnPequeno(
+            descripcion = stringResource(R.string.vista_previa_reproductor),
+            vacia = if (cancion == null) stringResource(R.string.vista_previa_sin_cancion) else null,
+        ) { altoPantalla ->
+            val densidad = LocalDensity.current
+            val estado = rememberBottomSheetState(
+                dismissedBound = 0.dp,
+                expandedBound = with(densidad) { altoPantalla.toDp() },
+                collapsedBound = 64.dp,
+                initialAnchor = expandedAnchor,
+            )
+            val negroPuro by rememberPreference(PureBlackKey, defaultValue = false)
+            val oscuro = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            BottomSheetPlayer(
+                state = estado,
+                navController = navController,
+                pureBlack = negroPuro && oscuro,
+                vistaPrevia = true,
+            )
+        }
+    }
+}
+
+/**
+ * Parte 2 (30-11): el Inicio de verdad en pequeno, con el saludo de arriba, para ver el tema y los colores sin salir.
+ * Usa el mismo HomeViewModel del Inicio que quedo atras (asi no vuelve a pedir nada a internet); si Inicio no esta en
+ * la pila, crea uno.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VistaPreviaDeInicio(
+    navController: NavController,
+    snackbarHostState: SnackbarHostState,
+    modifier: Modifier = Modifier,
+    opciones: @Composable ColumnScope.() -> Unit,
+) {
+    FilaDeVistaPrevia(modifier, opciones) {
+        PantallaEnPequeno(descripcion = stringResource(R.string.vista_previa_inicio), vacia = null) {
+            val entradaDeInicio = remember(navController) {
+                runCatching { navController.getBackStackEntry(Screens.Home.route) }.getOrNull()
+            }
+            val modelo: HomeViewModel = if (entradaDeInicio != null) hiltViewModel(entradaDeInicio) else hiltViewModel()
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                HomeScreen(navController = navController, snackbarHostState = snackbarHostState, viewModel = modelo)
+                TopAppBar(
+                    title = { TituloDeInicio(recogido = 0f) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top),
+                )
+            }
+        }
+    }
+}
+
+/** El telefono a la izquierda y las opciones a la derecha, a la misma altura. */
+@Composable
+private fun FilaDeVistaPrevia(
+    modifier: Modifier,
+    opciones: @Composable ColumnScope.() -> Unit,
+    pantalla: @Composable () -> Unit,
+) {
     Row(
         modifier = modifier.fillMaxWidth().height(ALTO_VISTA),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PantallaEnPequeno(navController)
+        pantalla()
         Column(
             modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
@@ -118,16 +200,21 @@ fun OpcionDeVistaPrevia(texto: String, elegida: Boolean, alElegir: () -> Unit) {
     }
 }
 
-/** El telefono en pequeno: el reproductor se compone a tamano de pantalla y se encoge, asi se ve igual que el de verdad. */
+/**
+ * El telefono en pequeno: [contenido] se compone a tamano de pantalla (recibe su alto en px) y se encoge, asi se ve
+ * igual que el de verdad. Con [vacia] muestra ese texto en lugar del contenido.
+ */
 @Composable
-private fun PantallaEnPequeno(navController: NavController) {
-    val densidad = LocalDensity.current
+private fun PantallaEnPequeno(
+    descripcion: String,
+    vacia: String?,
+    contenido: @Composable (altoPantalla: Int) -> Unit,
+) {
     val ventana = LocalWindowInfo.current.containerSize
     val altoPantalla = ventana.height.coerceAtLeast(1)
     val anchoPantalla = ventana.width.coerceAtLeast(1)
     val ancho = ALTO_VISTA * (anchoPantalla.toFloat() / altoPantalla)
     val forma = RoundedCornerShape(20.dp)
-    val descripcion = stringResource(R.string.vista_previa_reproductor)
 
     Box(
         modifier = Modifier
@@ -139,10 +226,9 @@ private fun PantallaEnPequeno(navController: NavController) {
             .clearAndSetSemantics { contentDescription = descripcion },
         contentAlignment = Alignment.Center,
     ) {
-        val cancion = LocalPlayerConnection.current?.mediaMetadata?.collectAsState()?.value
-        if (cancion == null) {
+        if (vacia != null) {
             Text(
-                text = stringResource(R.string.vista_previa_sin_cancion),
+                text = vacia,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -150,14 +236,6 @@ private fun PantallaEnPequeno(navController: NavController) {
             )
         } else {
             SinAtras {
-                val estado = rememberBottomSheetState(
-                    dismissedBound = 0.dp,
-                    expandedBound = with(densidad) { altoPantalla.toDp() },
-                    collapsedBound = 64.dp,
-                    initialAnchor = expandedAnchor,
-                )
-                val negroPuro by rememberPreference(PureBlackKey, defaultValue = false)
-                val oscuro = MaterialTheme.colorScheme.background.luminance() < 0.5f
                 Box(
                     Modifier.layout { medible, _ ->
                         val escala = ALTO_VISTA.toPx() / altoPantalla
@@ -170,14 +248,7 @@ private fun PantallaEnPequeno(navController: NavController) {
                             }
                         }
                     }
-                ) {
-                    BottomSheetPlayer(
-                        state = estado,
-                        navController = navController,
-                        pureBlack = negroPuro && oscuro,
-                        vistaPrevia = true,
-                    )
-                }
+                ) { contenido(altoPantalla) }
             }
             // Encima de todo: se mira, no se toca.
             Box(
@@ -194,15 +265,15 @@ private fun PantallaEnPequeno(navController: NavController) {
 }
 
 /**
- * El «atras» del telefono es de Ajustes: el reproductor en pequeno no lo atiende aunque este abierto. Y su cristal no
- * muestrea el fondo de la app, que lo contiene (ver arriba).
+ * El «atras» del telefono es de Ajustes: lo de adentro no lo atiende aunque este abierto. Y su cristal no muestrea el
+ * fondo de la app, que lo contiene (ver arriba).
  */
 @Composable
 private fun SinAtras(contenido: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalSinAtras provides true,
         LocalAppBackdrop provides emptyBackdrop(),
-        // Sus avisos de «Nuevo en Life Music» saldrian encima de Ajustes: son del reproductor de verdad.
+        // Sus avisos de «Nuevo en Life Music» saldrian encima de Ajustes: son de la pantalla de verdad.
         LocalSinGuia provides true,
         content = contenido,
     )
