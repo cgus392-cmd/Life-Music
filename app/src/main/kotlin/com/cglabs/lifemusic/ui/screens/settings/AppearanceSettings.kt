@@ -359,7 +359,8 @@ highlightKey: String? = null, seccion: String? = null) {
     )
     val (gridItemSize, onGridItemSizeChange) = rememberEnumPreference(
         GridItemsSizeKey,
-        defaultValue = GridItemSize.SMALL
+        // Grande, como en todas las pantallas que la usan (Inicio, Biblioteca, Buscar...): aqui decia pequena sin serlo.
+        defaultValue = GridItemSize.BIG
     )
 
     
@@ -1143,6 +1144,11 @@ highlightKey: String? = null, seccion: String? = null) {
     val conVistaPrevia = seccion == "reproductor" && highlightKey == null
     // Parte 2 (30-11): en «Tema y colores», el Inicio en pequeno con los cuatro modos al lado y la paleta debajo.
     val conVistaPreviaTema = seccion == "tema" && highlightKey == null
+    // Parte 3 (30-11): Inicio y navegacion y Mini reproductor usan el mismo Inicio en pequeno, ya con su parte de abajo.
+    val conVistaPreviaInicio = seccion == "inicio" && highlightKey == null
+    val conVistaPreviaMini = seccion == "mini" && highlightKey == null
+    val hayVistaFija = conVistaPrevia || conVistaPreviaTema || conVistaPreviaInicio || conVistaPreviaMini
+    val (barraFlotante, onBarraFlotanteChange) = rememberPreference(com.cglabs.lifemusic.constants.UseFloatingNavBarKey, defaultValue = false)
     val (modoDelTema, elegirModoDelTema) = rememberModoDelTema()
     Column(
         Modifier
@@ -1183,17 +1189,44 @@ highlightKey: String? = null, seccion: String? = null) {
             }
         }
     }
+    if (conVistaPreviaInicio) {
+        Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
+        VistaPreviaDeInicio(
+            navController = navController,
+            snackbarHostState = snackbarHostState,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        ) {
+            EncabezadoDeOpciones(stringResource(R.string.vista_barra_de_abajo))
+            OpcionDeVistaPrevia(stringResource(R.string.vista_barra_clasica), elegida = !barraFlotante) { onBarraFlotanteChange(false) }
+            OpcionDeVistaPrevia(stringResource(R.string.vista_barra_flotante), elegida = barraFlotante) { onBarraFlotanteChange(true) }
+            EncabezadoDeOpciones(stringResource(R.string.grid_cell_size))
+            OpcionDeVistaPrevia(stringResource(R.string.big), elegida = gridItemSize == GridItemSize.BIG) { onGridItemSizeChange(GridItemSize.BIG) }
+            OpcionDeVistaPrevia(stringResource(R.string.small), elegida = gridItemSize == GridItemSize.SMALL) { onGridItemSizeChange(GridItemSize.SMALL) }
+        }
+    }
+    if (conVistaPreviaMini) {
+        Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
+        VistaPreviaDeInicio(
+            navController = navController,
+            snackbarHostState = snackbarHostState,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        ) {
+            availableMiniPlayerBackgroundStyles.forEach { estilo ->
+                OpcionDeVistaPrevia(nombreDelFondo(estilo), elegida = miniPlayerBackground == estilo) { onMiniPlayerBackgroundChange(estilo) }
+            }
+        }
+    }
     Column(
         Modifier
             .weight(1f)
             .verticalScroll(scrollState)
             .padding(horizontal = 16.dp),
     ) {
-        if (!conVistaPrevia && !conVistaPreviaTema) {
+        if (!hayVistaFija) {
             Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
         }
 
-        Spacer(modifier = Modifier.height(if (conVistaPrevia || conVistaPreviaTema) 8.dp else 16.dp))
+        Spacer(modifier = Modifier.height(if (hayVistaFija) 8.dp else 16.dp))
 
         // Plan del 27-10: sin seccion, la categoria muestra sus subcategorias.
         if (seccion == null && highlightKey == null) {
@@ -1421,7 +1454,7 @@ highlightKey: String? = null, seccion: String? = null) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (ver("mini")) {
+        if (ver("mini") && !conVistaPreviaMini) {
         Material3SettingsGroup(scrollState = scrollState, 
             title = stringResource(id = R.string.mini_player),
             items = buildList {
@@ -2345,7 +2378,7 @@ highlightKey: String? = null, seccion: String? = null) {
         if (ver("inicio")) {
         Material3SettingsGroup(scrollState = scrollState,
             title = stringResource(R.string.misc),
-            items = listOf(
+            items = listOfNotNull(
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.default_open_tab)),
                     icon = painterResource(R.drawable.nav_bar),
@@ -2467,7 +2500,7 @@ highlightKey: String? = null, seccion: String? = null) {
                     },
                     onClick = { onListenTogetherInTopBarChange(!listenTogetherInTopBar) }
                 ),
-                Material3SettingsItem(
+                if (!conVistaPreviaInicio) Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.grid_cell_size)),
                     icon = painterResource(R.drawable.grid_view),
                     title = { Text(stringResource(R.string.grid_cell_size)) },
@@ -2480,7 +2513,7 @@ highlightKey: String? = null, seccion: String? = null) {
                         )
                     },
                     onClick = { showGridSizeDialog = true }
-                ),
+                ) else null,
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.display_density)),
                     icon = painterResource(R.drawable.grid_view),

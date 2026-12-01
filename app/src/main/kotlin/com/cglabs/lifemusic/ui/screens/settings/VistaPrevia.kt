@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBar
@@ -61,7 +62,21 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.cglabs.lifemusic.LocalPlayerConnection
 import com.cglabs.lifemusic.R
+import com.cglabs.lifemusic.constants.FloatingToolbarBottomPadding
+import com.cglabs.lifemusic.constants.FloatingToolbarHorizontalPadding
+import com.cglabs.lifemusic.constants.ListenTogetherInTopBarKey
+import com.cglabs.lifemusic.constants.MiniPlayerBottomSpacing
+import com.cglabs.lifemusic.constants.MiniPlayerHeight
+import com.cglabs.lifemusic.constants.NavigationBarHeight
 import com.cglabs.lifemusic.constants.PureBlackKey
+import com.cglabs.lifemusic.constants.UseFloatingNavBarKey
+import com.cglabs.lifemusic.constants.UseNewMiniPlayerDesignKey
+import com.cglabs.lifemusic.ui.component.AppFloatingNavBar
+import com.cglabs.lifemusic.ui.component.FloatingNavigationToolbar
+import com.cglabs.lifemusic.ui.component.collapsedAnchor
+import com.cglabs.lifemusic.ui.component.backdrop.backdrops.layerBackdrop
+import com.cglabs.lifemusic.ui.component.backdrop.backdrops.rememberLayerBackdrop
+import com.cglabs.lifemusic.ui.component.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.cglabs.lifemusic.ui.component.LocalAppBackdrop
 import com.cglabs.lifemusic.ui.component.LocalSinAtras
 import com.cglabs.lifemusic.ui.component.backdrop.backdrops.emptyBackdrop
@@ -123,6 +138,9 @@ fun VistaPreviaDelReproductor(
  * Parte 2 (30-11): el Inicio de verdad en pequeno, con el saludo de arriba, para ver el tema y los colores sin salir.
  * Usa el mismo HomeViewModel del Inicio que quedo atras (asi no vuelve a pedir nada a internet); si Inicio no esta en
  * la pila, crea uno.
+ *
+ * Parte 3: abajo lleva el mini reproductor y la barra de navegacion de verdad, como los pone MainActivity (que en Ajustes
+ * no los compone). Su cristal muestrea el Inicio en pequeno, grabado aparte, nunca el fondo de la app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,24 +151,118 @@ fun VistaPreviaDeInicio(
     opciones: @Composable ColumnScope.() -> Unit,
 ) {
     FilaDeVistaPrevia(modifier, opciones) {
-        PantallaEnPequeno(descripcion = stringResource(R.string.vista_previa_inicio), vacia = null) {
+        PantallaEnPequeno(descripcion = stringResource(R.string.vista_previa_inicio), vacia = null) { altoPantalla ->
             val entradaDeInicio = remember(navController) {
                 runCatching { navController.getBackStackEntry(Screens.Home.route) }.getOrNull()
             }
             val modelo: HomeViewModel = if (entradaDeInicio != null) hiltViewModel(entradaDeInicio) else hiltViewModel()
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                HomeScreen(navController = navController, snackbarHostState = snackbarHostState, viewModel = modelo)
-                TopAppBar(
-                    title = { TituloDeInicio(recogido = 0f) },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top),
-                )
+            val fondo = rememberLayerBackdrop()
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().layerBackdrop(fondo).background(MaterialTheme.colorScheme.background)) {
+                    HomeScreen(navController = navController, snackbarHostState = snackbarHostState, viewModel = modelo)
+                    TopAppBar(
+                        title = { TituloDeInicio(recogido = 0f) },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top),
+                    )
+                }
+                CompositionLocalProvider(LocalAppBackdrop provides fondo) {
+                    AbajoDeLaApp(navController, altoPantalla)
+                }
             }
         }
     }
+}
+
+/** El mini reproductor y la barra de navegacion, con las mismas medidas que MainActivity, y la pestana Inicio elegida. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AbajoDeLaApp(navController: NavController, altoPantalla: Int) {
+    val densidad = LocalDensity.current
+    val abajo = with(densidad) { WindowInsets.systemBars.getBottom(densidad).toDp() }
+    val flotante by rememberPreference(UseFloatingNavBarKey, defaultValue = false)
+    val miniNuevo by rememberPreference(UseNewMiniPlayerDesignKey, defaultValue = true)
+    val juntosArriba by rememberPreference(ListenTogetherInTopBarKey, defaultValue = true)
+    val negroPuroElegido by rememberPreference(PureBlackKey, defaultValue = false)
+    val negroPuro = negroPuroElegido && MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val pestanas = remember(juntosArriba) {
+        if (juntosArriba) Screens.MainScreens.filter { it != Screens.ListenTogether } else Screens.MainScreens
+    }
+    val conCancion = LocalPlayerConnection.current?.mediaMetadata?.collectAsState()?.value != null
+    val estado = rememberBottomSheetState(
+        dismissedBound = 0.dp,
+        expandedBound = with(densidad) { altoPantalla.toDp() },
+        collapsedBound = if (flotante) 0.dp else
+            abajo + NavigationBarHeight + FloatingToolbarBottomPadding + (if (miniNuevo) MiniPlayerBottomSpacing else 0.dp) + MiniPlayerHeight,
+        initialAnchor = collapsedAnchor,
+    )
+    Box(Modifier.fillMaxSize()) {
+        if (conCancion) {
+            BottomSheetPlayer(state = estado, navController = navController, pureBlack = negroPuro, vistaPrevia = true)
+        }
+        if (flotante) {
+            AppFloatingNavBar(
+                navigationItems = pestanas,
+                currentRoute = Screens.Home.route,
+                onItemClick = { _, _ -> },
+                scrollConnection = rememberFloatingTabBarScrollConnection(),
+                pureBlack = negroPuro,
+                showPlayerAccessory = conCancion,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = abajo + 8.dp),
+            )
+        } else {
+            Box(Modifier.align(Alignment.BottomCenter).height(abajo + FloatingToolbarBottomPadding + NavigationBarHeight)) {
+                FloatingNavigationToolbar(
+                    items = pestanas,
+                    pureBlack = negroPuro,
+                    onShuffleClick = {},
+                    shuffleIconRes = R.drawable.shuffle,
+                    shuffleContentDescription = stringResource(R.string.shuffle),
+                    onMusicRecognitionClick = {},
+                    musicRecognitionContentDescription = stringResource(R.string.recognition),
+                    onAiHubClick = {},
+                    aiHubIconRes = R.drawable.sparks,
+                    aiHubContentDescription = stringResource(R.string.ai_lyrics_translation),
+                    isSelected = { it.route == Screens.Home.route },
+                    onItemClick = { _, _ -> },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(
+                            start = FloatingToolbarHorizontalPadding,
+                            end = FloatingToolbarHorizontalPadding,
+                            bottom = abajo + FloatingToolbarBottomPadding,
+                        )
+                        .height(NavigationBarHeight),
+                )
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .height(abajo)
+                    .background(if (negroPuro) Color.Black else MaterialTheme.colorScheme.surfaceContainer)
+            )
+        }
+    }
+}
+
+/** Un rotulo pequeno sobre un grupo de opciones, cuando al lado de la vista previa van dos grupos. */
+@Composable
+fun EncabezadoDeOpciones(texto: String) {
+    Text(
+        text = texto,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp),
+    )
 }
 
 /** El telefono a la izquierda y las opciones a la derecha, a la misma altura. */

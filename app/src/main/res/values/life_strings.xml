@@ -1950,4 +1950,7 @@
     <string name="tema_modo_claro">Light</string>
     <string name="tema_modo_oscuro">Dark</string>
     <string name="tema_modo_amoled">AMOLED</string>
+    <string name="vista_barra_de_abajo">Bottom bar</string>
+    <string name="vista_barra_clasica">Classic</string>
+    <string name="vista_barra_flotante">Floating</string>
 </resources>
