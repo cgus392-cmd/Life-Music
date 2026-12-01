@@ -18,7 +18,9 @@ Volvimos, y venimos mejores: el reproductor Gota, la vista previa en vivo de tod
 ### El Aguinaldo de Life Music · del 2 al 10 de diciembre
 - Toca el **bombillo** de Inicio e inscríbete.
 - Comparte tu link: **cada amigo que confirma tu código prende una luz**.
-- Premios: **AirPods Pro 3**, una **tarjeta de regalo** de 150.000 pesos que sube con tus invitados (hasta 200.000) y **100.000 pesos**.
+- Premios: **AirPods Pro 3**, una **tarjeta de regalo** de 150.000 pesos y **100.000 pesos**.
+- **Tu saldo:** cada amigo que prende su luz con tu código te suma 6.000 pesos, hasta 200.000. Lo cobran los 4 de la final.
+- **¿Tienes iPhone?** Sé padrino de luces en [lifemusic.app/aguinaldo](https://lifemusic.app/aguinaldo/#padrinos): tus amigos con Android prenden luces con tu código.
 - Bases y tabla: [lifemusic.app/aguinaldo](https://lifemusic.app/aguinaldo/). En público solo se ve la inicial de cada participante.
 
 ### Arreglos
