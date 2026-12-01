@@ -1,6 +1,6 @@
 {
  "version": "2.1.1",
- "imagen": "https://lifemusic.pages.dev/novedades/2.1.1.webp",
+ "imagen": "https://lifemusic.pages.dev/novedades/2.1.0.webp",
  "es": {
   "resumen": "Volvimos, y venimos mejores: el reproductor Gota, la vista previa en vivo de todo lo que personalizas y El Aguinaldo de Life Music, del 2 al 10 de diciembre.",
   "funciones": [
@@ -67,5 +67,26 @@
    "In Settings, the grid size shows the one you actually see."
   ]
  },
- "apk": {}
+ "apk": {
+  "lifemusic-arm64.apk": {
+   "bytes": 55137805,
+   "sha256": "6048f88abedba1a1e0628a3ae3366cb5d6fbdae17a55c9f65dd028c76f490d3d"
+  },
+  "lifemusic-armv7.apk": {
+   "bytes": 53906098,
+   "sha256": "57e70d71a14bb7e68e96246c7631758da52f991d9ddde3fa8c6609d31d26c2b9"
+  },
+  "lifemusic-x86_64.apk": {
+   "bytes": 57997832,
+   "sha256": "4d30eb7a352a0ca64d83879ffd7f7c031a9edac01d7eaf8e7f32fb290ef7a262"
+  },
+  "lifemusic-x86.apk": {
+   "bytes": 51443395,
+   "sha256": "d1f480e284cf5d0c4c2f08353a1aaaff885915e4d054fc8dbc5c93055461a0a4"
+  },
+  "lifemusic.apk": {
+   "bytes": 78435101,
+   "sha256": "4a641b6cee3e97a3984490ecc0141e26df6a24566aa2247021b4cb03f9e05343"
+  }
+ }
 }
