@@ -1953,4 +1953,5 @@
     <string name="vista_barra_de_abajo">Bottom bar</string>
     <string name="vista_barra_clasica">Classic</string>
     <string name="vista_barra_flotante">Floating</string>
+    <string name="vista_ver">Show</string>
 </resources>

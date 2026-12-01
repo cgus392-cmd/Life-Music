@@ -1147,7 +1147,10 @@ highlightKey: String? = null, seccion: String? = null) {
     // Parte 3 (30-11): Inicio y navegacion y Mini reproductor usan el mismo Inicio en pequeno, ya con su parte de abajo.
     val conVistaPreviaInicio = seccion == "inicio" && highlightKey == null
     val conVistaPreviaMini = seccion == "mini" && highlightKey == null
-    val hayVistaFija = conVistaPrevia || conVistaPreviaTema || conVistaPreviaInicio || conVistaPreviaMini
+    // Parte 4 (30-11): en «Letras y Life Line», el reproductor con la letra abierta, o cerrada para ver Life Line.
+    val conVistaPreviaLetras = seccion == "letras" && highlightKey == null
+    var verLifeLine by rememberSaveable { mutableStateOf(false) }
+    val hayVistaFija = conVistaPrevia || conVistaPreviaTema || conVistaPreviaInicio || conVistaPreviaMini || conVistaPreviaLetras
     val (barraFlotante, onBarraFlotanteChange) = rememberPreference(com.cglabs.lifemusic.constants.UseFloatingNavBarKey, defaultValue = false)
     val (modoDelTema, elegirModoDelTema) = rememberModoDelTema()
     Column(
@@ -1202,6 +1205,29 @@ highlightKey: String? = null, seccion: String? = null) {
             EncabezadoDeOpciones(stringResource(R.string.grid_cell_size))
             OpcionDeVistaPrevia(stringResource(R.string.big), elegida = gridItemSize == GridItemSize.BIG) { onGridItemSizeChange(GridItemSize.BIG) }
             OpcionDeVistaPrevia(stringResource(R.string.small), elegida = gridItemSize == GridItemSize.SMALL) { onGridItemSizeChange(GridItemSize.SMALL) }
+        }
+    }
+    if (conVistaPreviaLetras) {
+        Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
+        VistaPreviaDelReproductor(
+            navController = navController,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            letraAbierta = !verLifeLine,
+        ) {
+            EncabezadoDeOpciones(stringResource(R.string.vista_ver))
+            OpcionDeVistaPrevia(stringResource(R.string.lyrics), elegida = !verLifeLine) { verLifeLine = false }
+            OpcionDeVistaPrevia(stringResource(R.string.life_line), elegida = verLifeLine) { verLifeLine = true }
+            EncabezadoDeOpciones(stringResource(R.string.lyrics_text_position))
+            listOf(
+                LyricsPosition.LEFT to R.string.left,
+                LyricsPosition.CENTER to R.string.center,
+                LyricsPosition.RIGHT to R.string.right,
+            ).forEach { (posicion, nombre) ->
+                OpcionDeVistaPrevia(stringResource(nombre), elegida = lyricsPosition == posicion) {
+                    onLyricsPositionChange(posicion)
+                    verLifeLine = false
+                }
+            }
         }
     }
     if (conVistaPreviaMini) {
@@ -1851,7 +1877,7 @@ highlightKey: String? = null, seccion: String? = null) {
         Material3SettingsGroup(scrollState = scrollState, 
             title = stringResource(R.string.lyrics),
             items = listOfNotNull(
-                Material3SettingsItem(
+                if (!conVistaPreviaLetras) Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_text_position)),
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.lyrics_text_position)) },
@@ -1865,7 +1891,7 @@ highlightKey: String? = null, seccion: String? = null) {
                         )
                     },
                     onClick = { showLyricsPositionDialog = true }
-                ),
+                ) else null,
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.lyrics_animation_style)),
                     icon = painterResource(R.drawable.lyrics),

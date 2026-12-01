@@ -296,6 +296,8 @@ fun BottomSheetPlayer(
     pureBlack: Boolean,
     /** La vista previa de Ajustes (30-11): el mismo reproductor en pequeno; no toca la ventana (barra de estado, pantalla encendida). */
     vistaPrevia: Boolean = false,
+    /** Solo la vista previa: con valor abre (true) o cierra (false) la letra; null la deja en manos de la persona. */
+    letraAbierta: Boolean? = null,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -916,8 +918,9 @@ fun BottomSheetPlayer(
     }
 
     var showInlineLyrics by rememberSaveable {
-        mutableStateOf(false)
+        mutableStateOf(letraAbierta ?: false)
     }
+    if (letraAbierta != null) LaunchedEffect(letraAbierta) { showInlineLyrics = letraAbierta }
 
     var isFullScreen by rememberSaveable {
         mutableStateOf(false)

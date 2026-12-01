@@ -107,6 +107,8 @@ private val ALTO_VISTA = 300.dp
 fun VistaPreviaDelReproductor(
     navController: NavController,
     modifier: Modifier = Modifier,
+    /** Parte 4: con la letra abierta (Letras) o cerrada, para ver la linea de Life Line. */
+    letraAbierta: Boolean? = null,
     opciones: @Composable ColumnScope.() -> Unit,
 ) {
     val cancion = LocalPlayerConnection.current?.mediaMetadata?.collectAsState()?.value
@@ -129,6 +131,7 @@ fun VistaPreviaDelReproductor(
                 navController = navController,
                 pureBlack = negroPuro && oscuro,
                 vistaPrevia = true,
+                letraAbierta = letraAbierta,
             )
         }
     }
