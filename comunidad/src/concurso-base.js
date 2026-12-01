@@ -3,7 +3,7 @@
    `h` trae las utilidades de index.js: json, sha256, leerCuerpo, texto, UUID y CORREO. */
 
 import {
-  MISIONES, PUNTOS, apodoValido, clasificados, diaEnColombia, diasValidos, etapaDePuntos, etapaDelDia, etapaEn,
+  MISIONES, PUNTOS, apodoValido, censurar, clasificados, diaEnColombia, diasValidos, etapaDePuntos, etapaDelDia, etapaEn,
   generarCodigo, invitacionActiva, ordenar, puntosDeEscucha,
 } from "./concurso.js";
 
@@ -95,7 +95,8 @@ async function estadoPublico(env) {
   let filas = await tablaDe(env, etapa);
   const vivos = e || termino ? await enCarrera(env, lista, etapa) : null;
   if (vivos) filas = filas.filter((f) => vivos.has(f.id));
-  const tabla = ordenar(filas).slice(0, 50).map((f, i) => ({ puesto: i + 1, apodo: f.apodo, puntos: f.puntos }));
+  // Anonimato (CG, 30-11): el publico ve la lista y los puntos, pero de cada quien solo la inicial.
+  const tabla = ordenar(filas).slice(0, 50).map((f, i) => ({ puesto: i + 1, apodo: censurar(f.apodo), puntos: f.puntos }));
   const n = await env.DB.prepare("select count(*) as n from nav_participantes where descalificado = 0").first();
   const comunidad = await lucesDeLaComunidad(env);
   return {
@@ -206,7 +207,9 @@ async function invitacion(request, env, h) {
   if (!HEX64.test(aparato) || !CODIGO.test(codigo)) return h.json({ ok: false, error: "datos" }, 400);
   // Solo un telefono que abre Life Music por primera vez puede ser invitado.
   if (c.nuevo !== true) return h.json({ ok: false, error: "no-nuevo" }, 409);
-  if (!etapaActual(await etapas(env))) return h.json({ ok: false, error: "cerrado" }, 409);
+  const lista = await etapas(env);
+  const etapa = etapaActual(lista);
+  if (!etapa) return h.json({ ok: false, error: "cerrado" }, 409);
   const quien = await env.DB.prepare("select id, aparato_hash, descalificado from nav_participantes where codigo = ?1").bind(codigo).first();
   if (!quien || quien.descalificado === 1) return h.json({ ok: false, error: "codigo" }, 404);
   const huella = await h.sha256("aparato:" + aparato);
@@ -215,7 +218,17 @@ async function invitacion(request, env, h) {
   if (participa) return h.json({ ok: false, error: "ya-participa" }, 409);
   const r = await env.DB.prepare("insert or ignore into nav_invitaciones (aparato_hash, codigo) values (?1, ?2)").bind(huella, codigo).run();
   if (!(r.meta && r.meta.changes > 0)) return h.json({ ok: false, error: "ya-invitado" }, 409);
-  return h.json({ ok: true });
+  // CG, 30-11: con el codigo basta. La luz se prende al confirmar en un telefono nuevo; ya no hacen falta 30 minutos
+  // escuchados en 2 dias. Lo demas del antitrampa sigue: telefono nuevo, uno por aparato, no a uno mismo.
+  await env.DB.prepare("update nav_invitaciones set activa_en = datetime('now') where aparato_hash = ?1 and activa_en is null")
+    .bind(huella).run();
+  let luzPrendida = false;
+  if (sigue(await enCarrera(env, lista, etapa), quien.id)) {
+    await env.DB.prepare("insert into nav_puntos (participante, etapa, tipo, puntos, detalle) values (?1, ?2, 'invitado', ?3, ?4)")
+      .bind(quien.id, etapa, PUNTOS.invitado, huella.slice(0, 12)).run();
+    luzPrendida = true;
+  }
+  return h.json({ ok: true, luzPrendida });
 }
 
 async function escucha(request, env, h) {
@@ -253,7 +266,8 @@ async function escucha(request, env, h) {
     }
   }
 
-  // 2. Un telefono invitado: su escucha activa la invitacion y le da 50 a quien lo invito.
+  // 2. Un telefono invitado: desde el 30-11 la invitacion se activa al confirmar el codigo (ver invitacion()). Esto queda
+  //    solo para invitaciones viejas que se confirmaron antes del cambio y aun esperan sus 30 minutos.
   const inv = await env.DB.prepare("select codigo, activa_en, anulada from nav_invitaciones where aparato_hash = ?1").bind(huella).first();
   let activada = false;
   if (inv && !inv.activa_en && inv.anulada === 0) {

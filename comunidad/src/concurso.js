@@ -54,6 +54,7 @@ export function puntosDeEscucha(antes, ahora) {
 }
 
 /** Un invitado cuenta cuando escucho de verdad: 30 minutos repartidos en al menos 2 dias. */
+/** Regla vieja (hasta el 30-11): 30 min en 2 dias. Ahora la luz se prende al confirmar el codigo; esto queda para lo ya confirmado. */
 export function invitacionActiva(minutos, dias) {
   return minutos >= ACTIVO_MINUTOS && new Set(dias.filter(Boolean)).size >= ACTIVO_DIAS;
 }
@@ -83,6 +84,15 @@ export function generarCodigo(azar = () => crypto.getRandomValues(new Uint8Array
   let c = "";
   for (let i = 0; i < 6; i++) c += ALFABETO[azar() % ALFABETO.length];
   return c;
+}
+
+/**
+ * Lo que el publico ve de un participante (CG, 30-11): solo la inicial; el resto censurado y siempre del mismo largo,
+ * para que no se adivine por cuantas letras tiene. Nombres y apodos completos solo los ve CG en la Sala.
+ */
+export function censurar(apodo) {
+  const inicial = typeof apodo === "string" ? [...apodo.trim()][0] : undefined;
+  return (inicial ? inicial.toLocaleUpperCase("es-CO") : "?") + "•••••";
 }
 
 /** Un apodo publico: 2 a 20 caracteres, letras, numeros, espacio, punto, guion o guion bajo. */

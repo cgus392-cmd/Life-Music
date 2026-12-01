@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  apodoValido, clasificados, cuantosPasan, diaEnColombia, diasValidos, etapaDelDia, etapaEn, generarCodigo,
+  apodoValido, censurar, clasificados, cuantosPasan, diaEnColombia, diasValidos, etapaDelDia, etapaEn, generarCodigo,
   invitacionActiva, ordenar, puntosDeEscucha,
 } from "../src/concurso.js";
 
@@ -12,6 +12,15 @@ const ETAPAS = [
   { id: "semifinal", desde: "2026-11-22T00:00:00-05:00", hasta: "2026-11-26T00:00:00-05:00", pasan: 4 },
   { id: "final", desde: "2026-11-26T00:00:00-05:00", hasta: "2026-11-30T00:00:00-05:00", pasan: 3 },
 ];
+
+test("el publico solo ve la inicial, siempre con el mismo largo", () => {
+  assert.equal(censurar("Cami_42"), "C•••••");
+  assert.equal(censurar("ñoño"), "Ñ•••••");
+  assert.equal(censurar("  ab"), "A•••••");
+  assert.equal(censurar(""), "?•••••");
+  assert.equal(censurar(null), "?•••••");
+  assert.equal(censurar("Jo").length, censurar("Josefina Martinez").length);
+});
 
 test("la etapa en curso respeta la hora de Colombia", () => {
   assert.equal(etapaEn(ETAPAS, Date.parse("2026-11-17T23:59:00-05:00")).id, "inscripcion");

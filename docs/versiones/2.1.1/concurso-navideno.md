@@ -23,6 +23,19 @@ código. Antes de ir al público, **lo revisan los beta testers en la Sala de co
   - 3.º: 100.000 COP (**falta cómo se paga**).
 - **Coljuegos: CG pidió no tocar el tema.** Es un círculo cerrado y sin beneficio comercial.
 
+## 1b. Reanudación (CG, 30-11)
+
+El concurso se pausó el 24-11 y CG lo reanuda: **empieza el 2 de diciembre** y «las políticas se actualizaron».
+- **Premios confirmados:** 1.º unos AirPods Pro 3 (un par); 2.º tarjeta de regalo de 150.000 COP de base que sube
+  6.000 COP por cada invitado que confirme el código, con **tope de 200.000 COP**, entregada al ganador después de
+  verificar que cumplió las reglas; 3.º 100.000 COP.
+- **Gana quien tenga más luces** (los puntos se llaman luces en la app).
+- **Anonimato:** el público ve la lista y las luces, pero de cada participante solo la inicial (`censurar()` en
+  `comunidad/src/concurso.js`); la app muestra la fila propia con el apodo completo. Nombres solo en la Sala.
+- **Invitado:** cuenta con solo confirmar el código en un teléfono nuevo (sin los 30 min en 2 días).
+- **Calendario nuevo:** pendiente del sí de CG (propuesta: inscripción 2–3 dic, ronda 1 4–7, semifinal 8–11, final
+  12–15, ganadores 16).
+
 ## 2. Calendario (CG, 14-11: «empezamos el 16, que no llegue a las velitas»)
 
 | Etapa | Fechas | Días | Quién pasa |
@@ -46,7 +59,7 @@ código. Antes de ir al público, **lo revisan los beta testers en la Sala de co
 
 | Acción | Puntos | Tope | Cómo se verifica |
 |---|---|---|---|
-| **Invitado activo** | **50** | Sin tope | Teléfono nuevo + el código confirmado + 30 min escuchados en 2 días distintos |
+| **Invitado activo** | **50** | Sin tope | Teléfono nuevo + el código confirmado. **CG, 30-11: ya no hace falta escuchar 30 min en 2 días; con el código basta** |
 | Escuchar música | 1 cada 10 min | 30 al día | Minutos reales de reproducción, como en el reto de septiembre (`concurso/`) |
 | Mezclar una lista con el Mixed Editor | 15 | 1 por ronda | Evento al empezar una mezcla con `mixedEditor` prendido |
 | Escuchar juntos en una Banda | 15 | 1 por ronda | Evento de Bandas (sesión con 2 o más personas) |
@@ -69,7 +82,7 @@ código. Antes de ir al público, **lo revisan los beta testers en la Sala de co
    - un teléfono = una invitación, con una huella del aparato hecha con sha256;
    - no puedes invitarte a ti mismo;
    - el invitado tiene que ser **nuevo**, sin instalación previa de Life Music en ese aparato;
-   - cuenta como **activo** solo después de 30 min escuchados en 2 días distintos;
+   - ~~cuenta como **activo** solo después de 30 min escuchados en 2 días distintos~~ (**quitado por CG el 30-11**: la luz se prende al confirmar el código);
    - los emuladores no cuentan;
    - CG puede anular invitaciones y descalificar desde la Sala.
 

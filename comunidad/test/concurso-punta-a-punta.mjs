@@ -29,19 +29,16 @@ ok((await get("/concurso/invita?codigo=" + ra.codigo)).apodo === "Ana", "la pagi
 
 // Invitaciones de Ana
 const nuevo1 = hex("nuevo-1"), nuevo2 = hex("nuevo-2");
-ok((await post("/concurso/invitacion", { aparato: nuevo1, codigo: ra.codigo, nuevo: true })).ok, "un telefono nuevo confirma el codigo de Ana");
+const conf = await post("/concurso/invitacion", { aparato: nuevo1, codigo: ra.codigo, nuevo: true });
+ok(conf.ok && conf.luzPrendida === true, "un telefono nuevo confirma el codigo de Ana y su luz se prende de una (CG, 30-11)", conf);
 ok((await post("/concurso/invitacion", { aparato: nuevo1, codigo: rb.codigo, nuevo: true })).error === "ya-invitado", "un telefono solo cuenta una vez");
 ok((await post("/concurso/invitacion", { aparato: ana.aparato, codigo: ra.codigo, nuevo: true })).error === "propio", "no te puedes invitar a ti mismo");
 ok((await post("/concurso/invitacion", { aparato: beto.aparato, codigo: ra.codigo, nuevo: true })).error === "ya-participa", "un participante no cuenta como invitado");
 ok((await post("/concurso/invitacion", { aparato: nuevo2, codigo: ra.codigo, nuevo: false })).error === "no-nuevo", "solo cuenta un telefono que abre la app por primera vez");
 
-// El invitado escucha: 20 min hoy (no basta), luego 15 ayer -> 35 en 2 dias -> activa (+50 a Ana)
-let r = await post("/concurso/escucha", { aparato: nuevo1, dias: { [hoy]: 20 } });
-ok(r.ok && !r.invitacionActivada, "20 minutos en un dia todavia no activan la invitacion", r);
-r = await post("/concurso/escucha", { aparato: nuevo1, dias: { [ayer]: 15, [hoy]: 20 } });
-ok(r.invitacionActivada === true, "30+ minutos en 2 dias activan la invitacion", r);
-r = await post("/concurso/escucha", { aparato: nuevo1, dias: { [hoy]: 60 } });
-ok(r.invitacionActivada === false, "la invitacion no se paga dos veces", r);
+// El invitado escucha: ya estaba activo desde que confirmo el codigo; escuchar no vuelve a pagar
+let r = await post("/concurso/escucha", { aparato: nuevo1, dias: { [ayer]: 15, [hoy]: 20 } });
+ok(r.ok && r.invitacionActivada === false, "la invitacion no se paga dos veces", r);
 
 // Escucha de los participantes
 r = await post("/concurso/escucha", { id: beto.id, secreto: beto.secreto, aparato: beto.aparato, dias: { [hoy]: 95 } });
@@ -67,7 +64,8 @@ ok(r.error === "tipo", "una mision que no existe se rechaza", r);
 const ea = await post("/concurso/mi-estado", { id: ana.id, secreto: ana.secreto });
 ok(ea.puntos === 50 && ea.invitados.activos === 1 && ea.sigue, "Ana: 50 puntos por su invitado activo", ea);
 const e = await get("/concurso/estado");
-ok(e.participantes === 3 && e.tabla[0].apodo === "Ana" && e.tabla[0].puntos === 50 && e.tabla[1].apodo === "Beto", "la tabla publica: Ana 50, Beto 30, Caro 25", e.tabla);
+ok(e.participantes === 3 && e.tabla[0].apodo === "A•••••" && e.tabla[0].puntos === 50 && e.tabla[1].apodo === "B•••••", "la tabla publica, solo con la inicial: A 50, B 30, C 25", e.tabla);
+ok(!JSON.stringify(e).includes("Ana") && !JSON.stringify(e).includes("Beto"), "la tabla publica no muestra apodos completos");
 ok(!JSON.stringify(e).includes("@"), "la tabla publica no muestra correos");
 
 // Desde el navegador (con Origin) no se puede escribir
