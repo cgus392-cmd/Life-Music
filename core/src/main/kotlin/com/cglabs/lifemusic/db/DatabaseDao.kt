@@ -471,6 +471,10 @@ interface DatabaseDao {
     @Query("SELECT SUM(playTime) FROM event WHERE timestamp >= :fromTimeStamp AND timestamp <= :toTimeStamp")
     fun getTotalPlayTimeInRange(fromTimeStamp: Long, toTimeStamp: Long): Flow<Long?>
 
+    /** El Aguinaldo (01-12): las canciones distintas que sonaron al menos [minimoMs] en un rango (mision navideña). */
+    @Query("SELECT DISTINCT songId FROM event WHERE timestamp >= :desde AND timestamp <= :hasta AND playTime >= :minimoMs")
+    suspend fun cancionesEscuchadasEntre(desde: Long, hasta: Long, minimoMs: Long): List<String>
+
     @Query("SELECT COUNT(DISTINCT songId) FROM event WHERE timestamp >= :fromTimeStamp AND timestamp <= :toTimeStamp")
     fun getUniqueSongCountInRange(fromTimeStamp: Long, toTimeStamp: Long): Flow<Int>
 

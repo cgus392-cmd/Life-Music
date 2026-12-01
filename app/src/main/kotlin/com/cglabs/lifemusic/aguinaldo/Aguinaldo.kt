@@ -87,6 +87,9 @@ data class InscripcionAguinaldo(val ok: Boolean, val codigo: String? = null, val
  * El servidor es el Worker lifemusic-comunidad (rutas /concurso/...): el decide etapas, puntos y quien pasa. La app
  * solo inscribe, manda los minutos escuchados por dia, avisa las misiones y confirma invitaciones.
  */
+/** Una playlist de la mision navideña: su id de YouTube Music, su nombre y de que va. */
+data class PlaylistNavidena(val id: String, val nombre: String, val estilo: String)
+
 object Aguinaldo {
     val ZONA: ZoneId = ZoneId.of("America/Bogota")
     // Reanudado por CG el 30-11: del 2 al 10 de diciembre. Solo valen sin red; con red manda el servidor.
@@ -98,6 +101,25 @@ object Aguinaldo {
     const val MISION_LETRA = "letra"
     const val MISION_NAVIDENA = "navidena"
     const val MISION_CALIFICAR = "calificar"
+
+    /**
+     * La mision navideña (CG, 01-12): escuchar canciones de estas playlists. Son las mas escuchadas de YouTube Music
+     * (las RDCLAK son las oficiales de YouTube Music; la de parranda es de la comunidad, con 11 millones de vistas),
+     * buscadas el 01-12-2026. Cuenta cualquier cancion de ellas, la pongas desde la playlist o desde donde sea.
+     */
+    val PLAYLISTS_NAVIDENAS = listOf(
+        PlaylistNavidena("RDCLAK5uy_mMQEbpd9MFKL22ORxd4kzgKWcXTDnCxNE", "Fiesta Navideña", "Para la fiesta, en español"),
+        PlaylistNavidena("RDCLAK5uy_n9YD4tLR8JkS5pwQOOHnsBYY1OvB06D3E", "Navidad Tropical", "Salsa y merengue para bailar"),
+        PlaylistNavidena("PL8_l3esVYBzV6k-MkUNQWg6zVCSr8FNKQ", "Clásicos de la parranda decembrina", "La de diciembre en Colombia"),
+        PlaylistNavidena("RDCLAK5uy_l-R6UY6WVClzY3sAXA1BD5-pXNgUq0In0", "Éxitos Navideños en Español", "Villancicos y clásicos"),
+        PlaylistNavidena("RDCLAK5uy_kOeihDkxwRjMxrIyvzrY3K-iUiWeaxZhY", "Éxitos Navideños", "Los hits en inglés"),
+        PlaylistNavidena("RDCLAK5uy_l39bpxtMK-nGlOep-fF0yW_rFTdG0P5Ig", "Navidad clásica", "Los de siempre, en inglés"),
+    )
+    /** Canciones distintas de esas playlists, escuchadas en un mismo dia, para cumplir la mision. */
+    const val NAVIDENAS_PARA_MISION = 5
+    private const val NAVIDENA_MINIMO_MS = 30_000L
+    @Volatile private var cancionesNavidenas: Set<String>? = null
+    @Volatile private var navidenaEnviadaEl: LocalDate? = null
 
     private const val TAG = "LifeMusicAguinaldo"
     private const val ENTRE_ENVIOS_MS = 2 * 60_000L
@@ -348,6 +370,37 @@ object Aguinaldo {
         }
     }
 
+    /** Las canciones de las playlists navideñas (la primera pagina de cada una), pedidas una vez por arranque. */
+    private suspend fun cancionesNavidenas(): Set<String> {
+        cancionesNavidenas?.let { return it }
+        val ids = HashSet<String>()
+        for (lista in PLAYLISTS_NAVIDENAS) {
+            com.music.innertube.YouTube.playlist(lista.id).getOrNull()?.songs?.forEach { ids.add(it.id) }
+        }
+        if (ids.isNotEmpty()) cancionesNavidenas = ids
+        return ids
+    }
+
+    /** Cuantas canciones navideñas distintas lleva hoy (30 s o mas cada una). Para la pantalla y para la mision. */
+    suspend fun navidenasDeHoy(database: MusicDatabase): Int {
+        val hoy = LocalDate.now(ZONA)
+        val desde = hoy.atStartOfDay(ZONA).toInstant().toEpochMilli()
+        val hasta = hoy.plusDays(1).atStartOfDay(ZONA).toInstant().toEpochMilli() - 1
+        val navidenas = cancionesNavidenas()
+        if (navidenas.isEmpty()) return 0
+        return database.cancionesEscuchadasEntre(desde, hasta, NAVIDENA_MINIMO_MS).count { it in navidenas }
+    }
+
+    /** Con [NAVIDENAS_PARA_MISION] canciones navideñas en el dia, avisa la mision (el servidor la cuenta una vez por ronda). */
+    private suspend fun revisarNavidena(context: Context, database: MusicDatabase) {
+        val hoy = LocalDate.now(ZONA)
+        if (navidenaEnviadaEl == hoy) return
+        if (navidenasDeHoy(database) >= NAVIDENAS_PARA_MISION) {
+            mision(context, MISION_NAVIDENA)
+            navidenaEnviadaEl = hoy
+        }
+    }
+
     /** Minutos escuchados por dia (dia de Colombia), desde el primer dia del concurso (segun el servidor) hasta hoy. */
     suspend fun minutosPorDia(database: MusicDatabase): Map<String, Int> {
         val hoy = LocalDate.now(ZONA)
@@ -387,6 +440,7 @@ object Aguinaldo {
                 if (pedir("/concurso/escucha", cuerpo)?.optBoolean("ok") == true) {
                     context.dataStore.edit { it[AguinaldoUltimoEnvioKey] = ahora }
                 }
+                revisarNavidena(context, database)
             }
         }.onFailure { Timber.tag(TAG).w(it, "sincronizar") }
     }

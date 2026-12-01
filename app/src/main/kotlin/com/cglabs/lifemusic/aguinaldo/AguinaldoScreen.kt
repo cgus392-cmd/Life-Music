@@ -70,7 +70,7 @@ private val MISIONES = listOf(
     Triple(Aguinaldo.MISION_MEZCLA, "Mezcla una lista con el Mixed Editor", 15),
     Triple(Aguinaldo.MISION_BANDA, "Escucha juntos en una Banda", 15),
     Triple(Aguinaldo.MISION_LETRA, "Comparte una letra en tu estado", 10),
-    // La mezcla navideña quedó sin lista (nada la activa): fuera de la lista hasta que exista (30-11).
+    Triple(Aguinaldo.MISION_NAVIDENA, "Escucha ${Aguinaldo.NAVIDENAS_PARA_MISION} canciones de las playlists navideñas en un día", 10),
     Triple(Aguinaldo.MISION_CALIFICAR, "Califica Life Music", 10),
 )
 
@@ -145,7 +145,7 @@ fun AguinaldoScreen(navController: NavController) {
                     Text("La inscripción ya cerró. ¡Mira cómo va el árbol!", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                mio?.let { m -> MiAguinaldoCard(m, onQr = { verQr = true }) }
+                mio?.let { m -> MiAguinaldoCard(m, onQr = { verQr = true }, onPlaylist = { id -> navController.navigate("online_playlist/$id") }) }
             }
             Premios()
             e?.let { Arbol(it, mio = mio) }
@@ -290,7 +290,7 @@ private fun compartir(contexto: Context, link: String) {
 }
 
 @Composable
-private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit) {
+private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit, onPlaylist: (String) -> Unit) {
     val contexto = LocalContext.current
     val colores = coloresDeLuces()
     Tarjeta {
@@ -364,6 +364,24 @@ private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit) {
             }
         }
     }
+    // La mision navideña (01-12): sus playlists, para abrirlas y ponerlas a sonar.
+    Tarjeta {
+        Text("Playlists navideñas", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Escucha ${Aguinaldo.NAVIDENAS_PARA_MISION} canciones de estas en un día y cumples la misión navideña.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        Aguinaldo.PLAYLISTS_NAVIDENAS.forEach { lista ->
+            TextButton(onClick = { onPlaylist(lista.id) }, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(lista.nombre, fontWeight = FontWeight.SemiBold)
+                    Text(lista.estilo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -371,7 +389,11 @@ private fun Premios() {
     Tarjeta {
         Text("Los premios", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
-        listOf("1.º" to "AirPods Pro 3", "2.º" to "Carrito de SHEIN o tarjeta de regalo", "3.º" to "100.000 pesos").forEach { (puesto, premio) ->
+        listOf(
+            "1.º" to "AirPods Pro 3",
+            "2.º" to "Tarjeta de regalo de 150.000 pesos, +6.000 por cada amigo que prenda su luz (hasta 200.000)",
+            "3.º" to "100.000 pesos",
+        ).forEach { (puesto, premio) ->
             Row(Modifier.padding(vertical = 3.dp)) {
                 Text(puesto, fontWeight = FontWeight.Bold, modifier = Modifier.width(36.dp))
                 Text(premio)

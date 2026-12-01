@@ -33,6 +33,8 @@ El concurso se pausó el 24-11 y CG lo reanuda: **empieza el 2 de diciembre** y 
 - **Anonimato:** el público ve la lista y las luces, pero de cada participante solo la inicial (`censurar()` en
   `comunidad/src/concurso.js`); la app muestra la fila propia con el apodo completo. Nombres solo en la Sala.
 - **Invitado:** cuenta con solo confirmar el código en un teléfono nuevo (sin los 30 min en 2 días).
+- **Misión navideña (01-12):** 5 canciones distintas (30 s o más) de 6 playlists navideñas en un mismo día = 10 luces,
+  una vez por ronda. Playlists en `Aguinaldo.PLAYLISTS_NAVIDENAS` (oficiales de YouTube Music + parranda de la comunidad).
 - **Calendario nuevo:** pendiente del sí de CG (propuesta: inscripción 2–3 dic, ronda 1 4–7, semifinal 8–11, final
   12–15, ganadores 16).
 
