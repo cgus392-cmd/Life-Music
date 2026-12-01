@@ -2,6 +2,7 @@ package com.cglabs.lifemusic.ui.guia
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -95,9 +96,13 @@ val GUIAS = listOf(
     ),
 )
 
+/** Con true, los controles de adentro no se apuntan: la vista previa de Ajustes trae el reproductor en pequeno (30-11). */
+val LocalSinGuia = staticCompositionLocalOf { false }
+
 /** Apunta este control para la guia mientras este en pantalla. */
 @Composable
 fun Modifier.objetivoDeGuia(nombre: String): Modifier {
+    if (LocalSinGuia.current) return this
     DisposableEffect(nombre) {
         onDispose { Guia.objetivos.remove(nombre) }
     }

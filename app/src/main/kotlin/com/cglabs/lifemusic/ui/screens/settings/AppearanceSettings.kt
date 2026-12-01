@@ -80,6 +80,7 @@ import com.cglabs.lifemusic.constants.LyricsStandardBlurKey
 import com.cglabs.lifemusic.constants.LyricsTextPositionKey
 import com.cglabs.lifemusic.constants.LyricsTextSizeKey
 import com.cglabs.lifemusic.constants.PlayerBackgroundStyle
+import androidx.compose.foundation.layout.fillMaxSize
 import com.cglabs.lifemusic.constants.PlayerBackgroundStyleDefault
 import com.cglabs.lifemusic.constants.PlayerBackgroundStyleKey
 import com.cglabs.lifemusic.constants.PlayerButtonsStyle
@@ -768,13 +769,7 @@ highlightKey: String? = null, seccion: String? = null) {
             valueText = {
                 when (it) {
                     null -> stringResource(R.string.reproductor_gota)
-                    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
-                    PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
-                    PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
-                    PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
-                    PlayerBackgroundStyle.APPLE_MUSIC -> stringResource(R.string.apple_music)
-                    PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
-                    PlayerBackgroundStyle.LIQUID_GLASS -> stringResource(R.string.player_background_liquid_glass)
+                    else -> nombreDelFondo(it)
                 }
             }
         )
@@ -1143,25 +1138,42 @@ highlightKey: String? = null, seccion: String? = null) {
         }
     }
 
+    // Vista previa en vivo (parte 1, 30-11): en la seccion del reproductor queda fija arriba y la lista corre debajo.
+    // Los estilos de fondo van a su lado, para ver el cambio al instante; por eso ese renglon sale de la lista.
+    val conVistaPrevia = seccion == "reproductor" && highlightKey == null
     Column(
         Modifier
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Horizontal
-                )
-            )
+            .fillMaxSize()
+            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal))
+    ) {
+    if (conVistaPrevia) {
+        Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
+        VistaPreviaDelReproductor(
+            navController = navController,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        ) {
+            OpcionDeVistaPrevia(stringResource(R.string.reproductor_gota), elegida = reproductorGota) {
+                onReproductorGotaChange(true)
+            }
+            availableBackgroundStyles.forEach { estilo ->
+                OpcionDeVistaPrevia(nombreDelFondo(estilo), elegida = !reproductorGota && playerBackground == estilo) {
+                    onReproductorGotaChange(false)
+                    onPlayerBackgroundChange(estilo)
+                }
+            }
+        }
+    }
+    Column(
+        Modifier
+            .weight(1f)
             .verticalScroll(scrollState)
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Top
-                )
-            )
-        )
+        if (!conVistaPrevia) {
+            Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
+        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(if (conVistaPrevia) 8.dp else 16.dp))
 
         // Plan del 27-10: sin seccion, la categoria muestra sus subcategorias.
         if (seccion == null && highlightKey == null) {
@@ -1479,27 +1491,19 @@ highlightKey: String? = null, seccion: String? = null) {
                     },
                     onClick = { onHidePlayerSliderChange(!hidePlayerSlider) }
                 ) else null,
-                Material3SettingsItem(
+                if (!conVistaPrevia) Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.player_background_style) || highlightKey == stringResource(R.string.reproductor_gota)),
                     icon = painterResource(R.drawable.gradient),
                     title = { Text(stringResource(R.string.player_background_style)) },
                     description = {
                         Text(
-                            if (reproductorGota) stringResource(R.string.reproductor_gota) else when (playerBackground) {
-                                PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
-                                PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
-                                PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
-                                PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
-                                PlayerBackgroundStyle.APPLE_MUSIC -> stringResource(R.string.apple_music)
-                                PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
-                                PlayerBackgroundStyle.LIQUID_GLASS -> stringResource(R.string.player_background_liquid_glass)
-                            }
+                            if (reproductorGota) stringResource(R.string.reproductor_gota) else nombreDelFondo(playerBackground)
                         )
                     },
                     onClick = { 
                         showPlayerBackgroundDialog = true 
                     }
-                ),
+                ) else null,
                 if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC) Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.hide_player_thumbnail)),
                     icon = painterResource(R.drawable.hide_image),
@@ -2584,6 +2588,7 @@ highlightKey: String? = null, seccion: String? = null) {
     
         Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom)))
     }
+    }
 
     TopAppBar(
         title = { Text(SECCIONES_APARIENCIA.firstOrNull { it.clave == seccion }?.let { stringResource(it.titulo) } ?: stringResource(R.string.appearance)) },
@@ -2629,4 +2634,16 @@ private fun nombreIndicador(i: AmbienteIndicadorVolumen): String = when (i) {
     AmbienteIndicadorVolumen.DESLIZANTE -> stringResource(R.string.ambient_volume_indicator_slide)
     AmbienteIndicadorVolumen.FIJO -> stringResource(R.string.ambient_volume_indicator_fixed)
     AmbienteIndicadorVolumen.OCULTO -> stringResource(R.string.ambient_volume_indicator_hidden)
+}
+
+/** El nombre de cada fondo del reproductor: uno solo para la lista, el dialogo y la vista previa. */
+@Composable
+private fun nombreDelFondo(estilo: PlayerBackgroundStyle): String = when (estilo) {
+    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
+    PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
+    PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
+    PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
+    PlayerBackgroundStyle.APPLE_MUSIC -> stringResource(R.string.apple_music)
+    PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
+    PlayerBackgroundStyle.LIQUID_GLASS -> stringResource(R.string.player_background_liquid_glass)
 }

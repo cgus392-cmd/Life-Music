@@ -1943,4 +1943,6 @@
     <string name="mixed_motivo_el_coro">the chorus, the loudest part of the song</string>
     <string name="reproductor_gota">Drop</string>
     <string name="reproductor_gota_desc">The cover falls like a drop of water and the kick drum moves the surface</string>
+    <string name="vista_previa_reproductor">Preview of the player</string>
+    <string name="vista_previa_sin_cancion">Play a song to see it here</string>
 </resources>

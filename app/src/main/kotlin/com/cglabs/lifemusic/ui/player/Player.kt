@@ -294,6 +294,8 @@ fun BottomSheetPlayer(
     navController: NavController,
     modifier: Modifier = Modifier,
     pureBlack: Boolean,
+    /** La vista previa de Ajustes (30-11): el mismo reproductor en pequeno; no toca la ventana (barra de estado, pantalla encendida). */
+    vistaPrevia: Boolean = false,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -388,6 +390,7 @@ fun BottomSheetPlayer(
     val keepScreenOn = isPlaying && isKeepScreenOn
 
     DisposableEffect(playerBackground, state.isExpanded, useDarkTheme, keepScreenOn, mediaMetadata?.id) {
+        if (vistaPrevia) return@DisposableEffect onDispose { }
         val window = (context as? android.app.Activity)?.window
         if (window != null && state.isExpanded) {
             val insetsController = WindowCompat.getInsetsController(window, window.decorView)
@@ -923,6 +926,7 @@ fun BottomSheetPlayer(
     val hideStatusBarOnFullscreen by rememberPreference(HideStatusBarOnFullscreenKey, defaultValue = false)
 
     DisposableEffect(isFullScreen, hideStatusBarOnFullscreen) {
+        if (vistaPrevia) return@DisposableEffect onDispose { }
         val window = (context as? android.app.Activity)?.window
         if (window != null) {
             val insetsController = WindowCompat.getInsetsController(window, window.decorView)

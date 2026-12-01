@@ -1567,4 +1567,6 @@
     <string name="mixed_motivo_el_coro">el coro, lo más fuerte de la canción</string>
     <string name="reproductor_gota">Gota</string>
     <string name="reproductor_gota_desc">La carátula cae como una gota de agua y el bombo mueve la superficie</string>
+    <string name="vista_previa_reproductor">Vista previa del reproductor</string>
+    <string name="vista_previa_sin_cancion">Pon a sonar una canción y aquí la verás</string>
 </resources>
