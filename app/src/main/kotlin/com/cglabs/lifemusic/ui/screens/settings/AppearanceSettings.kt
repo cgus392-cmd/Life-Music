@@ -1150,7 +1150,9 @@ highlightKey: String? = null, seccion: String? = null) {
     // Parte 4 (30-11): en «Letras y Life Line», el reproductor con la letra abierta, o cerrada para ver Life Line.
     val conVistaPreviaLetras = seccion == "letras" && highlightKey == null
     var verLifeLine by rememberSaveable { mutableStateOf(false) }
-    val hayVistaFija = conVistaPrevia || conVistaPreviaTema || conVistaPreviaInicio || conVistaPreviaMini || conVistaPreviaLetras
+    val conVistaPreviaAmbiente = seccion == "ambiente" && highlightKey == null
+    val hayVistaFija = conVistaPrevia || conVistaPreviaTema || conVistaPreviaInicio || conVistaPreviaMini || conVistaPreviaLetras ||
+        conVistaPreviaAmbiente
     val (barraFlotante, onBarraFlotanteChange) = rememberPreference(com.cglabs.lifemusic.constants.UseFloatingNavBarKey, defaultValue = false)
     val (modoDelTema, elegirModoDelTema) = rememberModoDelTema()
     Column(
@@ -1226,6 +1228,41 @@ highlightKey: String? = null, seccion: String? = null) {
                 OpcionDeVistaPrevia(stringResource(nombre), elegida = lyricsPosition == posicion) {
                     onLyricsPositionChange(posicion)
                     verLifeLine = false
+                }
+            }
+        }
+    }
+    if (conVistaPreviaAmbiente) {
+        Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
+        VistaPreviaDelAmbiente(
+            navController = navController,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                EncabezadoDeOpciones(stringResource(R.string.ambient_controls_style))
+                AmbienteControlesEstilo.entries.forEach { estilo ->
+                    OpcionDeVistaPrevia(
+                        stringResource(
+                            when (estilo) {
+                                AmbienteControlesEstilo.CORTE -> R.string.ambient_controls_style_cut
+                                AmbienteControlesEstilo.SUAVE -> R.string.ambient_controls_style_soft
+                                AmbienteControlesEstilo.LIMPIO -> R.string.ambient_controls_style_clean
+                            }
+                        ),
+                        elegida = ambienteControlesEstilo == estilo,
+                    ) {
+                        onAmbienteControlesEstiloChange(estilo)
+                        // Elegir un estilo es querer verlos: si estaban apagados, se prenden.
+                        if (!ambienteControles) onAmbienteControlesChange(true)
+                    }
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                EncabezadoDeOpciones(stringResource(R.string.ambient_volume_indicator))
+                AmbienteIndicadorVolumen.entries.forEach { indicador ->
+                    OpcionDeVistaPrevia(nombreIndicador(indicador), elegida = ambienteIndicadorVolumen == indicador) {
+                        onAmbienteIndicadorVolumenChange(indicador)
+                    }
                 }
             }
         }
@@ -2252,7 +2289,7 @@ highlightKey: String? = null, seccion: String? = null) {
                     },
                     onClick = { showAmbienteZonaDialog = true }
                 ),
-                if (ambienteZonaVolumen != AmbienteZonaVolumen.DESACTIVADA) Material3SettingsItem(
+                if (ambienteZonaVolumen != AmbienteZonaVolumen.DESACTIVADA && !conVistaPreviaAmbiente) Material3SettingsItem(
                     isHighlighted = (highlightKey == stringResource(R.string.ambient_volume_indicator)),
                     icon = painterResource(R.drawable.volume_down),
                     title = { Text(stringResource(R.string.ambient_volume_indicator)) },
@@ -2281,7 +2318,7 @@ highlightKey: String? = null, seccion: String? = null) {
                     },
                     onClick = { onAmbienteControlesChange(!ambienteControles) }
                 ),
-                if (ambienteControles) Material3SettingsItem(
+                if (ambienteControles && !conVistaPreviaAmbiente) Material3SettingsItem(
                     isHighlighted = (highlightKey == stringResource(R.string.ambient_controls_style)),
                     icon = painterResource(R.drawable.palette),
                     title = { Text(stringResource(R.string.ambient_controls_style)) },

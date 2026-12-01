@@ -104,8 +104,12 @@ private const val BRILLO_REPOSO = 0.10f
 /** Duracion de la entrada y salida del panel de controles. */
 private const val CONTROLES_ANIM_MS = 220
 
+/**
+ * [vistaPrevia] (Ajustes, 30-11): la misma pantalla en pequeno. No gira el telefono, no esconde las barras, no deja la
+ * pantalla encendida ni baja el brillo, no entra en reposo y no atiende el «atras». Los controles quedan a la vista.
+ */
 @Composable
-fun AmbientModeScreen(navController: NavController) {
+fun AmbientModeScreen(navController: NavController, vistaPrevia: Boolean = false) {
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
@@ -146,7 +150,7 @@ fun AmbientModeScreen(navController: NavController) {
     val guiaActiva by Guia.activa.collectAsState()
     LaunchedEffect(ultimaInteraccion, reposoActivo, reposoSegundos, grabando, guiaActiva) {
         enReposo = false
-        if (!reposoActivo || grabando || guiaActiva) return@LaunchedEffect
+        if (vistaPrevia || !reposoActivo || grabando || guiaActiva) return@LaunchedEffect
         delay(reposoSegundos * 1_000L)
         enReposo = true
     }
@@ -165,6 +169,7 @@ fun AmbientModeScreen(navController: NavController) {
     // salir) se devuelve al sistema. Es de la ventana, no del telefono: no
     // hace falta permiso ni se queda mal al cerrar.
     DisposableEffect(enReposo) {
+        if (vistaPrevia) return@DisposableEffect onDispose { }
         val window = (context as? Activity)?.window
         if (window != null) {
             window.attributes = window.attributes.apply {
@@ -192,6 +197,7 @@ fun AmbientModeScreen(navController: NavController) {
 
 
     DisposableEffect(Unit) {
+        if (vistaPrevia) return@DisposableEffect onDispose { }
         val activity = context as? Activity
         val originalOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -214,7 +220,7 @@ fun AmbientModeScreen(navController: NavController) {
         }
     }
 
-    BackHandler {
+    BackHandler(enabled = !vistaPrevia) {
         navController.popBackStack()
     }
 
@@ -241,10 +247,10 @@ fun AmbientModeScreen(navController: NavController) {
     }
 
     // ── Controles pasivos ───────────────────────────────────────────────────
-    var controlesVisibles by remember { mutableStateOf(false) }
+    var controlesVisibles by remember { mutableStateOf(vistaPrevia) }
     // Cada toque en un control reinicia la cuenta atras.
     var ultimoToque by remember { mutableIntStateOf(0) }
-    if (controlesAlTocar) {
+    if (controlesAlTocar && !vistaPrevia) {
         LaunchedEffect(controlesVisibles, ultimoToque, controlesSegundos) {
             if (!controlesVisibles) return@LaunchedEffect
             delay(controlesSegundos * 1_000L)

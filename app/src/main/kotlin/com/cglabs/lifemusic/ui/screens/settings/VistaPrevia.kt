@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -87,6 +90,7 @@ import com.cglabs.lifemusic.ui.component.TituloDeInicio
 import com.cglabs.lifemusic.ui.player.BottomSheetPlayer
 import com.cglabs.lifemusic.ui.screens.HomeScreen
 import com.cglabs.lifemusic.ui.screens.Screens
+import com.cglabs.lifemusic.ui.screens.ambient.AmbientModeScreen
 import com.cglabs.lifemusic.viewmodels.HomeViewModel
 import com.cglabs.lifemusic.utils.rememberPreference
 
@@ -268,6 +272,33 @@ fun EncabezadoDeOpciones(texto: String) {
     )
 }
 
+/**
+ * Parte 4 (30-11): el modo ambiente de verdad, con el telefono acostado como se ve al usarlo, y debajo las opciones en
+ * dos columnas. Las teclas de volumen mueven su indicador, como en la pantalla de verdad.
+ */
+@Composable
+fun VistaPreviaDelAmbiente(
+    navController: NavController,
+    modifier: Modifier = Modifier,
+    opciones: @Composable RowScope.() -> Unit,
+) {
+    val cancion = LocalPlayerConnection.current?.mediaMetadata?.collectAsState()?.value
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val anchoMarco = maxWidth
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PantallaEnPequeno(
+                descripcion = stringResource(R.string.vista_previa_ambiente),
+                vacia = if (cancion == null) stringResource(R.string.vista_previa_sin_cancion) else null,
+                horizontal = true,
+                anchoMarco = anchoMarco,
+            ) {
+                AmbientModeScreen(navController = navController, vistaPrevia = true)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = opciones)
+        }
+    }
+}
+
 /** El telefono a la izquierda y las opciones a la derecha, a la misma altura. */
 @Composable
 private fun FilaDeVistaPrevia(
@@ -317,24 +348,30 @@ fun OpcionDeVistaPrevia(texto: String, elegida: Boolean, alElegir: () -> Unit) {
 
 /**
  * El telefono en pequeno: [contenido] se compone a tamano de pantalla (recibe su alto en px) y se encoge, asi se ve
- * igual que el de verdad. Con [vacia] muestra ese texto en lugar del contenido.
+ * igual que el de verdad. Con [vacia] muestra ese texto en lugar del contenido. [horizontal]: acostado, del ancho
+ * [anchoMarco]; si no, de pie y del alto de la vista previa.
  */
 @Composable
 private fun PantallaEnPequeno(
     descripcion: String,
     vacia: String?,
+    horizontal: Boolean = false,
+    anchoMarco: Dp? = null,
     contenido: @Composable (altoPantalla: Int) -> Unit,
 ) {
     val ventana = LocalWindowInfo.current.containerSize
-    val altoPantalla = ventana.height.coerceAtLeast(1)
-    val anchoPantalla = ventana.width.coerceAtLeast(1)
-    val ancho = ALTO_VISTA * (anchoPantalla.toFloat() / altoPantalla)
+    val corto = minOf(ventana.width, ventana.height).coerceAtLeast(1)
+    val largo = maxOf(ventana.width, ventana.height).coerceAtLeast(1)
+    val anchoPantalla = if (horizontal) largo else corto
+    val altoPantalla = if (horizontal) corto else largo
+    val ancho = anchoMarco ?: (ALTO_VISTA * (anchoPantalla.toFloat() / altoPantalla))
+    val alto = if (anchoMarco != null) anchoMarco * (altoPantalla.toFloat() / anchoPantalla) else ALTO_VISTA
     val forma = RoundedCornerShape(20.dp)
 
     Box(
         modifier = Modifier
             .width(ancho)
-            .height(ALTO_VISTA)
+            .height(alto)
             .clip(forma)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, forma)
@@ -353,9 +390,9 @@ private fun PantallaEnPequeno(
             SinAtras {
                 Box(
                     Modifier.layout { medible, _ ->
-                        val escala = ALTO_VISTA.toPx() / altoPantalla
+                        val escala = alto.toPx() / altoPantalla
                         val pantalla = medible.measure(Constraints.fixed(anchoPantalla, altoPantalla))
-                        layout((anchoPantalla * escala).toInt(), ALTO_VISTA.roundToPx()) {
+                        layout((anchoPantalla * escala).toInt(), alto.roundToPx()) {
                             pantalla.placeWithLayer(0, 0) {
                                 scaleX = escala
                                 scaleY = escala
