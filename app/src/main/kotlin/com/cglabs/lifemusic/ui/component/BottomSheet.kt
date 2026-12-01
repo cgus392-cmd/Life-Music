@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -47,6 +48,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.pow
 
+
+/**
+ * Con true, las hojas de adentro no atienden el «atras» del telefono: la vista previa de Ajustes trae el reproductor
+ * abierto en pequeno, y el gesto de atras debe salir de Ajustes, no recogerlo (CG, 30-11). Va aqui y no en un
+ * despachador de mentiras: desde activity 1.12 el gesto llega por otro camino y ese truco no lo tapaba.
+ */
+val LocalSinAtras = staticCompositionLocalOf { false }
 
 @Composable
 fun BottomSheet(
@@ -105,7 +113,7 @@ fun BottomSheet(
                 clip = true
             }
     ) {
-        if (!state.isCollapsed && !state.isDismissed) {
+        if (!state.isCollapsed && !state.isDismissed && !LocalSinAtras.current) {
             BackHandler(onBack = state::collapseSoft)
         }
 

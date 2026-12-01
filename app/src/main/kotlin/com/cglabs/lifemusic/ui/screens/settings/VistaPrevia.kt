@@ -4,9 +4,6 @@
  */
 package com.cglabs.lifemusic.ui.screens.settings
 
-import androidx.activity.OnBackPressedDispatcher
-import androidx.activity.OnBackPressedDispatcherOwner
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,13 +46,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.cglabs.lifemusic.LocalPlayerConnection
 import com.cglabs.lifemusic.R
 import com.cglabs.lifemusic.constants.PureBlackKey
 import com.cglabs.lifemusic.ui.component.LocalAppBackdrop
+import com.cglabs.lifemusic.ui.component.LocalSinAtras
 import com.cglabs.lifemusic.ui.component.backdrop.backdrops.emptyBackdrop
 import com.cglabs.lifemusic.ui.guia.LocalSinGuia
 import com.cglabs.lifemusic.ui.component.expandedAnchor
@@ -204,15 +199,8 @@ private fun PantallaEnPequeno(navController: NavController) {
  */
 @Composable
 private fun SinAtras(contenido: @Composable () -> Unit) {
-    val ciclo = LocalLifecycleOwner.current
-    val sordo = remember(ciclo) {
-        object : OnBackPressedDispatcherOwner {
-            override val onBackPressedDispatcher = OnBackPressedDispatcher()
-            override val lifecycle: Lifecycle get() = ciclo.lifecycle
-        }
-    }
     CompositionLocalProvider(
-        LocalOnBackPressedDispatcherOwner provides sordo,
+        LocalSinAtras provides true,
         LocalAppBackdrop provides emptyBackdrop(),
         // Sus avisos de «Nuevo en Life Music» saldrian encima de Ajustes: son del reproductor de verdad.
         LocalSinGuia provides true,
