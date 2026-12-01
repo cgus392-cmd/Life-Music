@@ -23,7 +23,7 @@
    de 3 por hora por conexion. Las reseñas salen en publico solo si CG las aprueba
    desde la Sala de control (el Worker del equipo tiene esta base enlazada). */
 
-import { rutasDelConcurso } from "./concurso-base.js";
+import { inscribirPadrino, rutasDelConcurso } from "./concurso-base.js";
 
 const ORIGENES = [/^https:\/\/([a-z0-9-]+\.)?lifemusic\.pages\.dev$/, /^https:\/\/(www\.)?lifemusic\.app$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const MAX_CUERPO = 4096;
@@ -238,6 +238,20 @@ async function resenar(request, env) {
   return json({ ok: true });
 }
 
+// La inscripcion de un padrino de luces: la misma trampa para robots, la espera y el limite por hora que las reseñas.
+async function padrino(request, env) {
+  const c = await leerCuerpo(request);
+  if (!c) return json({ ok: false, error: "cuerpo" }, 400);
+  if (c.sitio) return json({ ok: true });
+  if (!Number.isInteger(c.espera) || c.espera < 2500) return json({ ok: false, error: "rapido" }, 400);
+  const huella = await sha256((request.headers.get("cf-connecting-ip") || "") + "|" + (await salDelDia(env)));
+  await borrarHuellasViejas(env);
+  const n = await env.DB.prepare("select count(*) as n from limites where huella = ?1 and creada_en > datetime('now', '-1 hour')").bind(huella).first();
+  if (n && n.n >= POR_HORA) return json({ ok: false, error: "muchas" }, 429);
+  await env.DB.prepare("insert into limites (huella) values (?1)").bind(huella).run();
+  return inscribirPadrino(c, env, H);
+}
+
 // Lo publico: nombre, notas, comentario y fecha. Nunca el correo.
 async function resenasPublicas(env) {
   await borrarHuellasViejas(env).catch(() => {});
@@ -284,7 +298,7 @@ export default {
       return new Response(null, {
         headers: {
           "access-control-allow-origin": "*",
-          "access-control-allow-methods": ruta === "/resenas" ? "GET, POST" : "GET",
+          "access-control-allow-methods": ruta === "/resenas" || ruta === "/concurso/padrino" || ruta === "/concurso/mi-estado" ? "GET, POST" : "GET",
           "access-control-allow-headers": "content-type",
           "access-control-max-age": "86400",
         },
@@ -318,6 +332,9 @@ export default {
     if (request.method === "POST") {
       // Las reseñas llegan desde lifemusic.app (el Origin ya se reviso arriba).
       if (ruta === "/resenas") return resenar(request, env);
+      // 01-12 · Padrinos de luces (iPhone): se inscriben y ven sus luces desde lifemusic.app/aguinaldo.
+      if (ruta === "/concurso/padrino") return padrino(request, env);
+      if (ruta === "/concurso/mi-estado" && origen) return rutasDelConcurso(request, env, H, ruta, url);
       // Las demas escrituras, solo desde la app (sin Origin).
       if (origen) return json({ error: "solo-app" }, 403);
       // 2.1.1 · Concurso navideño (concurso-base.js).

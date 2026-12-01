@@ -60,7 +60,7 @@ async function tablaDe(env, etapa) {
   const { results } = await env.DB.prepare(
     `select p.id, p.apodo, coalesce(sum(n.puntos), 0) as puntos, coalesce(max(n.creado_en), p.inscrito_en) as ultimo
        from nav_participantes p left join nav_puntos n on n.participante = p.id and n.etapa = ?1
-      where p.descalificado = 0 group by p.id`,
+      where p.descalificado = 0 and p.padrino = 0 group by p.id`,
   ).bind(etapa).all();
   return results;
 }
@@ -97,7 +97,12 @@ async function estadoPublico(env) {
   if (vivos) filas = filas.filter((f) => vivos.has(f.id));
   // Anonimato (CG, 30-11): el publico ve la lista y los puntos, pero de cada quien solo la inicial.
   const tabla = ordenar(filas).slice(0, 50).map((f, i) => ({ puesto: i + 1, apodo: censurar(f.apodo), puntos: f.puntos }));
-  const n = await env.DB.prepare("select count(*) as n from nav_participantes where descalificado = 0").first();
+  const n = await env.DB.prepare("select count(*) as n from nav_participantes where descalificado = 0 and padrino = 0").first();
+  // Los padrinos de luces (iPhone, 01-12): solo la inicial y cuantas luces prendieron sus amigos.
+  const { results: deLosPadrinos } = await env.DB.prepare(
+    `select p.apodo, (select count(*) from nav_invitaciones i where i.codigo = p.codigo and i.anulada = 0 and i.activa_en is not null) as luces
+       from nav_participantes p where p.padrino = 1 and p.descalificado = 0 order by luces desc, p.inscrito_en limit 30`,
+  ).all();
   const comunidad = await lucesDeLaComunidad(env);
   return {
     luces: comunidad.luces,
@@ -108,6 +113,7 @@ async function estadoPublico(env) {
     tabla,
     participantes: n ? n.n : 0,
     ganadores: termino ? tabla.slice(0, 3) : [],
+    padrinos: deLosPadrinos.map((f) => ({ apodo: censurar(f.apodo), luces: f.luces })),
   };
 }
 
@@ -210,7 +216,7 @@ async function invitacion(request, env, h) {
   const lista = await etapas(env);
   const etapa = etapaActual(lista);
   if (!etapa) return h.json({ ok: false, error: "cerrado" }, 409);
-  const quien = await env.DB.prepare("select id, aparato_hash, descalificado from nav_participantes where codigo = ?1").bind(codigo).first();
+  const quien = await env.DB.prepare("select id, aparato_hash, descalificado, padrino from nav_participantes where codigo = ?1").bind(codigo).first();
   if (!quien || quien.descalificado === 1) return h.json({ ok: false, error: "codigo" }, 404);
   const huella = await h.sha256("aparato:" + aparato);
   if (huella === quien.aparato_hash) return h.json({ ok: false, error: "propio" }, 409);
@@ -222,8 +228,9 @@ async function invitacion(request, env, h) {
   // escuchados en 2 dias. Lo demas del antitrampa sigue: telefono nuevo, uno por aparato, no a uno mismo.
   await env.DB.prepare("update nav_invitaciones set activa_en = datetime('now') where aparato_hash = ?1 and activa_en is null")
     .bind(huella).run();
-  let luzPrendida = false;
-  if (sigue(await enCarrera(env, lista, etapa), quien.id)) {
+  // Un padrino (iPhone, 01-12) prende la luz pero no compite: sin puntos para la tabla de premios.
+  let luzPrendida = quien.padrino === 1;
+  if (quien.padrino !== 1 && sigue(await enCarrera(env, lista, etapa), quien.id)) {
     await env.DB.prepare("insert into nav_puntos (participante, etapa, tipo, puntos, detalle) values (?1, ?2, 'invitado', ?3, ?4)")
       .bind(quien.id, etapa, PUNTOS.invitado, huella.slice(0, 12)).run();
     luzPrendida = true;
@@ -322,6 +329,40 @@ async function quienInvita(env, h, codigo) {
   if (!CODIGO.test(c)) return h.json({ ok: false, error: "codigo" }, 400);
   const p = await env.DB.prepare("select apodo from nav_participantes where codigo = ?1 and descalificado = 0").bind(c).first();
   return p ? h.json({ ok: true, apodo: p.apodo }, 200, { "cache-control": "public, max-age=300" }) : h.json({ ok: false, error: "codigo" }, 404);
+}
+
+/**
+ * Padrinos de luces (CG, 01-12): quien tiene iPhone se inscribe desde la web (lifemusic.app/aguinaldo) con apodo, nombre,
+ * correo y mayoria de edad, y recibe su link. Sus amigos con Android prenden luces con su codigo; el no compite por
+ * premios ni suma escuchando. No tiene telefono con la app: su «aparato» es una huella del propio id, para la tabla.
+ * El navegador guarda id y secreto para ver despues sus luces (/concurso/mi-estado). Un correo, un padrino.
+ */
+export async function inscribirPadrino(c, env, h) {
+  const apodo = typeof c.apodo === "string" ? c.apodo.trim() : "";
+  if (!apodoValido(apodo)) return h.json({ ok: false, error: "apodo" }, 400);
+  const nombre = h.texto(c.nombre, 60);
+  if (!nombre || nombre.length < 2) return h.json({ ok: false, error: "nombre" }, 400);
+  const correo = h.texto(c.correo, 120)?.toLowerCase();
+  if (!correo || !h.CORREO.test(correo)) return h.json({ ok: false, error: "correo" }, 400);
+  if (c.acepta !== true) return h.json({ ok: false, error: "bases" }, 400);
+  if (c.mayor !== true) return h.json({ ok: false, error: "edad" }, 400);
+  // Mientras dure el concurso (desde la inscripcion hasta la final).
+  if (!etapaEn(await etapas(env), Date.now())) return h.json({ ok: false, error: "cerrado" }, 409);
+  const yaCorreo = await env.DB.prepare("select 1 from nav_participantes where padrino = 1 and lower(correo) = ?1").bind(correo).first();
+  if (yaCorreo) return h.json({ ok: false, error: "correo-inscrito" }, 409);
+  const mismo = await env.DB.prepare("select 1 from nav_participantes where lower(apodo) = lower(?1)").bind(apodo).first();
+  if (mismo) return h.json({ ok: false, error: "apodo-tomado" }, 409);
+  const id = crypto.randomUUID();
+  const secreto = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  for (let intento = 0; intento < 5; intento++) {
+    const codigo = generarCodigo();
+    const r = await env.DB.prepare(
+      `insert or ignore into nav_participantes (id, secreto_hash, codigo, apodo, nombre, correo, mayor_de_edad, aparato_hash, padrino)
+       values (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, 1)`,
+    ).bind(id, await h.sha256(secreto), codigo, apodo, nombre, correo, await h.sha256("padrino:" + id)).run();
+    if (r.meta && r.meta.changes > 0) return h.json({ ok: true, padrino: true, codigo, link: LINK + codigo, id, secreto });
+  }
+  return h.json({ ok: false, error: "reintenta" }, 503);
 }
 
 /** Las rutas del concurso. Devuelve null si la ruta no es suya. Las escrituras ya llegan filtradas (solo la app). */

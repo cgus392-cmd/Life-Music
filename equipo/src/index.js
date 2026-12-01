@@ -851,7 +851,7 @@ async function enrutar(ctx) {
       const etapa = !enCurso || enCurso.id === "inscripcion" ? "ronda1" : enCurso.id;
       const cfg = Object.fromEntries((await todas("select clave, valor from config where clave in ('aguinaldo_luces', 'aguinaldo_meta')")).map((f) => [f.clave, f.valor]));
       const participantes = await todas(
-        `select p.id, p.apodo, p.nombre, p.correo, p.codigo, p.etapa, p.descalificado, p.motivo, p.inscrito_en,
+        `select p.id, p.apodo, p.nombre, p.correo, p.codigo, p.etapa, p.descalificado, p.motivo, p.inscrito_en, p.padrino,
                 coalesce((select sum(n.puntos) from nav_puntos n where n.participante = p.id and n.etapa = ?1), 0) as puntos,
                 (select count(*) from nav_invitaciones i where i.codigo = p.codigo and i.anulada = 0 and i.activa_en is not null) as activos,
                 (select count(*) from nav_invitaciones i where i.codigo = p.codigo and i.anulada = 0 and i.activa_en is null) as espera

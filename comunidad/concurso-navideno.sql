@@ -34,7 +34,8 @@ create table if not exists nav_participantes (
   etapa           text not null default 'ronda1',  -- hasta donde llego: 'ronda1' | 'semifinal' | 'final' | 'fuera'
   descalificado   integer not null default 0,
   motivo          text,                      -- por que lo descalifico CG (solo la Sala)
-  inscrito_en     text not null default (datetime('now'))
+  inscrito_en     text not null default (datetime('now')),
+  padrino         integer not null default 0  -- 01-12: padrino de luces (iPhone, desde la web): prende luces, no compite
 );
 create unique index if not exists nav_participantes_aparato on nav_participantes (aparato_hash);
 

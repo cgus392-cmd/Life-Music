@@ -50,8 +50,9 @@
   </div>
   <div class="resumen-claro">
     <div><b>1.º · AirPods Pro 3</b><p>Un par, originales.</p></div>
-    <div><b>2.º · Tarjeta de regalo</b><p>150.000 pesos, y 6.000 más por cada amigo que prenda su luz con tu código, hasta 200.000.</p></div>
+    <div><b>2.º · Tarjeta de regalo</b><p>De 150.000 pesos.</p></div>
     <div><b>3.º · 100.000 pesos</b><p>Para el tercer puesto.</p></div>
+    <div><b>Tu saldo · 6.000 por amigo</b><p>Por cada amigo que prenda su luz con tu código, hasta 200.000. Lo cobran los 4 de la final.</p></div>
   </div>
 
   <div class="legal-doc">
@@ -60,7 +61,8 @@
       <a href="#como">Cómo se participa</a>
       <a href="#luces">Cómo se ganan luces</a>
       <a href="#rondas">Las rondas</a>
-      <a href="#premios">Los premios</a>
+      <a href="#premios">Los premios y tu saldo</a>
+      <a href="#padrinos">¿Tienes iPhone?</a>
       <a href="#limpio">Juego limpio</a>
       <a href="#datos">Tus datos</a>
     </nav>
@@ -69,6 +71,8 @@
         <h2>La tabla</h2>
         <p id="tabla-estado">Cargando…</p>
         <ol id="tabla-lista"></ol>
+        <h3>Padrinos de luces</h3>
+        <ol id="padrinos-lista"></ol>
         <p class="aviso-datos">En público solo se ve la inicial de cada participante. Los nombres no se publican, tampoco los de quienes ganan.</p>
       </section>
       <section id="como">
@@ -103,13 +107,36 @@
         </ul>
       </section>
       <section id="premios">
-        <h2>Los premios</h2>
+        <h2>Los premios y tu saldo</h2>
         <ul>
           <li><strong>1.º:</strong> unos AirPods Pro 3 originales.</li>
-          <li><strong>2.º:</strong> una tarjeta de regalo de 150.000 pesos, que sube 6.000 por cada amigo que prenda su luz con tu código, hasta 200.000.</li>
+          <li><strong>2.º:</strong> una tarjeta de regalo de 150.000 pesos.</li>
           <li><strong>3.º:</strong> 100.000 pesos.</li>
         </ul>
+        <p><strong>Tu saldo:</strong> cada amigo que prende su luz con tu código te suma 6.000 pesos, hasta 200.000. Lo cobran los 4 de la final, además de su premio.</p>
         <p>Los paga CG LABS, sin patrocinadores. Se entregan después de verificar que quien ganó cumplió las reglas. A quien gane lo contactamos por el correo de su inscripción.</p>
+      </section>
+      <section id="padrinos">
+        <h2>¿Tienes iPhone? Sé padrino de luces</h2>
+        <p>Life Music es para Android, pero desde un iPhone también juegas: te inscribes aquí, recibes tu link con tu código y se lo pasas a tus amigos con Android. Cada uno que baja Life Music y confirma tu código prende una luz para ti y para la meta de la comunidad.</p>
+        <p>Los padrinos no compiten por los premios ni por el saldo, y no suman escuchando: salen en su propia lista, solo con la inicial.</p>
+        <div id="padrino-listo" hidden>
+          <p><strong>Ya eres padrino.</strong> Tu código es <strong id="padrino-codigo"></strong>. Comparte este link:</p>
+          <p><strong id="padrino-link"></strong></p>
+          <p class="github-invita"><button class="boton" id="padrino-copiar" type="button">Copiar mi link</button></p>
+          <p class="aviso-datos" id="padrino-luces" role="status"></p>
+        </div>
+        <form id="form-padrino" novalidate>
+          <label class="campo"><span>Tu apodo</span><input name="apodo" id="padrino-apodo" required minlength="2" maxlength="20" autocomplete="nickname" aria-describedby="apodo-ayuda"><small id="apodo-ayuda">En público solo sale su inicial.</small></label>
+          <label class="campo"><span>Tu nombre</span><input name="nombre" id="padrino-nombre" required minlength="2" maxlength="60" autocomplete="name"></label>
+          <label class="campo"><span>Tu correo</span><input name="correo" id="padrino-correo" type="email" required maxlength="120" autocomplete="email" inputmode="email" aria-describedby="correo-ayuda"><small id="correo-ayuda">Solo para hablar contigo sobre el concurso. Nunca se publica.</small></label>
+          <label class="campo"><input type="checkbox" id="padrino-mayor"> <span>Soy mayor de edad</span></label>
+          <label class="campo"><input type="checkbox" id="padrino-acepta"> <span>Acepto las bases de El Aguinaldo</span></label>
+          <div class="trampa" aria-hidden="true"><label>Tu sitio web<input name="sitio" id="padrino-sitio" tabindex="-1" autocomplete="off"></label></div>
+          <p class="aviso-datos">Se guardan tu apodo, tu nombre y tu correo solo para el concurso. Más en <a href="/privacidad/#aguinaldo">Privacidad</a>.</p>
+          <button class="boton" type="submit" id="padrino-enviar">Quiero ser padrino</button>
+          <p class="resultado" id="padrino-resultado" role="status" aria-live="polite"></p>
+        </form>
       </section>
       <section id="limpio">
         <h2>Juego limpio</h2>
@@ -144,6 +171,6 @@
   </div>
 </footer>
 
-<script src="/aguinaldo/aguinaldo.js?v=1" defer></script>
+<script src="/aguinaldo/aguinaldo.js?v=2" defer></script>
 </body>
 </html>

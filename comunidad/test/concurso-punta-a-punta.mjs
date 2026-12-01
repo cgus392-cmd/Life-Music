@@ -72,5 +72,20 @@ ok(!JSON.stringify(e).includes("@"), "la tabla publica no muestra correos");
 const conOrigen = await (await fetch(B + "/concurso/evento", { method: "POST", headers: { origin: "https://lifemusic.app" }, body: "{}" })).json();
 ok(conOrigen.error === "solo-app", "las escrituras solo desde la app", conOrigen);
 
+// Padrinos de luces (iPhone, 01-12): se inscriben desde la web, prenden luces y no compiten
+const web = async (r, cuerpo) => (await fetch(B + r, { method: "POST", headers: { origin: "https://lifemusic.app", "content-type": "application/json" }, body: JSON.stringify(cuerpo) })).json();
+const pad = await web("/concurso/padrino", { apodo: "Iris", nombre: "Iris Prueba", correo: "iris@ejemplo.co", mayor: true, acepta: true, espera: 3000 });
+ok(pad.ok && pad.padrino && /^[2-9A-HJ-NP-Z]{6}$/.test(pad.codigo) && pad.secreto, "un padrino de iPhone se inscribe desde la web y recibe su link", pad);
+ok((await web("/concurso/padrino", { apodo: "Iris2", nombre: "Iris", correo: "iris@ejemplo.co", mayor: true, acepta: true, espera: 3000 })).error === "correo-inscrito", "un correo, un padrino");
+ok((await web("/concurso/padrino", { apodo: "Robo", nombre: "Robo", correo: "r@ejemplo.co", mayor: true, acepta: true, espera: 100 })).error === "rapido", "un robot que llena al instante no entra");
+const amigo = hex("nuevo-iphone-1");
+const luz = await post("/concurso/invitacion", { aparato: amigo, codigo: pad.codigo, nuevo: true });
+ok(luz.ok && luz.luzPrendida === true, "un amigo con Android confirma el codigo del padrino y prende su luz", luz);
+const ep = await web("/concurso/mi-estado", { id: pad.id, secreto: pad.secreto });
+ok(ep.ok && ep.invitados.activos === 1 && ep.puesto === null, "el padrino ve su luz desde la web y no tiene puesto", ep);
+const e2 = await get("/concurso/estado");
+ok(e2.participantes === 3 && !e2.tabla.some((f) => f.apodo === "I•••••"), "el padrino no entra en la tabla de premios", e2.tabla);
+ok(e2.padrinos.length === 1 && e2.padrinos[0].apodo === "I•••••" && e2.padrinos[0].luces === 1, "la lista de padrinos, solo con la inicial", e2.padrinos);
+
 console.log(fallas ? `\n${fallas} fallas` : "\nTodo bien");
 process.exit(fallas ? 1 : 0);
