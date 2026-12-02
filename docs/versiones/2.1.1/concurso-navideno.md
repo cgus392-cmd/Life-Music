@@ -23,6 +23,18 @@ código. Antes de ir al público, **lo revisan los beta testers en la Sala de co
   - 3.º: 100.000 COP (**falta cómo se paga**).
 - **Coljuegos: CG pidió no tocar el tema.** Es un círculo cerrado y sin beneficio comercial.
 
+## 1c. El saldo, regla vigente (CG, 02-12)
+
+**Esta regla reemplaza lo que digan 1b y las notas viejas sobre el saldo.**
+- **6.000 COP por cada amigo** que confirma el código en un teléfono nuevo, con **tope de 200.000 COP por persona**.
+- **Lo cobra todo el que junte 5 amigos o más** (30.000 COP o más), llegue o no a la final. Antes (01-12) lo cobraban
+  solo los 4 de la final.
+- Es aparte de las luces: no vuelve a cero entre rondas y sigue sumando aunque la persona quede fuera de una ronda.
+- Quien gana un premio se lleva también su saldo. Se entrega al terminar el concurso, después de verificar.
+- Los padrinos de iPhone no cobran saldo. La tarjeta del 2.º es fija: 150.000.
+- Calendario real: inscripción el 2, ronda 1 del 2 al 5 (pasa la mitad de arriba, máximo 8), semifinal del 6 al 8
+  (pasan 4), final el 9 y el 10 (ganan 3).
+
 ## 1b. Reanudación (CG, 30-11)
 
 El concurso se pausó el 24-11 y CG lo reanuda: **empieza el 2 de diciembre** y «las políticas se actualizaron».

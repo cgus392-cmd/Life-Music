@@ -1086,7 +1086,7 @@
     const enJuego = a.participantes.filter((p) => !p.descalificado).length;
     const persona = (p) => h`<li class="${p.descalificado ? "oculta" : ""}"><div class="r-cab"><b>${p.apodo}</b>
         <span class="estado ${p.descalificado ? "mal" : "ok"}">${p.descalificado ? "FUERA" : p.padrino ? "PADRINO" : `${p.puntos} PTS`}</span><time>${diaMes(ms(p.inscrito_en))} · ${horaCorta(ms(p.inscrito_en))}</time></div>
-      <p>Código ${p.codigo} · ${plural(p.activos, "luz prendida", "luces prendidas")}${p.padrino ? " · padrino de iPhone, no compite" : ` · saldo ${Math.min(6000 * p.activos, 200000).toLocaleString("es-CO")} pesos (lo cobra si llega a la final)`}</p>
+      <p>Código ${p.codigo} · ${plural(p.activos, "luz prendida", "luces prendidas")}${p.padrino ? " · padrino de iPhone, no compite" : ` · saldo ${Math.min(6000 * p.activos, 200000).toLocaleString("es-CO")} pesos (${p.activos >= 5 ? "lo cobra: tiene 5 amigos o más" : "lo cobra desde 5 amigos"})`}</p>
       <small>${p.nombre} · ${p.correo} · solo lo ves tú</small>
       ${p.descalificado && p.motivo ? h`<small>Motivo: ${p.motivo}</small>` : ""}
       <div class="r-acciones">${p.descalificado
