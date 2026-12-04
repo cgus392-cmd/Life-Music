@@ -61,7 +61,12 @@ El concurso se pausó el 24-11 y CG lo reanuda: **empieza el 2 de diciembre** y 
 | Ganadores | **lun 30 nov** | — | Anuncio en la app, la web y redes. Premios antes del 7 dic (velitas) |
 
 - 15 días en total.
-- **Cada ronda arranca de cero:** clasifica con los puntos de esa ronda, y la tabla general queda solo para mostrar.
+- ~~**Cada ronda arranca de cero:** clasifica con los puntos de esa ronda, y la tabla general queda solo para mostrar.~~
+- **CAMBIO DE CG, 03-12 (en pleno concurso):** las luces **se acumulan** de ronda en ronda (si se reinician, la gente
+  siente que pierde lo hecho y se va). Clasifica y gana quien lleve más luces en total. En la **semifinal y la final la
+  tabla va oculta**: el público solo ve las iniciales de quienes siguen, sin luces ni puestos; cada quien ve sus propias
+  luces en la app. Al terminar se revelan los ganadores. Todo es del servidor (`concurso.js`: `etapasHasta`,
+  `tablaOculta`, `ordenOculto`): la app 2.1.1/2.1.2 no cambió, con la tabla vacía el árbol de puestos no se pinta.
 - **Empates:** gana quien llegó primero a ese puntaje.
 - **El calendario es apretado.** Para el lunes 16 tienen que estar el servidor (B2) y la página de inscripción con su
   link (B4). La app 2.1.1 con el concurso (B3) **tiene que salir a más tardar el martes 17 por la noche**, para que la

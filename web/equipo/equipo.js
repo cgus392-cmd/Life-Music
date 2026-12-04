@@ -1765,7 +1765,7 @@
             <div class="campo"><label for="agui-r-luces">Luces de bono</label><input class="control" id="agui-r-luces" type="number" inputmode="numeric" min="0" max="1000" value="0"></div>
             <div class="campo"><label for="agui-r-amigos">Amigos de regalo</label><input class="control" id="agui-r-amigos" type="number" inputmode="numeric" min="0" max="10" value="0"></div></div>
           <p class="med-pie">${padrino ? "Es padrino de iPhone: los amigos de regalo le prenden luces, pero no compite ni cobra saldo."
-            : "Cada amigo de regalo cuenta como uno de verdad: 50 luces, 6.000 pesos de saldo que pagas tú y suma para los 5 amigos. Las luces de bono cuentan solo en la ronda de hoy."}</p>
+            : "Cada amigo de regalo cuenta como uno de verdad: 50 luces, 6.000 pesos de saldo que pagas tú y suma para los 5 amigos. Las luces de bono quedan para todo el concurso (desde el 03-12 las luces se acumulan)."}</p>
           <div class="campo"><label for="agui-r-motivo">Motivo (solo lo ves tú)</label><textarea class="control" id="agui-r-motivo" maxlength="200"></textarea></div>`,
         pie: h`<button class="boton" data-cerrar>Cancelar</button><button class="boton" id="si-regalo">Regalar</button>`,
       });

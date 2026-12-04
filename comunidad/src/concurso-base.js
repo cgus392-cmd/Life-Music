@@ -3,11 +3,10 @@
    `h` trae las utilidades de index.js: json, sha256, leerCuerpo, texto, UUID y CORREO. */
 
 import {
-  MISIONES, PUNTOS, apodoValido, censurar, clasificados, diaEnColombia, diasValidos, etapaDePuntos, etapaDelDia, etapaEn,
-  generarCodigo, invitacionActiva, ordenar, puntosDeEscucha,
+  MISIONES, ORDEN, PUNTOS, apodoValido, censurar, clasificados, diaEnColombia, diasValidos, etapaDePuntos, etapaDelDia,
+  etapaEn, etapasHasta, generarCodigo, invitacionActiva, ordenOculto, ordenar, puntosDeEscucha, tablaOculta,
 } from "./concurso.js";
 
-const ORDEN = ["ronda1", "semifinal", "final"];
 const HEX64 = /^[0-9a-f]{64}$/;
 const CODIGO = /^[2-9A-HJ-NP-Z]{6}$/;
 const LINK = "https://lifemusic.app/i/";
@@ -55,13 +54,17 @@ async function participante(env, h, c) {
     .bind(id, await h.sha256(c.secreto)).first();
 }
 
-/** Los puntos de una etapa por participante (sin descalificados), con el momento de su ultimo punto. */
+/**
+ * Las luces de cada participante (sin descalificados) en una etapa, con el momento de su ultimo punto. Desde el 03-12
+ * (CG) son ACUMULADAS: las de esa etapa mas las de las anteriores. Cada punto sigue guardado con su etapa.
+ */
 async function tablaDe(env, etapa) {
+  const [a, b = a, c = b] = etapasHasta(etapa);
   const { results } = await env.DB.prepare(
     `select p.id, p.apodo, coalesce(sum(n.puntos), 0) as puntos, coalesce(max(n.creado_en), p.inscrito_en) as ultimo
-       from nav_participantes p left join nav_puntos n on n.participante = p.id and n.etapa = ?1
+       from nav_participantes p left join nav_puntos n on n.participante = p.id and n.etapa in (?1, ?2, ?3)
       where p.descalificado = 0 and p.padrino = 0 group by p.id`,
-  ).bind(etapa).all();
+  ).bind(a, b, c).all();
   return results;
 }
 
@@ -95,8 +98,12 @@ async function estadoPublico(env) {
   let filas = await tablaDe(env, etapa);
   const vivos = e || termino ? await enCarrera(env, lista, etapa) : null;
   if (vivos) filas = filas.filter((f) => vivos.has(f.id));
+  // Semifinal y final (CG, 03-12): la tabla se oculta. La «tabla» va vacia (asi la app 2.1.1 no muestra puestos ni
+  // luces) y «enCarrera» trae solo las iniciales de quienes siguen, en un orden que no dice nada de sus luces.
+  const oculta = !!e && tablaOculta(e.id);
   // Anonimato (CG, 30-11): el publico ve la lista y los puntos, pero de cada quien solo la inicial.
-  const tabla = ordenar(filas).slice(0, 50).map((f, i) => ({ puesto: i + 1, apodo: censurar(f.apodo), puntos: f.puntos }));
+  const tabla = oculta ? [] : ordenar(filas).slice(0, 50).map((f, i) => ({ puesto: i + 1, apodo: censurar(f.apodo), puntos: f.puntos }));
+  const enCarreraPublico = oculta ? ordenOculto(filas).slice(0, 50).map((f, i) => ({ lugar: i + 1, apodo: censurar(f.apodo) })) : [];
   const n = await env.DB.prepare("select count(*) as n from nav_participantes where descalificado = 0 and padrino = 0").first();
   // Los padrinos de luces (iPhone, 01-12): solo la inicial y cuantas luces prendieron sus amigos.
   const { results: deLosPadrinos } = await env.DB.prepare(
@@ -110,7 +117,9 @@ async function estadoPublico(env) {
     etapas: lista.map(({ id, desde, hasta, pasan }) => ({ id, desde, hasta, pasan })),
     actual: e ? e.id : termino ? "terminado" : "antes",
     tablaDe: etapa,
+    oculta,
     tabla,
+    enCarrera: enCarreraPublico,
     participantes: n ? n.n : 0,
     ganadores: termino ? tabla.slice(0, 3) : [],
     padrinos: deLosPadrinos.map((f) => ({ apodo: censurar(f.apodo), luces: f.luces })),
@@ -166,10 +175,17 @@ async function miEstado(request, env, h) {
   const p = await participante(env, h, c);
   if (!p) return h.json({ ok: false, error: "no-inscrito" }, 404);
   const lista = await etapas(env);
-  const etapa = etapaActual(lista) || "ronda1";
+  const ahora = Date.now();
+  const e = etapaEn(lista, ahora);
+  // Terminado el concurso, lo que vale es la final (antes caia en la ronda 1 y decia que todos seguian).
+  const termino = lista.length > 0 && ahora >= Date.parse(lista[lista.length - 1].hasta);
+  const etapa = e ? etapaDePuntos(e.id) : termino ? "final" : "ronda1";
+  const oculta = !!e && tablaOculta(e.id);
   const vivos = await enCarrera(env, lista, etapa);
   const filas = (await tablaDe(env, etapa)).filter((f) => sigue(vivos, f.id));
   const puesto = ordenar(filas).findIndex((f) => f.id === p.id) + 1;
+  // Con la tabla oculta no hay puesto: solo su lugar en la lista de «enCarrera», para que la app marque su luz.
+  const lugar = ordenOculto(filas).findIndex((f) => f.id === p.id) + 1;
   const mios = await env.DB.prepare("select etapa, coalesce(sum(puntos), 0) as puntos from nav_puntos where participante = ?1 group by etapa")
     .bind(p.id).all();
   const inv = await env.DB.prepare(
@@ -198,8 +214,11 @@ async function miEstado(request, env, h) {
     descalificado: p.descalificado === 1,
     etapa,
     sigue: p.descalificado === 0 && sigue(vivos, p.id),
-    puesto: puesto > 0 ? puesto : null,
-    puntos: porEtapa[etapa] || 0,
+    oculta,
+    puesto: !oculta && puesto > 0 ? puesto : null,
+    lugar: oculta && lugar > 0 ? lugar : null,
+    // Sus luces acumuladas (CG, 03-12): las propias se ven siempre, tambien con la tabla oculta.
+    puntos: etapasHasta(etapa).reduce((s, x) => s + (porEtapa[x] || 0), 0),
     porEtapa,
     invitados: { activos: (inv && inv.activos) || 0, espera: (inv && inv.espera) || 0 },
   });

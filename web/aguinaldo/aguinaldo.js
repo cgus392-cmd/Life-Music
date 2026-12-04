@@ -99,6 +99,22 @@
         pintarPadrinos(e.padrinos);
         return;
       }
+      // Semifinal y final (CG, 03-12): las luces van ocultas. Solo quienes siguen, sin numeros ni orden por luces.
+      if (e.oculta) {
+        var quienes = e.enCarrera || [];
+        estado.textContent = (NOMBRES[e.actual] || "En curso") + ". Las luces van ocultas hasta que termine la final: nadie ve las de nadie. " +
+          (quienes.length === 1 ? "Sigue en carrera:" : "Siguen en carrera " + quienes.length + ":");
+        var sinPuestos = document.createElement("ul");
+        sinPuestos.id = "tabla-lista";
+        quienes.forEach(function (f) {
+          var li = document.createElement("li");
+          li.textContent = f.apodo;
+          sinPuestos.appendChild(li);
+        });
+        lista.replaceWith(sinPuestos);
+        pintarPadrinos(e.padrinos);
+        return;
+      }
       var filas = e.actual === "terminado" ? e.ganadores : e.tabla;
       estado.textContent = (e.actual === "terminado" ? "Terminó. " : (NOMBRES[e.actual] || "En curso") + ". ") +
         e.participantes + (e.participantes === 1 ? " participante" : " participantes") + " · " +

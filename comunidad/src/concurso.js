@@ -9,9 +9,11 @@
      POST /concurso/escucha       {aparato, dias: {"AAAA-MM-DD": minutos}, id?, secreto?}
      POST /concurso/evento        {id, secreto, tipo}: las misiones
 
-   Reglas (CG, 14-11): cada ronda cuenta de cero; pasan los N mejores por puntos de esa ronda (empate: quien
-   llego primero); la inscripcion suma para la ronda 1. Un invitado vale 50 cuando queda activo: 30 min escuchados
-   en 2 dias distintos. Escuchar da 1 punto cada 10 min, con tope de 30 al dia. */
+   Reglas (CG, 14-11; cambiadas el 03-12): las luces se ACUMULAN de ronda en ronda, ya no vuelven a cero (CG: si se
+   reinician, la gente siente que pierde lo hecho y se va). Pasan los N mejores por sus luces acumuladas (empate: quien
+   llego primero); la inscripcion suma para la ronda 1. En la semifinal y la final la tabla se OCULTA: nadie ve luces
+   ni puestos de nadie, solo quienes siguen en carrera, hasta que termina y se revelan los ganadores. Cada uno si ve
+   sus propias luces. Un invitado vale 50 cuando confirma el codigo. Escuchar da 1 punto cada 10 min, tope 30 al dia. */
 
 // ─── Logica pura (se prueba con node --test, sin base) ───────────────────────
 
@@ -22,6 +24,9 @@ export const TOPE_PUNTOS_DIA = 30;
 export const ACTIVO_MINUTOS = 30;
 export const ACTIVO_DIAS = 2;
 export const MAX_PRIMERA_RONDA = 8;
+export const ORDEN = ["ronda1", "semifinal", "final"];
+/** Las etapas con la tabla oculta (CG, 03-12): la emocion hasta el final. */
+export const OCULTAS = ["semifinal", "final"];
 const ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // sin 0/O, 1/I/L: se dictan sin confusion
 
 /** El dia en Colombia (UTC-5, sin horario de verano) de un instante. */
@@ -37,6 +42,25 @@ export function etapaEn(etapas, ms) {
 /** Para los puntos, la inscripcion cuenta como ronda 1. */
 export function etapaDePuntos(id) {
   return id === "inscripcion" ? "ronda1" : id;
+}
+
+/** Las etapas cuyas luces cuentan en una etapa: esa y las anteriores (las luces se acumulan, CG 03-12). */
+export function etapasHasta(etapa) {
+  const i = ORDEN.indexOf(etapa);
+  return i < 0 ? [etapa] : ORDEN.slice(0, i + 1);
+}
+
+/** Si en esta etapa (su id de nav_etapas) la tabla va oculta. */
+export function tablaOculta(id) {
+  return OCULTAS.includes(id);
+}
+
+/**
+ * Con la tabla oculta, quienes siguen en carrera en un orden que no dice nada de sus luces: por la inicial que ve el
+ * publico y, entre iguales, por su id (al azar, pero fijo).
+ */
+export function ordenOculto(filas) {
+  return [...filas].sort((a, b) => censurar(a.apodo).localeCompare(censurar(b.apodo), "es") || String(a.id).localeCompare(String(b.id)));
 }
 
 /** La etapa a la que pertenece un dia (AAAA-MM-DD en Colombia), para repartir la escucha. */

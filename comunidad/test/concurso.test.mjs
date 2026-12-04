@@ -2,8 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  apodoValido, censurar, clasificados, cuantosPasan, diaEnColombia, diasValidos, etapaDelDia, etapaEn, generarCodigo,
-  invitacionActiva, ordenar, puntosDeEscucha,
+  apodoValido, censurar, clasificados, cuantosPasan, diaEnColombia, diasValidos, etapaDelDia, etapaEn, etapasHasta, generarCodigo,
+  invitacionActiva, ordenOculto, ordenar, puntosDeEscucha, tablaOculta,
 } from "../src/concurso.js";
 
 const ETAPAS = [
@@ -82,4 +82,24 @@ test("codigos, apodos y reportes de minutos", () => {
   assert.equal(apodoValido("x"), false);
   assert.equal(apodoValido("<script>"), false);
   assert.deepEqual(diasValidos({ "2026-11-18": 40, "ayer": 10, "2026-11-19": 5000, "2026-11-20": 3.5 }), [["2026-11-18", 40]]);
+});
+
+test("las luces se acumulan de ronda en ronda (CG, 03-12)", () => {
+  assert.deepEqual(etapasHasta("ronda1"), ["ronda1"]);
+  assert.deepEqual(etapasHasta("semifinal"), ["ronda1", "semifinal"]);
+  assert.deepEqual(etapasHasta("final"), ["ronda1", "semifinal", "final"]);
+});
+
+test("en la semifinal y la final la tabla va oculta, y su orden no dice nada de las luces", () => {
+  assert.equal(tablaOculta("inscripcion"), false);
+  assert.equal(tablaOculta("ronda1"), false);
+  assert.equal(tablaOculta("semifinal"), true);
+  assert.equal(tablaOculta("final"), true);
+  const filas = [
+    { id: "z", apodo: "beto", puntos: 900 },
+    { id: "a", apodo: "Ana", puntos: 10 },
+    { id: "m", apodo: "Bea", puntos: 500 },
+  ];
+  assert.deepEqual(ordenOculto(filas).map((f) => f.id), ["a", "m", "z"]);
+  assert.deepEqual(ordenOculto([...filas].reverse()).map((f) => f.id), ["a", "m", "z"]);
 });

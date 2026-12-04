@@ -852,10 +852,10 @@ async function enrutar(ctx) {
       const cfg = Object.fromEntries((await todas("select clave, valor from config where clave in ('aguinaldo_luces', 'aguinaldo_meta')")).map((f) => [f.clave, f.valor]));
       const participantes = await todas(
         `select p.id, p.apodo, p.nombre, p.correo, p.codigo, p.etapa, p.descalificado, p.motivo, p.inscrito_en, p.padrino,
-                coalesce((select sum(n.puntos) from nav_puntos n where n.participante = p.id and n.etapa = ?1), 0) as puntos,
+                coalesce((select sum(n.puntos) from nav_puntos n where n.participante = p.id), 0) as puntos,
                 (select count(*) from nav_invitaciones i where i.codigo = p.codigo and i.anulada = 0 and i.activa_en is not null) as activos,
                 (select count(*) from nav_invitaciones i where i.codigo = p.codigo and i.anulada = 0 and i.activa_en is null) as espera
-           from nav_participantes p order by p.descalificado, puntos desc, p.inscrito_en`, etapa);
+           from nav_participantes p order by p.descalificado, puntos desc, p.inscrito_en`);
       const invitaciones = await todas(
         `select substr(i.aparato_hash, 1, 12) as aparato, i.codigo, p.apodo, i.confirmada_en, i.minutos, i.dias, i.activa_en, i.anulada
            from nav_invitaciones i left join nav_participantes p on p.codigo = i.codigo
