@@ -96,6 +96,13 @@ object Aguinaldo {
     val INICIO: LocalDate = LocalDate.of(2026, 12, 2)
     val FIN: LocalDate = LocalDate.of(2026, 12, 10)
     const val LINK = "https://lifemusic.app/i/"
+    // El saldo (CG, 01-12): 6.000 pesos por cada amigo que confirma el codigo, hasta 200.000 por persona.
+    // Regla nueva (CG, 02-12): lo cobra todo el que junte 5 amigos o mas, llegue o no a la final, al terminar el
+    // concurso. La misma cuenta que la Sala (web/equipo/equipo.js) y las bases (web/aguinaldo).
+    const val SALDO_POR_AMIGO = 6_000
+    const val SALDO_TOPE = 200_000
+    const val SALDO_MINIMO_AMIGOS = 5
+    fun saldo(activos: Int): Int = (activos.coerceAtLeast(0) * SALDO_POR_AMIGO).coerceAtMost(SALDO_TOPE)
     const val MISION_MEZCLA = "mezcla"
     const val MISION_BANDA = "banda"
     const val MISION_LETRA = "letra"

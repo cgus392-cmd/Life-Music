@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -44,9 +45,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -65,7 +70,7 @@ import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
-private val NOMBRE_ETAPA = mapOf("inscripcion" to "Inscripción", "ronda1" to "Ronda 1", "semifinal" to "Semifinal", "final" to "Final")
+internal val NOMBRE_ETAPA = mapOf("inscripcion" to "Inscripción", "ronda1" to "Ronda 1", "semifinal" to "Semifinal", "final" to "Final")
 private val MISIONES = listOf(
     Triple(Aguinaldo.MISION_MEZCLA, "Mezcla una lista con el Mixed Editor", 15),
     Triple(Aguinaldo.MISION_BANDA, "Escucha juntos en una Banda", 15),
@@ -74,10 +79,10 @@ private val MISIONES = listOf(
     Triple(Aguinaldo.MISION_CALIFICAR, "Califica Life Music", 10),
 )
 
-private fun miles(n: Int): String = NumberFormat.getIntegerInstance(Locale("es", "CO")).format(n)
+internal fun miles(n: Int): String = NumberFormat.getIntegerInstance(Locale("es", "CO")).format(n)
 
 /** «2 d 5 h 12 min», sin segundos (maqueta). */
-private fun cuentaRegresiva(hasta: Long, ahora: Long = System.currentTimeMillis()): String {
+internal fun cuentaRegresiva(hasta: Long, ahora: Long = System.currentTimeMillis()): String {
     val min = ((hasta - ahora) / 60_000L).coerceAtLeast(0)
     val d = min / 1440
     val h = (min % 1440) / 60
@@ -102,6 +107,11 @@ fun AguinaldoScreen(navController: NavController) {
     var verQr by remember { mutableStateOf(false) }
     var inscribiendo by remember { mutableStateOf(false) }
 
+    // «La plaza de las luces» (03-12): si la vuelta en 3D ya esta guardada o se puede bajar, el Aguinaldo es la plaza.
+    val oscuro = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val plaza by Plaza.estado.collectAsState()
+    LaunchedEffect(oscuro) { Plaza.preparar(contexto, oscuro) }
+
     LaunchedEffect(codigo) {
         while (true) {
             if (codigo != null) Aguinaldo.sincronizar(contexto, database)
@@ -112,7 +122,49 @@ fun AguinaldoScreen(navController: NavController) {
         }
     }
 
-    Scaffold(
+    val e = estado
+    val abierta = e?.actual == "inscripcion" || e?.actual == "ronda1"
+    val sinInscribir: @Composable ColumnScope.() -> Unit = {
+        if (inscribiendo) {
+            Inscripcion(onListo = { inscribiendo = false })
+        } else if (abierta) {
+            Button(onClick = { inscribiendo = true }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)) {
+                Icon(painterResource(R.drawable.lightbulb), contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Prender mi luz", fontWeight = FontWeight.SemiBold)
+            }
+        } else if (e != null && e.actual == "antes") {
+            // 2.1.2: antes de abrir decia «ya cerró» (CG, 01-12: los usuarios lo vieron la víspera).
+            val abre = e.etapas.firstOrNull()?.desde
+            Text(
+                if (abre != null) "La inscripción abre en " + cuentaRegresiva(abre) + ". ¡Vuelve a esa hora!" else "La inscripción todavía no abre.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (e != null && e.actual != "terminado") {
+            Text("La inscripción ya cerró. ¡Mira cómo va el árbol!", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    val aPlaylist: (String) -> Unit = { id -> navController.navigate("online_playlist/$id") }
+
+    val lista = plaza as? Plaza.Estado.Lista
+    if (lista != null) {
+        PlazaAguinaldo(
+            lista = lista,
+            e = e,
+            mio = mio.takeIf { codigo != null },
+            onAtras = { navController.navigateUp() },
+            saludo = { saludoDe(estado, mio.takeIf { codigo != null }) },
+            resumen = {
+                if (e == null && cargando) Text("Prendiendo las luces…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (codigo == null) sinInscribir() else mio?.let { ResumenHoja(it, onQr = { verQr = true }) }
+            },
+            contenido = {
+                if (codigo != null) mio?.let { m -> MiAguinaldoCard(m, onQr = { verQr = true }, onPlaylist = aPlaylist, conResumen = false) }
+                Premios()
+                e?.let { Arbol(it, mio = mio) }
+            },
+        )
+    } else Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("El Aguinaldo de Life Music") },
@@ -126,27 +178,19 @@ fun AguinaldoScreen(navController: NavController) {
             Modifier.fillMaxSize().padding(relleno).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val e = estado
             Portada(e)
+            (plaza as? Plaza.Estado.Bajando)?.let { b ->
+                Text(
+                    "Armando la plaza en 3D… ${100 * b.hechos / b.total.coerceAtLeast(1)} %",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
             if (e == null && cargando) {
                 Text("Prendiendo las luces…", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            val abierta = e?.actual == "inscripcion" || e?.actual == "ronda1"
-            if (codigo == null) {
-                if (inscribiendo) {
-                    Inscripcion(onListo = { inscribiendo = false })
-                } else if (abierta) {
-                    Button(onClick = { inscribiendo = true }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)) {
-                        Icon(painterResource(R.drawable.lightbulb), contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Prender mi luz", fontWeight = FontWeight.SemiBold)
-                    }
-                } else if (e != null && e.actual != "terminado") {
-                    Text("La inscripción ya cerró. ¡Mira cómo va el árbol!", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            } else {
-                mio?.let { m -> MiAguinaldoCard(m, onQr = { verQr = true }, onPlaylist = { id -> navController.navigate("online_playlist/$id") }) }
-            }
+            if (codigo == null) sinInscribir() else mio?.let { m -> MiAguinaldoCard(m, onQr = { verQr = true }, onPlaylist = aPlaylist) }
             Premios()
             e?.let { Arbol(it, mio = mio) }
             Spacer(Modifier.height(24.dp))
@@ -170,11 +214,15 @@ fun AguinaldoScreen(navController: NavController) {
     }
 }
 
+/** Dentro de la hoja de cristal de la plaza, las tarjetas dejan ver un poco la noche. */
+internal val LocalTarjetaDeCristal = staticCompositionLocalOf { false }
+
 @Composable
 private fun Tarjeta(contenido: @Composable ColumnScope.() -> Unit) {
+    val fondo = MaterialTheme.colorScheme.surfaceContainerHigh
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = CardDefaults.cardColors(containerColor = if (LocalTarjetaDeCristal.current) fondo.copy(alpha = 0.55f) else fondo),
         modifier = Modifier.fillMaxWidth(),
     ) { Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { contenido() } }
 }
@@ -290,10 +338,17 @@ private fun compartir(contexto: Context, link: String) {
 }
 
 @Composable
-private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit, onPlaylist: (String) -> Unit) {
+private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit, onPlaylist: (String) -> Unit, conResumen: Boolean = true) {
     val contexto = LocalContext.current
     val colores = coloresDeLuces()
-    Tarjeta {
+    if (!conResumen) {
+        if (!m.descalificado) {
+            Tarjeta {
+                Text("Tu saldo · $" + miles(Aguinaldo.saldo(m.activos)) + " de $" + miles(Aguinaldo.SALDO_TOPE), style = MaterialTheme.typography.titleMedium)
+                Text(textoSaldo(m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    } else Tarjeta {
         Text("Mi aguinaldo · ${NOMBRE_ETAPA[m.etapa] ?: m.etapa}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(miles(m.luces), style = MaterialTheme.typography.displaySmall.copy(fontSize = 52.sp, fontWeight = FontWeight.Bold))
@@ -307,11 +362,26 @@ private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit, onPlaylist: (Strin
             else -> "Sigues en carrera"
         }
         Text(estadoTexto, color = if (m.sigue && !m.descalificado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        // 2.1.2 · El saldo: cuanto va llevando cada quien con sus amigos (CG, 01-12).
+        if (!m.descalificado) {
+            val saldo = Aguinaldo.saldo(m.activos)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Text("Tu saldo", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("$" + miles(saldo), style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold))
+                Spacer(Modifier.width(6.dp))
+                Text("de $" + miles(Aguinaldo.SALDO_TOPE), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp))
+            }
+            Text(textoSaldo(m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     Tarjeta {
         Text("Mi link", style = MaterialTheme.typography.titleMedium)
         Text(m.link, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-        Text("Cada amigo que baja la app con tu link y confirma tu código te da 50 luces.",
+        Text("Cada amigo que baja la app con tu link y confirma tu código te da 50 luces y 6.000 de saldo.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -384,6 +454,52 @@ private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit, onPlaylist: (Strin
     }
 }
 
+private fun textoSaldo(m: MiAguinaldo): String {
+    val faltan = Aguinaldo.SALDO_MINIMO_AMIGOS - m.activos
+    return if (faltan <= 0) "¡Ya lo cobras! Te lo entregamos al terminar el concurso, llegues o no a la final. Sigue sumando hasta 200.000."
+    else "Te " + (if (faltan == 1) "falta 1 amigo" else "faltan $faltan amigos") +
+        " para cobrarlo. Desde 5 amigos lo cobras al terminar, llegues o no a la final."
+}
+
+/** Lo que se ve de la hoja de cristal cuando esta abajo (maqueta de la plaza, lamina 1): luces, puesto, saldo y el link. */
+@Composable
+private fun ResumenHoja(m: MiAguinaldo, onQr: () -> Unit) {
+    val contexto = LocalContext.current
+    val ambar = coloresDeLuces()[0]
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Mi aguinaldo", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+        val (estado, enCarrera) = when {
+            m.descalificado -> "Fuera del Aguinaldo" to false
+            !m.sigue -> "Fuera de esta ronda" to false
+            else -> "En carrera" to true
+        }
+        Text(
+            estado,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = if (enCarrera) ambar else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f), RoundedCornerShape(50))
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+        )
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Dato(miles(m.luces), "luces", Modifier.weight(1f))
+        Dato(m.puesto?.let { "$it.º" } ?: "—", "puesto", Modifier.weight(1f))
+        if (!m.descalificado) Dato("$" + miles(Aguinaldo.saldo(m.activos)), "saldo", Modifier.weight(1.3f))
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = { compartir(contexto, m.link) },
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = ambar, contentColor = Color(0xFF2B1A00)),
+        ) { Text("Compartir mi link", fontWeight = FontWeight.SemiBold) }
+        FilledTonalButton(onClick = onQr, modifier = Modifier.height(48.dp), shape = RoundedCornerShape(24.dp)) { Text("QR") }
+    }
+}
+
 @Composable
 private fun Premios() {
     Tarjeta {
@@ -391,7 +507,7 @@ private fun Premios() {
         Spacer(Modifier.height(6.dp))
         listOf(
             "1.º" to "AirPods Pro 3",
-            "2.º" to "Tarjeta de regalo de 150.000 pesos, +6.000 por cada amigo que prenda su luz (hasta 200.000)",
+            "2.º" to "Tarjeta de regalo de 150.000 pesos",
             "3.º" to "100.000 pesos",
         ).forEach { (puesto, premio) ->
             Row(Modifier.padding(vertical = 3.dp)) {
@@ -399,6 +515,12 @@ private fun Premios() {
                 Text(premio)
             }
         }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Y aparte, tu saldo: 6.000 por cada amigo que prende su luz, hasta 200.000. Lo cobra todo el que junte 5 amigos o más.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
