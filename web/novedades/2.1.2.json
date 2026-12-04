@@ -1,0 +1,72 @@
+{
+ "version": "2.1.2",
+ "imagen": "https://lifemusic.pages.dev/novedades/2.1.0.webp",
+ "es": {
+  "resumen": "El Aguinaldo se vuelve una plaza navideña en 3D, tus luces ya no vuelven a cero entre rondas y tu saldo queda siempre a la vista.",
+  "funciones": [
+   {
+    "icono": "star",
+    "titulo": "La plaza de las luces",
+    "texto": "Entra al Aguinaldo y gira el árbol con el dedo. La guirnalda se prende a medida que la comunidad avanza y cada lucecita lleva la inicial de un participante. La tuya lleva tu apodo."
+   },
+   {
+    "icono": "replay",
+    "titulo": "Una entrada de cine",
+    "texto": "La plaza te recibe con una intro que te saluda por tu apodo y te dice cómo vas. Sale una vez al día y la repites cuando quieras con el botón junto a la ronda."
+   },
+   {
+    "icono": "trophy",
+    "titulo": "Nadie pierde lo que juntó",
+    "texto": "Tus luces ya no vuelven a cero entre rondas: se acumulan hasta el final. En la semifinal y la final las luces van ocultas, nadie ve las de nadie, y los ganadores se revelan al terminar. Las tuyas las sigues viendo."
+   },
+   {
+    "icono": "link",
+    "titulo": "Tu saldo a la vista",
+    "texto": "Cada amigo que confirma tu código te da 50 luces y 6.000 de saldo, hasta 200.000. Lo cobra todo el que junte 5 amigos o más, llegue o no a la final."
+   }
+  ],
+  "arreglos": [
+   "La tarjeta del 2.º puesto dice su valor real: 150.000 pesos fijos.",
+   "La plaza se baja una sola vez y queda guardada. Con datos móviles baja la versión liviana, y la intro espera al wifi."
+  ]
+ },
+ "en": {
+  "resumen": "The Aguinaldo becomes a 3D Christmas plaza, your lights no longer reset between rounds, and your balance is always in sight.",
+  "funciones": [
+   {
+    "icono": "star",
+    "titulo": "The plaza of lights",
+    "texto": "Open the Aguinaldo and spin the tree with your finger. The garland lights up as the community moves forward, and every little light carries a participant's initial. Yours carries your nickname."
+   },
+   {
+    "icono": "replay",
+    "titulo": "A movie-like entrance",
+    "texto": "The plaza welcomes you with an intro that greets you by your nickname and tells you how you're doing. It plays once a day, and you can replay it anytime with the button next to the round."
+   },
+   {
+    "icono": "trophy",
+    "titulo": "Nobody loses what they earned",
+    "texto": "Your lights no longer reset between rounds: they add up until the end. In the semifinal and the final the lights are hidden, nobody sees anyone else's, and the winners are revealed at the end. You still see your own."
+   },
+   {
+    "icono": "link",
+    "titulo": "Your balance in sight",
+    "texto": "Every friend who confirms your code gives you 50 lights and 6,000 pesos of balance, up to 200,000. Everyone who gets 5 friends or more collects it, whether or not they reach the final."
+   }
+  ],
+  "arreglos": [
+   "The 2nd place gift card shows its real value: a fixed 150,000 pesos.",
+   "The plaza downloads only once and stays saved. On mobile data it gets the light version, and the intro waits for wifi."
+  ]
+ },
+ "apk": {
+  "lifemusic-arm64.apk": {
+   "bytes": 55168997,
+   "sha256": "dc2893526de2841d1d6be602700b6784268c74042353e2b97b2a8dfb7e09bedc"
+  },
+  "lifemusic.apk": {
+   "bytes": 78466293,
+   "sha256": "81a93049218a9ec98c1b76f8ee00edab66da51d77bac0c4ed6135b5ff25d997e"
+  }
+ }
+}
