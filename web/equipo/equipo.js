@@ -1091,9 +1091,9 @@
       ${p.descalificado && p.motivo ? h`<small>Motivo: ${p.motivo}</small>` : ""}
       <div class="r-acciones">${p.descalificado
         ? h`<button class="boton chico" data-accion="agui-devolver" data-id="${p.id}">Devolver al concurso</button>`
-        : h`<button class="boton chico" data-accion="agui-descalificar" data-id="${p.id}" data-nombre="${p.apodo}">Descalificar</button>`}</div></li>`;
-    const invitacion = (i) => h`<li class="${i.anulada ? "oculta" : ""}"><div class="r-cab"><b>Invitado de ${i.apodo || i.codigo}</b>
-        <span class="estado ${i.anulada ? "gris" : i.activa_en ? "ok" : "esp"}">${i.anulada ? "ANULADA" : i.activa_en ? "LUZ PRENDIDA" : "EN CAMINO"}</span><time>${diaMes(ms(i.confirmada_en))} · ${horaCorta(ms(i.confirmada_en))}</time></div>
+        : h`<button class="boton chico" data-accion="agui-regalo" data-id="${p.id}" data-nombre="${p.apodo}" data-activos="${p.activos}" data-padrino="${p.padrino ? 1 : 0}">Regalar luces o amigos</button><button class="boton chico" data-accion="agui-descalificar" data-id="${p.id}" data-nombre="${p.apodo}">Descalificar</button>`}</div></li>`;
+    const invitacion = (i) => h`<li class="${i.anulada ? "oculta" : ""}"><div class="r-cab"><b>${i.dias === "regalo" ? "Amigo de regalo para" : "Invitado de"} ${i.apodo || i.codigo}</b>
+        <span class="estado ${i.anulada ? "gris" : i.activa_en ? "ok" : "esp"}">${i.anulada ? "ANULADA" : i.dias === "regalo" ? "REGALO DE CAMILO" : i.activa_en ? "LUZ PRENDIDA" : "EN CAMINO"}</span><time>${diaMes(ms(i.confirmada_en))} · ${horaCorta(ms(i.confirmada_en))}</time></div>
       <p>Teléfono ${i.aparato}</p>
       ${i.anulada ? "" : h`<div class="r-acciones"><button class="boton chico" data-accion="agui-anular" data-id="${i.aparato}">Anular</button></div>`}</li>`;
     const etapa = a.actual ? NOMBRE[a.actual] || a.actual : "Fuera de fechas";
@@ -1753,6 +1753,30 @@
         if (motivo.length < 3) { avisar("Escribe el motivo.", true); return; }
         d.close();
         hacer(() => api("POST", `/aguinaldo/participantes/${b.dataset.id}/descalificar`, { motivo }));
+      });
+    },
+    "agui-regalo": (b) => {
+      const activos = +b.dataset.activos || 0;
+      const padrino = b.dataset.padrino === "1";
+      const d = ventana({
+        titulo: `Regalarle a ${b.dataset.nombre}`,
+        cuerpo: h`<p>Lleva ${plural(activos, "amigo", "amigos")}${padrino ? "" : activos >= 5 ? " y ya cobra su saldo" : ` · le ${5 - activos === 1 ? "falta 1" : `faltan ${5 - activos}`} para cobrar el saldo`}.</p>
+          <div class="fila-campos">
+            <div class="campo"><label for="agui-r-luces">Luces de bono</label><input class="control" id="agui-r-luces" type="number" inputmode="numeric" min="0" max="1000" value="0"></div>
+            <div class="campo"><label for="agui-r-amigos">Amigos de regalo</label><input class="control" id="agui-r-amigos" type="number" inputmode="numeric" min="0" max="10" value="0"></div></div>
+          <p class="med-pie">${padrino ? "Es padrino de iPhone: los amigos de regalo le prenden luces, pero no compite ni cobra saldo."
+            : "Cada amigo de regalo cuenta como uno de verdad: 50 luces, 6.000 pesos de saldo que pagas tú y suma para los 5 amigos. Las luces de bono cuentan solo en la ronda de hoy."}</p>
+          <div class="campo"><label for="agui-r-motivo">Motivo (solo lo ves tú)</label><textarea class="control" id="agui-r-motivo" maxlength="200"></textarea></div>`,
+        pie: h`<button class="boton" data-cerrar>Cancelar</button><button class="boton" id="si-regalo">Regalar</button>`,
+      });
+      d.querySelector("#si-regalo").addEventListener("click", () => {
+        const luces = parseInt(d.querySelector("#agui-r-luces").value, 10) || 0;
+        const amigos = parseInt(d.querySelector("#agui-r-amigos").value, 10) || 0;
+        const motivo = d.querySelector("#agui-r-motivo").value.trim();
+        if (luces < 0 || luces > 1000 || amigos < 0 || amigos > 10 || luces + amigos === 0) { avisar("Pon entre 1 y 1.000 luces o entre 1 y 10 amigos.", true); return; }
+        if (motivo.length < 3) { avisar("Escribe el motivo.", true); return; }
+        d.close();
+        hacer(() => api("POST", `/aguinaldo/participantes/${b.dataset.id}/regalo`, { luces, amigos, motivo }));
       });
     },
     "agui-devolver": (b) => hacer(() => api("POST", `/aguinaldo/participantes/${b.dataset.id}/descalificar`, { devolver: true })),

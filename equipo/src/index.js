@@ -885,6 +885,43 @@ async function enrutar(ctx) {
       await anotar(ctx, yo.id, "aguinaldo", si ? "Camilo descalificó a un participante del Aguinaldo." : "Camilo devolvió a un participante al Aguinaldo.");
       return respuesta(ctx, { ok: true });
     }
+    // Regalar luces o amigos (CG, 03-12). Las luces van como «bono» en la ronda en curso. Cada amigo de regalo cuenta
+    // como un invitado de verdad: luz prendida, 50 luces (no a un padrino, que no compite), 6.000 de saldo y suma para
+    // los 5 amigos. Se marca con dias = 'regalo' y se puede anular como cualquier invitacion.
+    if (m === "POST" && r1 === "participantes" && ID.test(r2 || "") && r3 === "regalo") {
+      const c = await leerCuerpo(ctx);
+      const luces = c && Number.isInteger(c.luces) ? c.luces : 0;
+      const amigos = c && Number.isInteger(c.amigos) ? c.amigos : 0;
+      const motivo = String((c && c.motivo) || "").trim().slice(0, 200);
+      if (luces < 0 || luces > 1000 || amigos < 0 || amigos > 10 || luces + amigos === 0) return error(ctx, "cantidad");
+      if (motivo.length < 3) return error(ctx, "motivo");
+      const p = await C.prepare("select id, apodo, codigo, descalificado, padrino from nav_participantes where id = ?1").bind(r2).first();
+      if (!p) return error(ctx, "no-existe", 404);
+      if (p.descalificado) return error(ctx, "descalificado", 409);
+      const etapas = await todas("select id, desde, hasta from nav_etapas order by orden");
+      const enCurso = etapas.find((e) => ctx.ahora >= Date.parse(e.desde) && ctx.ahora < Date.parse(e.hasta));
+      if (!enCurso) return error(ctx, "cerrado", 409);
+      const etapa = enCurso.id === "inscripcion" ? "ronda1" : enCurso.id;
+      const lote = [];
+      if (luces) {
+        lote.push(C.prepare("insert into nav_puntos (participante, etapa, tipo, puntos, detalle) values (?1, ?2, 'bono', ?3, ?4)")
+          .bind(p.id, etapa, luces, "Sala: " + motivo));
+      }
+      for (let i = 0; i < amigos; i++) {
+        const huella = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
+        lote.push(C.prepare("insert into nav_invitaciones (aparato_hash, codigo, activa_en, dias) values (?1, ?2, datetime('now'), 'regalo')")
+          .bind(huella, p.codigo));
+        // Los mismos 50 puntos de un invitado de verdad (PUNTOS.invitado en comunidad/src/concurso.js).
+        if (!p.padrino) {
+          lote.push(C.prepare("insert into nav_puntos (participante, etapa, tipo, puntos, detalle) values (?1, ?2, 'invitado', 50, ?3)")
+            .bind(p.id, etapa, huella.slice(0, 12)));
+        }
+      }
+      await C.batch(lote);
+      const que = [luces ? `${luces} luces` : "", amigos ? (amigos === 1 ? "1 amigo" : `${amigos} amigos`) : ""].filter(Boolean).join(" y ");
+      await anotar(ctx, yo.id, "aguinaldo", `Camilo le regaló ${que} a ${p.apodo} en el Aguinaldo. Motivo: ${motivo}`);
+      return respuesta(ctx, { ok: true });
+    }
     // Borrar el ensayo: todo a cero; las fechas no se tocan. Solo antes de que empiece el concurso de verdad, para que
     // nunca se pueda borrar a los participantes reales.
     if (m === "POST" && r1 === "ensayo" && r2 === "borrar") {
