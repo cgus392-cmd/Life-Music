@@ -13,14 +13,16 @@
    reinician, la gente siente que pierde lo hecho y se va). Pasan los N mejores por sus luces acumuladas (empate: quien
    llego primero); la inscripcion suma para la ronda 1. En la semifinal y la final la tabla se OCULTA: nadie ve luces
    ni puestos de nadie, solo quienes siguen en carrera, hasta que termina y se revelan los ganadores. Cada uno si ve
-   sus propias luces. Un invitado vale 50 cuando confirma el codigo. Escuchar da 1 punto cada 10 min, tope 30 al dia. */
+   sus propias luces. Un invitado vale 50 cuando confirma el codigo. Escuchar da 5 luces cada 10 min (CG, 05-12; antes 1), hasta 5 horas al dia (150 luces).
+   Tope de amigos (CG, 05-12): 5 hasta la ronda 1 y 3 por cada ronda final; los numeros viven en config. */
 
 // ─── Logica pura (se prueba con node --test, sin base) ───────────────────────
 
 export const PUNTOS = { invitado: 50, mezcla: 15, banda: 15, letra: 10, navidena: 10, calificar: 10, reporte: 20 };
 export const MISIONES = ["mezcla", "banda", "letra", "navidena", "calificar"];
-export const MIN_POR_PUNTO = 10;
-export const TOPE_PUNTOS_DIA = 30;
+export const MIN_POR_PUNTO = 10; // minutos de cada bloque de escucha
+export const LUCES_POR_BLOQUE = 5; // CG, 05-12: antes 1
+export const TOPE_MINUTOS_DIA = 300; // 5 horas al dia: hasta 150 luces
 export const ACTIVO_MINUTOS = 30;
 export const ACTIVO_DIAS = 2;
 export const MAX_PRIMERA_RONDA = 8;
@@ -72,9 +74,8 @@ export function etapaDelDia(etapas, dia) {
 
 /** Puntos que dan los minutos nuevos de un dia, sabiendo los que ya estaban. Con tope diario. */
 export function puntosDeEscucha(antes, ahora) {
-  const tope = TOPE_PUNTOS_DIA * MIN_POR_PUNTO;
-  const p = (m) => Math.floor(Math.min(Math.max(m, 0), tope) / MIN_POR_PUNTO);
-  return Math.max(0, p(ahora) - p(antes));
+  const bloques = (m) => Math.floor(Math.min(Math.max(m, 0), TOPE_MINUTOS_DIA) / MIN_POR_PUNTO);
+  return Math.max(0, bloques(ahora) - bloques(antes)) * LUCES_POR_BLOQUE;
 }
 
 /** Un invitado cuenta cuando escucho de verdad: 30 minutos repartidos en al menos 2 dias. */

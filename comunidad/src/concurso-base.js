@@ -58,13 +58,25 @@ async function participante(env, h, c) {
  * Las luces de cada participante (sin descalificados) en una etapa, con el momento de su ultimo punto. Desde el 03-12
  * (CG) son ACUMULADAS: las de esa etapa mas las de las anteriores. Cada punto sigue guardado con su etapa.
  */
-async function tablaDe(env, etapa) {
+// 06-12: esta tabla se leía en CADA consulta de la app (9.300 veces al día, unos 6 millones de filas) y se acabó el
+// cupo diario gratis de D1 (5 millones): el concurso quedó caído. Ahora se guarda en la memoria del Worker: 2 minutos
+// la de la etapa en curso y 15 la de una etapa que ya terminó (en la semifinal y la final se pide también la de las
+// rondas anteriores, para saber quién sigue). Sin Cache API: en workers.dev no guarda nada.
+const TABLAS = new Map();
+const VIDA_TABLA = 2 * 60_000;
+const VIDA_TABLA_VIEJA = 15 * 60_000;
+
+async function tablaDe(env, etapa, vieja = false) {
+  const ahora = Date.now();
+  const guardada = TABLAS.get(etapa);
+  if (guardada && guardada.vence > ahora) return guardada.filas;
   const [a, b = a, c = b] = etapasHasta(etapa);
   const { results } = await env.DB.prepare(
     `select p.id, p.apodo, coalesce(sum(n.puntos), 0) as puntos, coalesce(max(n.creado_en), p.inscrito_en) as ultimo
        from nav_participantes p left join nav_puntos n on n.participante = p.id and n.etapa in (?1, ?2, ?3)
       where p.descalificado = 0 and p.padrino = 0 group by p.id`,
   ).bind(a, b, c).all();
+  TABLAS.set(etapa, { filas: results, vence: ahora + (vieja ? VIDA_TABLA_VIEJA : VIDA_TABLA) });
   return results;
 }
 
@@ -73,7 +85,7 @@ async function enCarrera(env, lista, etapa) {
   let vivos = null;
   for (const e of ORDEN) {
     if (e === etapa) break;
-    let filas = await tablaDe(env, e);
+    let filas = await tablaDe(env, e, true); // una ronda anterior: ya terminó
     if (vivos) filas = filas.filter((f) => vivos.has(f.id));
     const def = lista.find((x) => x.id === e);
     vivos = new Set(clasificados(filas, def ? def.pasan : null));
@@ -241,6 +253,26 @@ async function invitacion(request, env, h) {
   if (huella === quien.aparato_hash) return h.json({ ok: false, error: "propio" }, 409);
   const participa = await env.DB.prepare("select 1 from nav_participantes where aparato_hash = ?1").bind(huella).first();
   if (participa) return h.json({ ok: false, error: "ya-participa" }, 409);
+  // CG, 05-12: tope de amigos por participante, para el presupuesto del saldo. Los numeros viven en la base (config):
+  // 'aguinaldo_tope_amigos' cuenta todos los amigos hasta la ronda 1 (CG: 5) y 'aguinaldo_tope_amigos_final' los de
+  // cada ronda final, semifinal y final por separado (CG: 3). Sin la clave o en 0, sin tope. Lo ya ganado se respeta:
+  // solo frena los nuevos. Los padrinos no cobran saldo: sin tope. Un telefono frenado puede confirmar otro codigo.
+  if (quien.padrino !== 1) {
+    const { results: topes } = await env.DB.prepare(
+      "select clave, valor from config where clave in ('aguinaldo_tope_amigos', 'aguinaldo_tope_amigos_final')",
+    ).all();
+    const leer = (k) => parseInt((topes.find((x) => x.clave === k) || {}).valor, 10) || 0;
+    const final = tablaOculta(etapa); // semifinal o final
+    const tope = leer(final ? "aguinaldo_tope_amigos_final" : "aguinaldo_tope_amigos");
+    if (tope > 0) {
+      const e = final ? lista.find((x) => x.id === etapa) : null;
+      // confirmada_en se guarda en UTC como «AAAA-MM-DD HH:MM:SS»; las etapas, con su hora de Colombia.
+      const desde = e ? new Date(Date.parse(e.desde)).toISOString().slice(0, 19).replace("T", " ") : "0000";
+      const ya = await env.DB.prepare("select count(*) as n from nav_invitaciones where codigo = ?1 and anulada = 0 and confirmada_en >= ?2")
+        .bind(codigo, desde).first();
+      if (ya && ya.n >= tope) return h.json({ ok: false, error: "tope" }, 409);
+    }
+  }
   const r = await env.DB.prepare("insert or ignore into nav_invitaciones (aparato_hash, codigo) values (?1, ?2)").bind(huella, codigo).run();
   if (!(r.meta && r.meta.changes > 0)) return h.json({ ok: false, error: "ya-invitado" }, 409);
   // CG, 30-11: con el codigo basta. La luz se prende al confirmar en un telefono nuevo; ya no hacen falta 30 minutos

@@ -40,10 +40,10 @@ test("lo escuchado en la inscripcion suma para la ronda 1", () => {
 });
 
 test("escuchar: 1 punto cada 10 minutos, tope de 30 al dia y sin contar dos veces", () => {
-  assert.equal(puntosDeEscucha(0, 25), 2);
-  assert.equal(puntosDeEscucha(25, 39), 1); // de 2 a 3 puntos
+  assert.equal(puntosDeEscucha(0, 25), 10); // 5 luces cada 10 min (CG, 05-12)
+  assert.equal(puntosDeEscucha(25, 39), 5); // de 2 a 3 bloques
   assert.equal(puntosDeEscucha(39, 39), 0); // el mismo reporte otra vez no suma
-  assert.equal(puntosDeEscucha(290, 900), 1); // del 29 al tope de 30
+  assert.equal(puntosDeEscucha(290, 900), 5); // del bloque 29 al tope de 30 (5 horas)
   assert.equal(puntosDeEscucha(300, 1440), 0);
   assert.equal(puntosDeEscucha(100, 50), 0); // nunca resta
 });
