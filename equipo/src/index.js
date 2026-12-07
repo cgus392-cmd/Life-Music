@@ -18,7 +18,7 @@ import {
   DIA_MS, ROLES, FASES, codigoAlAzar, normalizarCodigo, formatoPase, formatoAparato, enColombia,
   estadoJornada, diaDelCargo, puedeMoverIdea, puede, actaDe, firmaDibujadaSvg, firmaEscritaSvg,
   taparDocumento, aparatoDe, texto, fechaValida, aMinutos, semanaIso, msDeColombia,
-  CAPAS, MARCAS, GRUPOS, resumenHoja, estadoToma, textoTelefono, androidValido,
+  CAPAS, MARCAS, GRUPOS, resumenHoja, estadoToma, textoTelefono, androidValido, venceEnHabiles,
 } from "./logica.js";
 import { rutasDePagos } from "./pagos.js";
 
@@ -230,7 +230,7 @@ async function medidores(ctx) {
   ]);
   const versiones = Array.isArray(releases)
     ? releases.map((r) => ({
-        tag: r.tag_name, fecha: r.published_at, prueba: !!r.prerelease,
+        tag: r.tag_name, nombre: r.name || null, fecha: r.published_at, prueba: !!r.prerelease,
         descargas: (r.assets || []).reduce((s, a) => s + (a.download_count || 0), 0),
       }))
     : null;
@@ -243,7 +243,43 @@ async function medidores(ctx) {
   if (cache && versiones) {
     await cache.put(llaveCache, new Response(JSON.stringify(datos), { headers: { "cache-control": `max-age=${VIDA_MEDIDORES}` } }));
   }
+  // 04-12 · La última lectura buena de GitHub queda en KV: si GitHub no responde (o se acaba el cupo de 60 por hora),
+  // el Resumen muestra esas cifras con su hora («vieja») en vez de quedar vacío. Una escritura cada 10 minutos.
+  const kv = ctx.env && ctx.env.APKS;
+  if (kv && versiones) {
+    await kv.put(ULTIMA_LECTURA, JSON.stringify({ descargas: datos.descargas, hora: ctx.ahora }));
+  } else if (kv) {
+    const ultima = await kv.get(ULTIMA_LECTURA, "json").catch(() => null);
+    if (ultima && ultima.descargas) datos.descargas = { ...ultima.descargas, vieja: ultima.hora };
+  }
   return datos;
+}
+const ULTIMA_LECTURA = "medidores:ultima";
+
+/** Las luces que ve la gente en la app: el mayor entre las luces de CG y las descargas de GitHub (concurso-base.js). */
+async function lucesDeLaApp(C, totalDescargas) {
+  const fila = await C.prepare("select valor from config where clave = 'aguinaldo_luces'").first();
+  return Math.max(+(fila && fila.valor) || 0, totalDescargas || 0);
+}
+
+/** 04-12 · La serie diaria del Resumen. La llama el Cron Trigger cada hora; el último número de cada día es el que
+ *  queda. Si GitHub no responde no se anota nada: las luces dependen de ese total y quedarían por debajo. */
+async function anotarSerie(env, ahora) {
+  const descargas = (await medidores({ ahora, env })).descargas;
+  if (!descargas || descargas.vieja) return 0; // sin lectura nueva de GitHub no se anota nada
+  const filas = [["descargas", descargas.total], ...descargas.versiones.map((v) => [`descargas:${v.tag}`, v.descargas])];
+  if (env.COMUNIDAD) {
+    try {
+      filas.push(["luces", await lucesDeLaApp(env.COMUNIDAD, descargas.total)]);
+    } catch {
+      // sin la tabla de config en la comunidad: solo descargas
+    }
+  }
+  const fecha = enColombia(ahora).fecha;
+  const sql = env.DB.prepare(`insert into serie (fecha, clave, valor, medida_en) values (?1, ?2, ?3, ?4)
+                               on conflict (fecha, clave) do update set valor = excluded.valor, medida_en = excluded.medida_en`);
+  await env.DB.batch(filas.map(([clave, valor]) => sql.bind(fecha, clave, valor, ahora)));
+  return filas.length;
 }
 
 /** Las reseñas de la web: las pendientes y las revisadas en la ultima semana (para poder deshacer). El correo solo lo ve el dueño. */
@@ -287,7 +323,7 @@ async function enrutar(ctx) {
   if (m === "GET" && r0 === "estado") {
     const duenio = await db.prepare("select count(*) as n from personas where rol = 'duenio'").first();
     return respuesta(ctx, {
-      ok: true, cerrada: SALA_CERRADA, hayDuenio: duenio.n > 0, politicaVersion: +cfg.politica_version || 1, retencionMeses: +cfg.retencion_meses || 12, estreno: cfg.estreno || null,
+      ok: true, cerrada: SALA_CERRADA, hayDuenio: duenio.n > 0, politicaVersion: +cfg.politica_version || 1, politicaDesde: cfg.politica_desde || cfg.estreno || null, retencionMeses: +cfg.retencion_meses || 12, estreno: cfg.estreno || null,
       responsable: { nombre: cfg.responsable_nombre || null, ciudad: cfg.responsable_ciudad || null, correo: cfg.responsable_correo || null },
     });
   }
@@ -383,11 +419,16 @@ async function enrutar(ctx) {
   const miActa = duenio ? null : await actaDePersona(env, yo.id);
   // 2.0: sin contratacion, para entrar basta aceptar la politica de datos (Ley 1581);
   // con contratacion encendida, el acta firmada, como antes. Lo ya firmado sigue valiendo.
+  // 04-12 (politica v2): si la politica cambia de version, quien ya entro la acepta de nuevo antes de seguir.
+  // Cada aceptacion queda en aceptaciones_historial (prueba de la autorizacion); el acta cuenta con la suya.
   const contratacion = cfg.equipo_contratacion === "1";
-  const miAceptacion = duenio || miActa ? null
-    : await db.prepare("select politica_version, aceptada_en from aceptaciones where persona_id = ?").bind(yo.id).first();
-  const actaLista = duenio || !!miActa || (!contratacion && !!miAceptacion);
-  const requisito = actaLista ? null : contratacion ? "acta" : "politica";
+  const politicaActual = +cfg.politica_version || 1;
+  const aceptada = duenio ? null
+    : await db.prepare("select max(politica_version) as version from aceptaciones_historial where persona_id = ?").bind(yo.id).first();
+  const politicaAceptada = duenio ? politicaActual : Math.max(aceptada?.version || 0, miActa?.politica_version || 0);
+  const entro = duenio || !!miActa || (!contratacion && politicaAceptada > 0);
+  const requisito = !entro ? (contratacion ? "acta" : "politica") : politicaAceptada < politicaActual ? "politica" : null;
+  const actaLista = requisito === null;
   const escribir = () => (duenio || jornada.abierta ? null : error(ctx, "fuera-de-jornada", 403, { jornada }));
   const conActa = () => (actaLista ? null : error(ctx, "acta-pendiente", 403));
 
@@ -398,6 +439,7 @@ async function enrutar(ctx) {
       ok: true, yo: vistaPersona(yo, ctx, festivos), sesionId: s.sid,
       acta: miActa ? { firmada: true, contrafirmada: !!miActa.contrafirmada_en, folio: miActa.folio } : { firmada: duenio },
       requisito, contratacion, hoja: puede(yo.rol, "hoja"),
+      politica: { version: politicaActual, aceptada: politicaAceptada || null },
       aparatos: aparatos.map((a) => ({ ...a, esta: a.id === s.sid })),
       hoy: enColombia(ctx.ahora).fecha, semana: semanaIso(enColombia(ctx.ahora).fecha),
     });
@@ -451,7 +493,9 @@ async function enrutar(ctx) {
     await db.batch([
       db.prepare(`insert into actas (id, persona_id, folio, version, texto, nombre, documento, firma, firma_tipo, firmada_en, aparato, huella,
                   autoriza_datos_en, politica_version, mayor_edad) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
-        .bind(nuevoId(), yo.id, doc.folio, doc.version, textoActa, nombre, documento || null, svg, f.tipo, ctx.ahora, ctx.aparato, h, ctx.ahora, +cfg.politica_version || 1),
+        .bind(nuevoId(), yo.id, doc.folio, doc.version, textoActa, nombre, documento || null, svg, f.tipo, ctx.ahora, ctx.aparato, h, ctx.ahora, politicaActual),
+      db.prepare("insert or ignore into aceptaciones_historial (persona_id, politica_version, mayor_edad, aparato, aceptada_en) values (?, ?, 1, ?, ?)")
+        .bind(yo.id, politicaActual, ctx.aparato, ctx.ahora),
       db.prepare("update personas set estado = 'activa' where id = ? and estado = 'invitada'").bind(yo.id),
     ]);
     await anotar(ctx, yo.id, "acta-firmada", `${yo.nombre} firmó el acta ${doc.folio}. Huella ${h.slice(0, 4)}…${h.slice(-4)}.`);
@@ -471,7 +515,10 @@ async function enrutar(ctx) {
       incidencias: await q("select titulo, detalle, gravedad, creada_en from incidencias where autor_id = ?"),
       bitacora: await q("select accion, detalle, aparato, creada_en from bitacora where persona_id = ? order by creada_en"),
       solicitudes: await q("select tipo, detalle, creada_en, respondida_en from solicitudes where persona_id = ?"),
-      aceptacion: miAceptacion,
+      aceptaciones: await q("select politica_version, aparato, aceptada_en from aceptaciones_historial where persona_id = ? order by aceptada_en"),
+      datosDePago: await db.prepare("select metodo, finales, certificado, estado, enviado_en, revisado_en, borrar_en from datos_pago where persona_id = ?").bind(yo.id).first(),
+      pagos: await q("select concepto, centavos, moneda, a_nombre, estado, programado_en, pagado_en from pagos where persona_id = ? order by programado_en"),
+      sugerencias: await q("select texto, creada_en, leida_en from sugerencias where persona_id = ? order by creada_en"),
       telefono: await db.prepare("select marca, modelo, android, actualizado_en from telefonos where persona_id = ?").bind(yo.id).first(),
       pruebas: await q(`select t.numero as toma, p.titulo, r.estado, r.nota, r.telefono, r.marcado_en from resultados r
                         join pruebas p on p.id = r.prueba_id join tomas t on t.id = p.toma_id where r.persona_id = ? order by r.marcado_en`),
@@ -489,18 +536,22 @@ async function enrutar(ctx) {
     return respuesta(ctx, { ok: true });
   }
 
-  // Sin contratacion, la entrada es aceptar la politica de datos con una casilla.
+  // Aceptar la politica: la entrada sin contratacion, o la version nueva para quien ya habia entrado (con o sin acta).
   if (m === "POST" && r0 === "politica" && r1 === "aceptar") {
-    if (actaLista) return error(ctx, "ya-firmada", 409);
-    if (contratacion) return error(ctx, "acta-pendiente", 403);
+    if (requisito === null) return error(ctx, "ya-firmada", 409);
+    if (requisito === "acta") return error(ctx, "acta-pendiente", 403);
     const c = await leerCuerpo(ctx);
     if (!c || c.autorizo !== true || c.mayor !== true) return error(ctx, "casillas");
     await db.batch([
-      db.prepare("insert into aceptaciones (persona_id, politica_version, mayor_edad, aparato, aceptada_en) values (?, ?, 1, ?, ?)")
-        .bind(yo.id, +cfg.politica_version || 1, ctx.aparato, ctx.ahora),
+      db.prepare("insert or replace into aceptaciones (persona_id, politica_version, mayor_edad, aparato, aceptada_en) values (?, ?, 1, ?, ?)")
+        .bind(yo.id, politicaActual, ctx.aparato, ctx.ahora),
+      db.prepare("insert or ignore into aceptaciones_historial (persona_id, politica_version, mayor_edad, aparato, aceptada_en) values (?, ?, 1, ?, ?)")
+        .bind(yo.id, politicaActual, ctx.aparato, ctx.ahora),
       db.prepare("update personas set estado = 'activa' where id = ? and estado = 'invitada'").bind(yo.id),
     ]);
-    await anotar(ctx, yo.id, "politica-aceptada", `${yo.nombre} aceptó la política de datos.`);
+    await anotar(ctx, yo.id, "politica-aceptada", politicaAceptada > 0
+      ? `${yo.nombre} aceptó la versión ${politicaActual} de la política de datos.`
+      : `${yo.nombre} aceptó la política de datos.`);
     return respuesta(ctx, { ok: true });
   }
 
@@ -678,6 +729,29 @@ async function enrutar(ctx) {
     }
   }
 
+  // 04-12 · Sala nueva (bloque 4): el tablero del Aguinaldo para quien lleva el concurso sin ser CG (Operaciones).
+  // Solo lo que ya es público en la app: apodo, luces, amigos y etapa. Ni nombre, ni correo, ni código, ni motivos
+  // (Ley 1581: lo mínimo para el cargo). CG usa GET /aguinaldo, con todo.
+  if (m === "GET" && r0 === "aguinaldo" && r1 === "tablero" && !r2) {
+    if (!puede(yo.rol, "concurso")) return error(ctx, "permiso", 403);
+    if (!env.COMUNIDAD) return error(ctx, "sin-comunidad", 503);
+    const C = env.COMUNIDAD;
+    const todas = async (sql) => (await C.prepare(sql).all()).results;
+    const etapas = await todas("select id, desde, hasta from nav_etapas order by orden");
+    const enCurso = etapas.find((e) => ctx.ahora >= Date.parse(e.desde) && ctx.ahora < Date.parse(e.hasta));
+    const cfg = Object.fromEntries((await todas("select clave, valor from config where clave in ('aguinaldo_meta')")).map((f) => [f.clave, f.valor]));
+    const participantes = await todas(
+      `select p.id, p.apodo, p.descalificado, p.padrino,
+              coalesce((select sum(n.puntos) from nav_puntos n where n.participante = p.id), 0) as puntos,
+              (select count(*) from nav_invitaciones i where i.codigo = p.codigo and i.anulada = 0 and i.activa_en is not null) as activos
+         from nav_participantes p where p.descalificado = 0 order by puntos desc, p.inscrito_en`);
+    return respuesta(ctx, {
+      ok: true, etapas, actual: enCurso ? enCurso.id : null, meta: +cfg.aguinaldo_meta || 10000,
+      lucesPublicas: await lucesDeLaApp(C, (await medidores(ctx)).descargas?.total),
+      participantes: participantes.map((p) => ({ id: p.id, apodo: p.apodo, puntos: p.puntos, activos: p.activos, padrino: !!p.padrino })),
+    });
+  }
+
   // Ideas
   if (m === "POST" && r0 === "ideas" && !r1) {
     if (!puede(yo.rol, "idea")) return error(ctx, "permiso", 403);
@@ -702,7 +776,7 @@ async function enrutar(ctx) {
     if (r2 === "descartar") {
       if (!duenio) return error(ctx, "permiso", 403);
       await db.prepare("update ideas set descartada = 1, actualizada_en = ? where id = ?").bind(ctx.ahora, r1).run();
-      await anotar(ctx, yo.id, "idea", `Camilo descartó «${idea.titulo}».`);
+      await anotar(ctx, yo.id, "idea", `CG descartó «${idea.titulo}».`);
       return respuesta(ctx, { ok: true });
     }
     const c = await leerCuerpo(ctx);
@@ -768,7 +842,7 @@ async function enrutar(ctx) {
     }
     await db.prepare("insert into accesos (id, persona_id, plataforma, permiso, estado, motivo, creado_en, actualizado_en) values (?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(nuevoId(), para, plataforma, permiso || null, estado, motivo || null, ctx.ahora, ctx.ahora).run();
-    await anotar(ctx, yo.id, "acceso", duenio ? `Camilo registró ${plataforma} como concedido.` : `${yo.nombre} pidió acceso a ${plataforma}.`);
+    await anotar(ctx, yo.id, "acceso", duenio ? `CG registró ${plataforma} como concedido.` : `${yo.nombre} pidió acceso a ${plataforma}.`);
     return respuesta(ctx, { ok: true });
   }
 
@@ -813,8 +887,117 @@ async function enrutar(ctx) {
       contratacion,
     });
   }
+  // 04-12 · Sala nueva (bloque 3): la lista de frentes (sin lo pesado de /sala) y un frente con su historial (la
+  // tabla avances que llena equipo/avance.mjs).
+  if (m === "GET" && r0 === "frentes" && !r1) {
+    const { results: frentes } = await db.prepare("select id, nombre, version, estado, avance, espera, progreso, sesion, actualizado_en from frentes order by orden").all();
+    return respuesta(ctx, { ok: true, frentes });
+  }
+  if (m === "GET" && r0 === "frentes" && /^[a-z0-9-]{1,32}$/.test(r1 || "") && !r2) {
+    const frente = await db.prepare("select id, nombre, version, estado, avance, espera, progreso, sesion, actualizado_en from frentes where id = ?").bind(r1).first();
+    if (!frente) return error(ctx, "no-existe", 404);
+    const { results: historial } = await db.prepare("select id, titulo, detalle, hecho_en from avances where frente = ? order by hecho_en desc limit 50").bind(r1).all();
+    return respuesta(ctx, { ok: true, frente, historial });
+  }
+  // 04-12 · Sala nueva (bloque 3): las ideas con quién las propuso y quién las lleva, y las listas de fases y capas.
+  if (m === "GET" && r0 === "ideas" && !r1) {
+    const { results: ideas } = await db.prepare(`select i.id, i.numero, i.titulo, i.para_que, i.version, i.fase, i.capa, i.enlace, i.descartada,
+                                                        i.creada_en, i.actualizada_en, a.nombre as autor, r.nombre as responsable
+                                                   from ideas i left join personas a on a.id = i.autor_id left join personas r on r.id = i.responsable_id
+                                                  order by i.numero desc`).all();
+    return respuesta(ctx, { ok: true, ideas, fases: FASES, capas: CAPAS, versionObjetivo: cfg.version_objetivo || null });
+  }
+  // 04-12 · Sala nueva: lo que pinta el Resumen. Solo cifras: sin nombres ni correos de los participantes (eso queda
+  // en /aguinaldo, que abre la sección del concurso). La serie es la que anota el Cron Trigger (anotarSerie).
+  if (m === "GET" && r0 === "resumen") {
+    const all = (sql, ...b) => db.prepare(sql).bind(...b).all().then((r) => r.results);
+    const med = await medidores(ctx);
+    let aguinaldo = null;
+    if (env.COMUNIDAD) {
+      try {
+        const C = env.COMUNIDAD;
+        const etapas = (await C.prepare("select id, desde, hasta from nav_etapas order by orden").all()).results
+          .map((e) => ({ id: e.id, desde: Date.parse(e.desde), hasta: Date.parse(e.hasta) }));
+        const meta = await C.prepare("select valor from config where clave = 'aguinaldo_meta'").first();
+        const gente = await C.prepare("select count(*) as n from nav_participantes where descalificado = 0").first();
+        aguinaldo = {
+          luces: await lucesDeLaApp(C, med.descargas?.total), meta: +(meta && meta.valor) || 10000, participantes: gente.n,
+          actual: etapas.find((e) => ctx.ahora >= e.desde && ctx.ahora < e.hasta)?.id || null, etapas,
+        };
+      } catch {
+        aguinaldo = null; // la base de la comunidad todavía no tiene las tablas del concurso
+      }
+    }
+    let filas = [];
+    try {
+      filas = await all("select fecha, clave, valor from serie where fecha >= ? and clave in ('luces', 'descargas') order by fecha",
+        enColombia(ctx.ahora - 90 * DIA_MS).fecha);
+    } catch {
+      filas = []; // sin la migración de la serie todavía
+    }
+    const de = (clave) => filas.filter((f) => f.clave === clave).map(({ fecha, valor }) => ({ fecha, valor }));
+    return respuesta(ctx, {
+      ok: true, aguinaldo, descargas: med.descargas, serie: { luces: de("luces"), descargas: de("descargas") },
+      frentes: await all("select id, nombre, version, estado, avance, espera, progreso, actualizado_en from frentes order by orden"),
+      hora: ctx.ahora,
+    });
+  }
+  // 04-12 · Sala nueva: «Necesita tu decisión». Junta en una lista lo que espera a CG; primero lo que tiene plazo
+  // legal (Ley 1581: los reclamos se responden en 15 días hábiles), después lo más viejo.
+  if (m === "GET" && r0 === "decisiones") {
+    const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const all = (sql, ...b) => db.prepare(sql).bind(...b).all().then((r) => r.results);
+    const lista = [];
+    for (const s of await all(`select s.id, s.tipo, s.creada_en, p.nombre from solicitudes s join personas p on p.id = s.persona_id
+                                where s.respondida_en is null order by s.creada_en`)) {
+      const vence = venceEnHabiles(enColombia(s.creada_en).fecha, 15, festivos);
+      lista.push({ tipo: "solicitud", id: s.id, titulo: `${s.nombre} pide ${s.tipo === "borrar" ? "borrar" : "corregir"} sus datos`,
+        de: s.nombre, desde: s.creada_en, vence, seccion: "datos", accion: "Responder" });
+    }
+    for (const a of await all(`select a.id, a.folio, a.firmada_en, p.nombre from actas a join personas p on p.id = a.persona_id
+                                where a.contrafirmada_en is null and p.estado != 'terminada' order by a.firmada_en`)) {
+      lista.push({ tipo: "acta", id: a.id, titulo: `Contrafirmar el acta de ${a.nombre}`, detalle: a.folio, de: a.nombre,
+        desde: a.firmada_en, seccion: "luz-verde", accion: "Contrafirmar" });
+    }
+    for (const d of await all(`select d.persona_id, d.enviado_en, p.nombre from datos_pago d join personas p on p.id = d.persona_id
+                                where d.estado = 'revision' order by d.enviado_en`)) {
+      lista.push({ tipo: "pago", id: d.persona_id, titulo: `Revisar los datos de pago de ${d.nombre}`, de: d.nombre,
+        desde: d.enviado_en, seccion: "pagos", accion: "Revisar" });
+    }
+    for (const a of await all(`select a.id, a.plataforma, a.permiso, a.creado_en, p.nombre from accesos a join personas p on p.id = a.persona_id
+                                where a.estado = 'pedido' order by a.creado_en`)) {
+      lista.push({ tipo: "acceso", id: a.id, titulo: `${a.nombre} pide acceso a ${a.plataforma}`, detalle: a.permiso || null,
+        de: a.nombre, desde: a.creado_en, seccion: "luz-verde", accion: "Decidir" });
+    }
+    for (const f of await all("select id, nombre, espera, version, actualizado_en from frentes where estado = 'espera-cg' order by actualizado_en")) {
+      lista.push({ tipo: "frente", id: f.id, titulo: f.espera ? mayuscula(f.espera.replace(/^CG:\s*/, "")) : `${f.nombre} espera tu decisión`,
+        detalle: f.version || null, de: f.nombre, desde: f.actualizado_en, seccion: "frentes", accion: "Ver" });
+    }
+    // Las ideas que solo CG mueve: de planteamiento a luz verde, y de probada a lanzada (puedeMoverIdea).
+    for (const i of await all(`select i.id, i.titulo, i.fase, i.version, i.actualizada_en, a.nombre as autor from ideas i left join personas a on a.id = i.autor_id
+                                where i.descartada = 0 and i.fase in (2, 5) order by i.actualizada_en`)) {
+      lista.push({ tipo: "idea", id: i.id, titulo: i.fase === 2 ? `Dar luz verde a «${i.titulo}»` : `Lanzar «${i.titulo}»`,
+        detalle: i.version || null, de: i.autor || "Sala", desde: i.actualizada_en, seccion: "ideas", accion: "Decidir" });
+    }
+    const resenas = await resenasDeLaSala(env);
+    const pendientes = resenas ? resenas.lista.filter((r) => r.estado === "pendiente") : [];
+    if (pendientes.length) {
+      const primera = Math.min(...pendientes.map((r) => Date.parse(`${String(r.creada_en).replace(" ", "T")}Z`) || ctx.ahora));
+      lista.push({ tipo: "resenas", id: "resenas", titulo: pendientes.length === 1 ? "Una reseña por moderar" : `${pendientes.length} reseñas por moderar`,
+        de: "Web", desde: primera, seccion: "resenas", accion: "Moderar" });
+    }
+    lista.sort((x, y) => (x.vence ? 0 : 1) - (y.vence ? 0 : 1) || (x.vence || "").localeCompare(y.vence || "") || x.desde - y.desde);
+    return respuesta(ctx, { ok: true, decisiones: lista, hora: ctx.ahora });
+  }
+
   if (m === "GET" && r0 === "medidores") {
     return respuesta(ctx, { ok: true, ...(await medidores(ctx)) });
+  }
+  // 04-12 · Sala nueva (bloque 4): las reseñas sin pedir /sala entera (las pendientes y lo revisado en 7 días).
+  if (m === "GET" && r0 === "resenas" && !r1) {
+    const r = await resenasDeLaSala(env);
+    if (!r) return error(ctx, "sin-comunidad", 503);
+    return respuesta(ctx, { ok: true, ...r });
   }
   // Las reseñas de lifemusic.app/calificar: el dueño las publica, las oculta o las devuelve a pendiente.
   if (m === "POST" && r0 === "resenas" && ID.test(r1 || "") && r2 === "estado") {
@@ -824,7 +1007,7 @@ async function enrutar(ctx) {
     const r = await env.COMUNIDAD.prepare("update resenas set estado = ?, revisada_en = datetime('now') where id = ?").bind(c.estado, r1).run();
     if (!r.meta.changes) return error(ctx, "no-existe", 404);
     const que = { aprobada: "publicó", oculta: "ocultó", pendiente: "devolvió a pendiente" }[c.estado];
-    await anotar(ctx, yo.id, "resena", `Camilo ${que} una reseña de la web.`);
+    await anotar(ctx, yo.id, "resena", `CG ${que} una reseña de la web.`);
     return respuesta(ctx, { ok: true });
   }
   // 2.1.1 · El Aguinaldo: CG sube a mano las luces de la comunidad (pedido del 14-11); nunca bajan. La app muestra
@@ -838,7 +1021,7 @@ async function enrutar(ctx) {
     const antes = fila ? parseInt(fila.valor, 10) || 0 : 0;
     if (valor <= antes) return error(ctx, "solo-sube", 409, { antes });
     await env.COMUNIDAD.prepare("insert or replace into config (clave, valor) values ('aguinaldo_luces', ?)").bind(String(valor)).run();
-    await anotar(ctx, yo.id, "aguinaldo", `Camilo subió las luces del Aguinaldo a ${valor}.`);
+    await anotar(ctx, yo.id, "aguinaldo", `CG subió las luces del Aguinaldo a ${valor}.`);
     return respuesta(ctx, { ok: true, valor });
   }
   // 2.1.1 · El panel del Aguinaldo (B5): participantes con sus puntos, invitaciones y las acciones de CG.
@@ -863,6 +1046,8 @@ async function enrutar(ctx) {
       return respuesta(ctx, {
         ok: true, etapas, actual: enCurso ? enCurso.id : null, etapaDePuntos: etapa,
         luces: +cfg.aguinaldo_luces || 0, meta: +cfg.aguinaldo_meta || 10000,
+        // Lo que ve la gente en la app: el mayor entre las luces de CG y las descargas de GitHub (concurso-base.js).
+        lucesPublicas: await lucesDeLaApp(C, (await medidores(ctx)).descargas?.total),
         participantes, invitaciones, ensayo: ctx.ahora < Date.parse(ENSAYO_HASTA),
       });
     }
@@ -871,7 +1056,7 @@ async function enrutar(ctx) {
       const r = await C.prepare("update nav_invitaciones set anulada = 1 where substr(aparato_hash, 1, 12) = ?1 and anulada = 0").bind(r2).run();
       if (!r.meta.changes) return error(ctx, "no-existe", 404);
       await C.prepare("delete from nav_puntos where tipo = 'invitado' and detalle = ?1").bind(r2).run();
-      await anotar(ctx, yo.id, "aguinaldo", "Camilo anuló una invitación del Aguinaldo.");
+      await anotar(ctx, yo.id, "aguinaldo", "CG anuló una invitación del Aguinaldo.");
       return respuesta(ctx, { ok: true });
     }
     // Descalificar (con motivo) o devolver a un participante.
@@ -882,7 +1067,7 @@ async function enrutar(ctx) {
       if (si && motivo.length < 3) return error(ctx, "motivo");
       const r = await C.prepare("update nav_participantes set descalificado = ?2, motivo = ?3 where id = ?1").bind(r2, si ? 1 : 0, motivo).run();
       if (!r.meta.changes) return error(ctx, "no-existe", 404);
-      await anotar(ctx, yo.id, "aguinaldo", si ? "Camilo descalificó a un participante del Aguinaldo." : "Camilo devolvió a un participante al Aguinaldo.");
+      await anotar(ctx, yo.id, "aguinaldo", si ? "CG descalificó a un participante del Aguinaldo." : "CG devolvió a un participante al Aguinaldo.");
       return respuesta(ctx, { ok: true });
     }
     // Regalar luces o amigos (CG, 03-12). Las luces van como «bono» en la ronda en curso. Cada amigo de regalo cuenta
@@ -919,7 +1104,7 @@ async function enrutar(ctx) {
       }
       await C.batch(lote);
       const que = [luces ? `${luces} luces` : "", amigos ? (amigos === 1 ? "1 amigo" : `${amigos} amigos`) : ""].filter(Boolean).join(" y ");
-      await anotar(ctx, yo.id, "aguinaldo", `Camilo le regaló ${que} a ${p.apodo} en el Aguinaldo. Motivo: ${motivo}`);
+      await anotar(ctx, yo.id, "aguinaldo", `CG le regaló ${que} a ${p.apodo} en el Aguinaldo. Motivo: ${motivo}`);
       return respuesta(ctx, { ok: true });
     }
     // Borrar el ensayo: todo a cero; las fechas no se tocan. Solo antes de que empiece el concurso de verdad, para que
@@ -932,7 +1117,7 @@ async function enrutar(ctx) {
         C.prepare("delete from nav_invitaciones"),
         C.prepare("delete from nav_participantes"),
       ]);
-      await anotar(ctx, yo.id, "aguinaldo", "Camilo borró el ensayo del Aguinaldo: todos arrancan de cero el 2 de diciembre.");
+      await anotar(ctx, yo.id, "aguinaldo", "CG borró el ensayo del Aguinaldo: todos arrancan de cero el 2 de diciembre.");
       return respuesta(ctx, { ok: true });
     }
   }
@@ -941,7 +1126,7 @@ async function enrutar(ctx) {
     const c = await leerCuerpo(ctx);
     if (!c || typeof c.activa !== "boolean") return error(ctx, "cuerpo");
     await db.prepare("insert or replace into config (clave, valor) values ('equipo_contratacion', ?)").bind(c.activa ? "1" : "0").run();
-    await anotar(ctx, yo.id, "contratacion", `Camilo ${c.activa ? "encendió" : "apagó"} «Equipo y contratación».`);
+    await anotar(ctx, yo.id, "contratacion", `CG ${c.activa ? "encendió" : "apagó"} «Equipo y contratación».`);
     return respuesta(ctx, { ok: true });
   }
   if (m === "POST" && r0 === "ideas" && ID.test(r1 || "") && r2 === "capa") {
@@ -1005,7 +1190,7 @@ async function enrutar(ctx) {
   if (m === "POST" && r0 === "invitaciones" && ID.test(r1 || "") && r2 === "anular") {
     const r = await db.prepare("update invitaciones set anulada_en = ? where id = ? and usada_en is null and anulada_en is null").bind(ctx.ahora, r1).run();
     if (!r.meta.changes) return error(ctx, "no-existe", 404);
-    await anotar(ctx, yo.id, "pase-anulado", "Camilo anuló un pase sin usar.");
+    await anotar(ctx, yo.id, "pase-anulado", "CG anuló un pase sin usar.");
     return respuesta(ctx, { ok: true });
   }
   if (m === "POST" && r0 === "personas" && ID.test(r1 || "") && r2 === "estado") {
@@ -1014,7 +1199,7 @@ async function enrutar(ctx) {
     const p = await db.prepare("select nombre, estado from personas where id = ? and rol != 'duenio'").bind(r1).first();
     if (!p || p.estado === "terminada" || p.estado === "invitada") return error(ctx, "no-existe", 404);
     await db.prepare("update personas set estado = ? where id = ?").bind(c.estado, r1).run();
-    await anotar(ctx, yo.id, "persona", `Camilo puso a ${p.nombre} ${c.estado === "pausa" ? "en pausa" : c.estado === "prueba" ? "en prueba" : "activa"}.`);
+    await anotar(ctx, yo.id, "persona", `CG puso a ${p.nombre} ${c.estado === "pausa" ? "en pausa" : c.estado === "prueba" ? "en prueba" : "activa"}.`);
     return respuesta(ctx, { ok: true });
   }
   if (m === "POST" && r0 === "personas" && ID.test(r1 || "") && r2 === "cortar") {
@@ -1026,7 +1211,7 @@ async function enrutar(ctx) {
       db.prepare("update invitaciones set anulada_en = ? where persona_id = ? and usada_en is null and anulada_en is null").bind(ctx.ahora, r1),
     ]);
     const { results: accesos } = await db.prepare("select id, plataforma, permiso from accesos where persona_id = ? and estado = 'concedido'").bind(r1).all();
-    await anotar(ctx, yo.id, "acceso-cortado", `Camilo cortó el acceso de ${p.nombre}. Se cerraron todas sus sesiones.`);
+    await anotar(ctx, yo.id, "acceso-cortado", `CG cortó el acceso de ${p.nombre}. Se cerraron todas sus sesiones.`);
     return respuesta(ctx, { ok: true, accesosPorRetirar: accesos });
   }
   if (m === "GET" && r0 === "actas" && ID.test(r1 || "")) {
@@ -1044,7 +1229,7 @@ async function enrutar(ctx) {
     if (!svg) return error(ctx, "firma");
     const final = await sha256([a.huella, svg, ctx.ahora].join("\n"));
     await db.prepare("update actas set contrafirma = ?, contrafirmada_en = ?, huella_final = ? where id = ?").bind(svg, ctx.ahora, final, a.id).run();
-    await anotar(ctx, yo.id, "acta-completa", `Camilo firmó el acta ${a.folio} de ${a.nombre}. Quedó completa.`);
+    await anotar(ctx, yo.id, "acta-completa", `CG firmó el acta ${a.folio} de ${a.nombre}. Quedó completa.`);
     return respuesta(ctx, { ok: true, huellaFinal: final });
   }
   if (m === "POST" && r0 === "accesos" && ID.test(r1 || "") && r2 === "estado") {
@@ -1053,7 +1238,7 @@ async function enrutar(ctx) {
     const a = await db.prepare("select a.plataforma, p.nombre from accesos a join personas p on p.id = a.persona_id where a.id = ?").bind(r1).first();
     if (!a) return error(ctx, "no-existe", 404);
     await db.prepare("update accesos set estado = ?, actualizado_en = ? where id = ?").bind(c.estado, ctx.ahora, r1).run();
-    await anotar(ctx, yo.id, "acceso", `Camilo marcó ${a.plataforma} de ${a.nombre} como ${c.estado}.`);
+    await anotar(ctx, yo.id, "acceso", `CG marcó ${a.plataforma} de ${a.nombre} como ${c.estado}.`);
     return respuesta(ctx, { ok: true });
   }
   if (m === "POST" && r0 === "notas" && !r1) {
@@ -1062,7 +1247,7 @@ async function enrutar(ctx) {
     if (!titulo || cuerpo === null) return error(ctx, "campos");
     await db.prepare("insert into notas (id, autor_id, titulo, texto, fijada, creada_en) values (?, ?, ?, ?, ?, ?)")
       .bind(nuevoId(), yo.id, titulo, cuerpo || null, c.fijada ? 1 : 0, ctx.ahora).run();
-    await anotar(ctx, yo.id, "nota", `Camilo publicó la nota «${titulo}».`);
+    await anotar(ctx, yo.id, "nota", `CG publicó la nota «${titulo}».`);
     return respuesta(ctx, { ok: true });
   }
   if (m === "POST" && r0 === "notas" && ID.test(r1 || "") && r2 === "quitar") {
@@ -1071,7 +1256,7 @@ async function enrutar(ctx) {
   }
   if (m === "POST" && r0 === "solicitudes" && ID.test(r1 || "") && r2 === "responder") {
     await db.prepare("update solicitudes set respondida_en = ? where id = ? and respondida_en is null").bind(ctx.ahora, r1).run();
-    await anotar(ctx, yo.id, "solicitud-datos", "Camilo marcó una solicitud de datos como respondida.");
+    await anotar(ctx, yo.id, "solicitud-datos", "CG marcó una solicitud de datos como respondida.");
     return respuesta(ctx, { ok: true });
   }
   if (m === "POST" && r0 === "responsable") {
@@ -1091,7 +1276,7 @@ async function imprimirPase(ctx, p) {
   const vence = ctx.ahora + VIDA_PASE;
   await ctx.env.DB.prepare("insert into invitaciones (id, persona_id, huella, creada_en, vence_en) values (?, ?, ?, ?, ?)")
     .bind(nuevoId(), p.id, await huella(ctx.env, "pase", codigo), ctx.ahora, vence).run();
-  await anotar(ctx, null, "pase-impreso", `Camilo imprimió el pase Nº ${String(p.numero).padStart(4, "0")} para ${p.nombre}.`);
+  await anotar(ctx, null, "pase-impreso", `CG imprimió el pase Nº ${String(p.numero).padStart(4, "0")} para ${p.nombre}.`);
   const base = ctx.origen && (PRODUCCION.test(ctx.origen) || DESARROLLO.test(ctx.origen)) ? ctx.origen : "https://lifemusic.app";
   // El codigo va despues del #: el navegador no lo manda al servidor ni queda en registros.
   return { ok: true, codigo: formatoPase(codigo), enlace: `${base}/equipo/#pase=${formatoPase(codigo)}`, venceEn: vence, numero: p.numero, nombre: p.nombre };
@@ -1123,5 +1308,9 @@ export default {
       console.error("equipo:", e && e.stack ? e.stack : e);
       return error(ctx, "interno", 500);
     }
+  },
+  // Cron Trigger (wrangler.toml): la serie diaria del Resumen. En el plan gratis; si falla, no cobra.
+  async scheduled(evento, env, ec) {
+    ec.waitUntil(anotarSerie(env, evento.scheduledTime || Date.now()).catch((e) => console.error("serie:", e && e.stack ? e.stack : e)));
   },
 };

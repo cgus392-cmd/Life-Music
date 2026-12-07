@@ -30,3 +30,8 @@ database_id = "fb87242d-221d-441e-8706-e5cbd194a29f"
 [[kv_namespaces]]
 binding = "APKS"
 id = "a0f00aad8e234f8ebbd25c725e94129a"
+
+# Sala nueva (04-12): cada hora, la serie diaria del Resumen (anotarSerie en src/index.js).
+# Plan gratis: hasta 5 Cron Triggers por cuenta, sin costo.
+[triggers]
+crons = ["7 * * * *"]

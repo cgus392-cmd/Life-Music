@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   ALFABETO, codigoAlAzar, normalizarCodigo, formatoPase, estadoJornada, msDeColombia, enColombia,
   diaDelCargo, puedeMoverIdea, puede, actaDe, firmaDibujadaSvg, firmaEscritaSvg, taparDocumento,
-  semanaIso, fechaValida, hora12, textoDias, aparatoDe, texto,
+  semanaIso, fechaValida, hora12, textoDias, aparatoDe, texto, venceEnHabiles,
   resumenHoja, estadoToma, textoTelefono, androidValido, pruebaHoja, MARCAS, FASES,
 } from "../src/logica.js";
 
@@ -93,6 +93,22 @@ test("el acta trae folio, terminos y las 8 clausulas", () => {
   assert.equal(a.terminos[2][1], "Lunes a viernes, de 8:00 a. m. a 5:00 p. m.");
 });
 
+test("el acta v1 queda intacta y la v2 habla de CG y de la Sala de control", () => {
+  const v1 = JSON.stringify(actaDe(persona(), 1, 2026));
+  assert.match(v1, /orden de Camilo/);
+  assert.match(v1, /en la cabina/);
+  assert.match(v1, /prerregistro del concurso/);
+  const a2 = actaDe(persona(), 2, 2026);
+  const v2 = JSON.stringify(a2);
+  assert.equal(a2.version, 2);
+  assert.equal(a2.clausulas.length, 8);
+  assert.doesNotMatch(v2, /Camilo|cabina|prerregistro/);
+  assert.match(v2, /CG LABS \(«CG»\) apruebe/);
+  assert.match(v2, /orden de CG:/);
+  assert.match(v2, /en la Sala de control/);
+  assert.match(v2, /participan en sus concursos/);
+});
+
 test("la firma dibujada se arma en el servidor y rechaza lo raro", () => {
   const svg = firmaDibujadaSvg([[10, 20, 30, 40]], 400, 160);
   assert.match(svg, /^<svg[^>]*viewBox="0 0 400 160"><path [^>]*d="M10 20L30 40"\/><\/svg>$/);
@@ -156,4 +172,13 @@ test("telefono del supervisor y quien trabaja con la hoja", () => {
   assert.ok(puede("duenio", "sala") && !puede("supervisor", "sala"));
   assert.deepEqual(MARCAS, ["funciona", "falla", "no-pude"]);
   assert.equal(FASES[5], "Hecha · falta probar");
+});
+
+test("los 15 días hábiles de un reclamo saltan fines de semana y festivos", () => {
+  // Viernes 4 de diciembre de 2026, con el 8 (Inmaculada) y el 25 (Navidad) festivos.
+  const festivos = new Set(["2026-12-08", "2026-12-25"]);
+  assert.equal(venceEnHabiles("2026-12-04", 1, festivos), "2026-12-07");
+  assert.equal(venceEnHabiles("2026-12-04", 2, festivos), "2026-12-09");
+  assert.equal(venceEnHabiles("2026-12-04", 15, festivos), "2026-12-29");
+  assert.equal(venceEnHabiles("2026-12-04", 15, new Set()), "2026-12-25");
 });

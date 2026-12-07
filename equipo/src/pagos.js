@@ -220,13 +220,13 @@ export async function rutasDePagos(ctx, { yo, duenio, m, r0, r1, r2, r3, conActa
       if (!d) return error(ctx, "no-existe", 404);
       if (c && c.aprobar === true) {
         await db.prepare("update datos_pago set estado = 'aprobado', motivo = null, revisado_en = ? where persona_id = ?").bind(ctx.ahora, r1).run();
-        await anotar(ctx, yo.id, "pago", "Camilo aprobó unos datos de pago.");
+        await anotar(ctx, yo.id, "pago", "CG aprobó unos datos de pago.");
         return respuesta(ctx, { ok: true });
       }
       const motivo = c && texto(c.corregir, 300, { multilinea: true });
       if (!motivo || motivo.length < 3) return error(ctx, "motivo");
       await db.prepare("update datos_pago set estado = 'corregir', motivo = ?, revisado_en = ? where persona_id = ?").bind(motivo, ctx.ahora, r1).run();
-      await anotar(ctx, yo.id, "pago", "Camilo pidió corregir unos datos de pago.");
+      await anotar(ctx, yo.id, "pago", "CG pidió corregir unos datos de pago.");
       return respuesta(ctx, { ok: true });
     }
     // Programar un pago.
@@ -246,7 +246,7 @@ export async function rutasDePagos(ctx, { yo, duenio, m, r0, r1, r2, r3, conActa
       if (!aNombre) return error(ctx, "a-nombre");
       await db.prepare("insert into pagos (id, persona_id, centavos, moneda, concepto, a_nombre, programado_en, estado, creado_en) values (?, ?, ?, ?, ?, ?, ?, 'aprobado', ?)")
         .bind(nuevoId(), r1, monto, moneda, concepto || null, aNombre, cuando, ctx.ahora).run();
-      await anotar(ctx, yo.id, "pago", "Camilo programó un pago de apoyo.");
+      await anotar(ctx, yo.id, "pago", "CG programó un pago de apoyo.");
       return respuesta(ctx, { ok: true });
     }
     // Marcarlo como enviado (los datos se borran 30 dias despues) o anularlo.
@@ -261,7 +261,7 @@ export async function rutasDePagos(ctx, { yo, duenio, m, r0, r1, r2, r3, conActa
         const quedan = await db.prepare("select count(*) as n from pagos where persona_id = ? and estado = 'aprobado'").bind(p.persona_id).first();
         if (!quedan.n) await db.prepare("update datos_pago set borrar_en = ? where persona_id = ?").bind(ctx.ahora + GUARDAR_TRAS_PAGO, p.persona_id).run();
       }
-      await anotar(ctx, yo.id, "pago", estado === "pagado" ? "Camilo marcó un pago de apoyo como enviado." : "Camilo anuló un pago de apoyo.");
+      await anotar(ctx, yo.id, "pago", estado === "pagado" ? "CG marcó un pago de apoyo como enviado." : "CG anuló un pago de apoyo.");
       return respuesta(ctx, { ok: true });
     }
     return null;

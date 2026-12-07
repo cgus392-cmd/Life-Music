@@ -116,6 +116,20 @@ export function diaDeSemana(fecha) {
   return new Date(Date.UTC(a, m - 1, d)).getUTCDay();
 }
 
+/**
+ * El último día para responder a la persona: n días hábiles (lunes a viernes, sin festivos) contados desde el día
+ * siguiente al que llegó la solicitud. Ley 1581, art. 15: los reclamos (corregir o borrar) se responden en 15.
+ */
+export function venceEnHabiles(fecha, n, festivos) {
+  let f = fecha;
+  for (let k = 0; k < n; ) {
+    f = sumarDias(f, 1);
+    const d = diaDeSemana(f);
+    if (d !== 0 && d !== 6 && !festivos.has(f)) k++;
+  }
+  return f;
+}
+
 export function fechaValida(f) {
   return typeof f === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f) && sumarDias(f, 0) === f;
 }
@@ -227,9 +241,16 @@ export function textoDias(p) {
 
 export const folioDe = (p, anio) => `LM-EQ-${anio}-${String(p.numero).padStart(3, "0")}`;
 
-/** El acta, armada con los datos del pase. Lo que se firma es este objeto en JSON, tal cual. */
+/**
+ * El acta, armada con los datos del pase. Lo que se firma es este objeto en JSON, tal cual.
+ * Version 1 (18-10-2026): el texto de la cabina, intacto, porque las actas firmadas guardan su propio texto.
+ * Version 2 (04-12-2026, Sala de control nueva): «CG» en vez de «Camilo», «la Sala de control» en vez de «la cabina»
+ * y los datos de quienes participan en los concursos. Rige cuando config acta_version = 2.
+ */
 export function actaDe(p, version, anio) {
   const total = p.desde && p.hasta ? Math.round((Date.parse(p.hasta) - Date.parse(p.desde)) / DIA_MS) + 1 : null;
+  const v2 = version >= 2;
+  const cg = v2 ? "CG" : "Camilo";
   return {
     folio: folioDe(p, anio),
     version,
@@ -243,13 +264,15 @@ export function actaDe(p, version, anio) {
     clausulas: [
       ["Funciones", p.rol === "operaciones"
         ? "Mantener en orden la operación de Life Music: revisar el estado de los servicios, ordenar los informes de los probadores, llevar la bitácora de incidencias y proponer ideas."
-        : "Planear las ideas y ejecutar las que Camilo apruebe, siguiendo el ciclo de cuatro fases: idea, planteamiento técnico, ejecución y pruebas."],
-      ["Publicación", "Nada se publica sin la orden de Camilo: ni la app, ni la web, ni los servidores. El trabajo se entrega en una rama con su PR."],
-      ["Confidencialidad", "Lo que se ve en la cabina y en los sistemas es confidencial durante el cargo y después de terminarlo."],
-      ["Datos de usuarios", "No se accede ni se copia el prerregistro del concurso ni ningún dato personal de quienes usan la app."],
+        : `Planear las ideas y ejecutar las que ${v2 ? "CG LABS («CG»)" : cg} apruebe, siguiendo el ciclo de cuatro fases: idea, planteamiento técnico, ejecución y pruebas.`],
+      ["Publicación", `Nada se publica sin la orden de ${cg}: ni la app, ni la web, ni los servidores. El trabajo se entrega en una rama con su PR.`],
+      ["Confidencialidad", `Lo que se ve en ${v2 ? "la Sala de control" : "la cabina"} y en los sistemas es confidencial durante el cargo y después de terminarlo.`],
+      ["Datos de usuarios", v2
+        ? "No se accede ni se copia ningún dato personal de quienes usan la app o participan en sus concursos, salvo lo que el cargo pida y solo dentro de la Sala de control."
+        : "No se accede ni se copia el prerregistro del concurso ni ningún dato personal de quienes usan la app."],
       ["Accesos", "Cada plataforma con cuenta propia. Las claves nunca van por chat. Al terminar el cargo se retiran todos los accesos."],
       ["Licencia", "Lo que se aporte al código se publica bajo la licencia GPL-3.0 del proyecto, como el resto de Life Music."],
-      ["Fin del cargo", "El cargo termina en la fecha de vigencia o antes, si cualquiera de las partes lo pide. Camilo puede cerrar el acceso en cualquier momento."],
+      ["Fin del cargo", `El cargo termina en la fecha de vigencia o antes, si cualquiera de las partes lo pide. ${cg} puede cerrar el acceso en cualquier momento.`],
       ["Contrato aparte", "Esta acta deja constancia de que se acepta el cargo y sus reglas. No reemplaza el contrato de trabajo o de prestación de servicios, que se firma por separado."],
     ],
   };
