@@ -1,0 +1,134 @@
+/* Pulso para la Sala de control (propuesta A · Consola, aprobada por CG el 04-12-2026).
+   Los valores salen de Brand/maquetas/2026-12-04-sala-plataforma/sala.html. No se usan colores sueltos:
+   todo pasa por estos tokens. El tema es automático (claro u oscuro según el aparato, decisión de CG del 18-10).
+   El coral solo es el pulso: la línea de los datos, la marca de la sección activa y el foco del teclado. */
+
+@font-face {
+  font-family: "Geist";
+  src: url("/equipo/fuentes/geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/equipo/fuentes/geist-mono.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --fondo: #f5f5f3;
+  --superficie: #ffffff;
+  --hundido: #ededea;
+  --linea: #e2e2dd;
+  --linea-fuerte: #cfcfc9;
+  --texto: #111111;
+  --texto-2: #4a4a47;
+  --texto-3: #696966;
+  --pulso: #e5532a;
+  --pulso-suave: rgba(229, 83, 42, 0.1);
+  --cabeza: #ff6b3d; /* la cabeza de la nota del logo; no lleva texto encima */
+  /* Barras de datos sin énfasis, claras como en la maqueta: 2:1 contra la superficie. El validador lo deja con
+     alivio: la tabla gemela («Ver como tabla»), el globo y las cifras de la más nueva y la mayor (04-12). */
+  --barra: #b5b5af;
+  --primario: #111111;
+  --sobre-primario: #f5f5f3;
+  --foco: #e5532a;
+  --ok: #1f6b43;
+  --ok-f: #e6f2ea;
+  --aviso: #8a5a00;
+  --aviso-f: #fbf0da;
+  --error: #b3261e;
+  --error-f: #fbe7e5;
+  --info: #2f4a7a;
+  --info-f: #e8edf6;
+  --neutro-f: #ecece8;
+  --sombra: 0 1px 2px rgba(17, 17, 17, 0.06), 0 8px 24px rgba(17, 17, 17, 0.06);
+
+  --letra: "Geist", system-ui, sans-serif;
+  --letra-mono: "Geist Mono", ui-monospace, monospace;
+  --radio: 12px;
+  --radio-control: 8px;
+  --ancho-lateral: 248px;
+  --alto-superior: 56px;
+  --alto-barra-movil: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    color-scheme: dark;
+    --fondo: #0e0e0e;
+    --superficie: #161615;
+    --hundido: #1c1c1b;
+    --linea: #2a2a28;
+    --linea-fuerte: #3a3a37;
+    --texto: #f5f5f3;
+    --texto-2: #c9c9c4;
+    --texto-3: #9a9a95;
+    --barra: #4d4d49;
+    --pulso: #ff6b3d;
+    --pulso-suave: rgba(255, 107, 61, 0.14);
+    --primario: #f5f5f3;
+    --sobre-primario: #111111;
+    --foco: #ff6b3d;
+    --ok: #7fd3a2;
+    --ok-f: #132a1e;
+    --aviso: #f2c36b;
+    --aviso-f: #2e2410;
+    --error: #ff8a80;
+    --error-f: #341614;
+    --info: #a9beea;
+    --info-f: #18213a;
+    --neutro-f: #232321;
+    --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Solo para revisar capturas en desarrollo (?tema=oscuro). En producción manda el aparato. */
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --fondo: #0e0e0e;
+  --superficie: #161615;
+  --hundido: #1c1c1b;
+  --linea: #2a2a28;
+  --linea-fuerte: #3a3a37;
+  --texto: #f5f5f3;
+  --texto-2: #c9c9c4;
+  --texto-3: #9a9a95;
+  --barra: #4d4d49;
+  --pulso: #ff6b3d;
+  --pulso-suave: rgba(255, 107, 61, 0.14);
+  --primario: #f5f5f3;
+  --sobre-primario: #111111;
+  --foco: #ff6b3d;
+  --ok: #7fd3a2;
+  --ok-f: #132a1e;
+  --aviso: #f2c36b;
+  --aviso-f: #2e2410;
+  --error: #ff8a80;
+  --error-f: #341614;
+  --info: #a9beea;
+  --info-f: #18213a;
+  --neutro-f: #232321;
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* Piezas que cambian con el tema (el lockup de CG LABS): la misma regla que los colores. */
+.solo-oscuro {
+  display: none !important;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .solo-oscuro {
+    display: block !important;
+  }
+  :root:not([data-tema="claro"]) .solo-claro {
+    display: none !important;
+  }
+}
+:root[data-tema="oscuro"] .solo-oscuro {
+  display: block !important;
+}
+:root[data-tema="oscuro"] .solo-claro {
+  display: none !important;
+}

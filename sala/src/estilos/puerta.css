@@ -1,0 +1,357 @@
+/* La puerta (pase, arranque, política, acta) y los formularios comunes. */
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.campo-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.campo-form label,
+.etiqueta-campo {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto);
+}
+.control {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radio-control);
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 15px;
+}
+.control.mono {
+  font-family: var(--letra-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.control:hover {
+  border-color: var(--texto-3);
+}
+.control:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+.control[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.ayuda {
+  font-size: 12.5px;
+  color: var(--texto-3);
+}
+.error-form {
+  padding: 10px 12px;
+  border-radius: var(--radio-control);
+  background: var(--error-f);
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 520;
+}
+.btn.grande {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+.fila-botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.enlace {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 560;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--linea-fuerte);
+  cursor: pointer;
+}
+.enlace:hover {
+  text-decoration-color: var(--texto);
+}
+.enlace[disabled] {
+  color: var(--texto-3);
+  cursor: not-allowed;
+}
+.aviso-legal {
+  font-size: 12px;
+  color: var(--texto-3);
+  border-top: 1px solid var(--linea);
+  padding-top: 14px;
+}
+
+.casillas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.casilla {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  line-height: 1.5;
+}
+.casilla input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: var(--primario);
+}
+
+/* Qué cambió en la política, para quien ya había aceptado otra versión. */
+.lista-cambios {
+  padding: 12px 14px 12px 32px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-control);
+  background: var(--hundido);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
+/* El pase validado: nombre, cargo y vencimiento. */
+.pase-datos {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-control);
+}
+.pase-datos div {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.pase-datos div + div {
+  border-top: 1px solid var(--linea);
+}
+.pase-datos dt {
+  color: var(--texto-3);
+  font-size: 12.5px;
+}
+.pase-datos dd {
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Documentos legales (política y acta): hoja ancha y legible. */
+.pagina-documento {
+  min-height: 100dvh;
+  padding: 0 16px 48px;
+}
+.pagina-documento-cab {
+  max-width: 1120px;
+  margin: 0 auto;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pagina-documento-cab .volver {
+  color: var(--texto);
+}
+.documento {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 36px 40px;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  line-height: 1.6;
+}
+.documento-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--linea);
+}
+.documento-version {
+  flex: none;
+  text-align: right;
+  font-size: 12px;
+  color: var(--texto-3);
+}
+.documento h2 {
+  margin-top: 12px;
+}
+.documento ul,
+.documento ol {
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ley {
+  font-size: 12.5px;
+  color: var(--texto-3);
+}
+.falta {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--aviso-f);
+  color: var(--aviso);
+}
+
+/* El acta: documento a la izquierda, fichas a la derecha. */
+.pasos {
+  list-style: none;
+  display: flex;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--texto-3);
+}
+.pasos li + li::before {
+  content: "›";
+  margin-right: 8px;
+}
+.pasos [aria-current="step"] {
+  color: var(--texto);
+  font-weight: 600;
+}
+.acta-mesa {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+.acta-mesa .documento {
+  max-width: none;
+  margin: 0;
+}
+.terminos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-control);
+}
+.terminos div {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--linea);
+}
+.terminos dt {
+  font-size: 12px;
+  color: var(--texto-3);
+}
+.terminos dd {
+  font-weight: 560;
+}
+.clausulas {
+  padding-left: 20px;
+}
+.acta-campos,
+.acta-firmas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 8px;
+}
+.lienzo-firma {
+  position: relative;
+  height: 160px;
+  margin-top: 6px;
+  border: 1px dashed var(--linea-fuerte);
+  border-radius: var(--radio-control);
+  background: #ffffff; /* la firma es tinta azul sobre papel, también en oscuro */
+}
+.lienzo-firma canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.lienzo-firma .linea-base {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 40px;
+  border-bottom: 1px solid #cfcfc9;
+}
+/* Siempre dos renglones (estado arriba, acciones abajo): al firmar no se mueve nada bajo el dedo. */
+.firma-pie {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--texto-3);
+}
+.firma-pendiente {
+  height: 160px;
+  margin-top: 6px;
+  padding: 16px;
+  border-radius: var(--radio-control);
+  background: var(--hundido);
+  color: var(--texto-2);
+  font-size: 13px;
+}
+.acta-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 16px;
+}
+.acta-ficha {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.acta-ficha .grande {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.acta-ficha .btn {
+  align-self: flex-start;
+}
+
+@media (max-width: 899px) {
+  .acta-mesa {
+    grid-template-columns: 1fr;
+  }
+  .acta-lado {
+    position: static;
+  }
+  .documento {
+    padding: 24px 18px;
+  }
+  .documento-cab {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .documento-version {
+    text-align: left;
+  }
+  .terminos,
+  .acta-campos,
+  .acta-firmas {
+    grid-template-columns: 1fr;
+  }
+}

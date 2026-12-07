@@ -27,3 +27,24 @@
 # las bases con la tabla anonima. El script de /i/ vive afuera (/aguinaldo-invita.js) para que esta regla no lo trague.
 /i/*         /i/          200
 /aguinaldo   /aguinaldo/  301
+# Sala de control nueva (04-12, CG): las secciones son direcciones de la misma página (React). La Sala anterior
+# sigue en /equipo/anterior/ para lo que todavía no se ha mudado.
+/equipo/politica     /equipo/ 200
+/equipo/frentes      /equipo/ 200
+/equipo/ideas        /equipo/ 200
+/equipo/versiones    /equipo/ 200
+/equipo/aguinaldo    /equipo/ 200
+/equipo/resenas      /equipo/ 200
+/equipo/luz-verde    /equipo/ 200
+/equipo/personas     /equipo/ 200
+/equipo/pases        /equipo/ 200
+/equipo/pagos        /equipo/ 200
+/equipo/datos        /equipo/ 200
+/equipo/monitoreo    /equipo/ 200
+/equipo/conexiones   /equipo/ 200
+/equipo/bitacora     /equipo/ 200
+/equipo/hoja         /equipo/ 200
+/equipo/incidencias  /equipo/ 200
+/equipo/mi-pago      /equipo/ 200
+/equipo/historial    /equipo/ 200
+/equipo/tus-datos    /equipo/ 200

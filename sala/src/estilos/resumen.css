@@ -1,0 +1,447 @@
+/* Resumen del dueño (bloque 2): cuatro cajas en dos columnas, como la propuesta A. */
+
+.resumen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 24px;
+}
+.fecha-hoy {
+  font-size: 12.5px;
+}
+
+/* ── Piezas comunes de las cajas ── */
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tarjeta > [role="tabpanel"] {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.tarjeta-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 14px 18px;
+}
+.tarjeta-cab.apilada {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+.tarjeta-cab .sub {
+  font-size: 12.5px;
+}
+.tarjeta-pie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 18px;
+  margin-top: auto;
+}
+.caja-vacia {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.enlace.pequeno {
+  font-size: 12.5px;
+}
+
+/* ── Necesita tu decisión ── */
+.lista-decisiones {
+  list-style: none;
+}
+.lista-decisiones li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px 18px;
+}
+.lista-decisiones li + li {
+  border-top: 1px solid var(--linea);
+}
+.decision-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.decision-texto b {
+  font-weight: 580;
+}
+.decision-texto .t3 {
+  font-size: 12.5px;
+}
+.plazo.cerca {
+  color: var(--aviso);
+  font-weight: 560;
+}
+
+/* ── Aguinaldo contra la meta ── */
+.meta-cuerpo {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.meta-cifras {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+/* La cifra grande va en la letra de siempre y con números proporcionales (no tabulares). */
+.cifra-grande {
+  font-size: 28px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.meta-barra {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--hundido);
+  overflow: hidden;
+}
+.meta-barra span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--texto);
+}
+.meta-texto {
+  font-size: 12.5px;
+}
+
+/* ── Pestañas (Actividad, Frentes y Servicios) ── */
+.pestanas {
+  display: flex;
+  gap: 4px;
+  padding: 0 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--linea);
+}
+.pestana {
+  flex: none;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--texto-3);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pestana:hover {
+  color: var(--texto);
+}
+.pestana[data-active] {
+  color: var(--texto);
+  font-weight: 600;
+  border-bottom-color: var(--texto);
+}
+.pestana:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: -4px;
+  border-radius: 8px;
+}
+.pestanas.sin-titulo {
+  padding-top: 4px;
+}
+.actividad .tarjeta-cab {
+  min-height: 48px;
+  padding-bottom: 2px;
+}
+
+.panel {
+  padding: 18px 18px 14px;
+  transition: opacity 0.2s;
+}
+/* Mientras se vuelve a leer: lo anterior se queda, a media luz. */
+.panel.viejo {
+  opacity: 0.6;
+}
+.panel .caja-vacia {
+  padding: 4px 0;
+}
+.cifras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin-bottom: 14px;
+}
+.cifras div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cifras .t3 {
+  font-size: 12px;
+}
+.cifras b {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.panel-pie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 12.5px;
+}
+
+/* ── Los gráficos (vistas/resumen/Graficos.tsx) ── */
+.grafico {
+  position: relative;
+  border-radius: 8px;
+}
+.grafico:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 4px;
+}
+.grafico svg {
+  display: block;
+  overflow: visible;
+}
+.rejilla line {
+  stroke: var(--linea);
+  stroke-width: 1;
+}
+.rejilla text,
+.eje-x {
+  font: 10.5px var(--letra-mono);
+  font-variant-numeric: tabular-nums;
+  fill: var(--texto-3);
+}
+.eje-x.fuerte {
+  fill: var(--texto);
+  font-weight: 600;
+}
+.grafico .base {
+  stroke: var(--linea-fuerte);
+  stroke-width: 1;
+}
+.barra {
+  fill: var(--barra);
+  transition: opacity 0.15s;
+}
+.barra.nueva {
+  fill: var(--pulso);
+}
+/* La barra señalada se queda; las demás bajan. */
+.barras.con-activa .barra:not(.activa) {
+  opacity: 0.45;
+}
+.rotulo {
+  font: 560 12px var(--letra);
+  fill: var(--texto-2);
+}
+.rotulo.fuerte {
+  font-weight: 650;
+  fill: var(--texto);
+}
+.trazo {
+  fill: none;
+  stroke: var(--pulso);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cabeza {
+  fill: var(--cabeza);
+}
+.cruz {
+  stroke: var(--linea-fuerte);
+  stroke-width: 1;
+}
+.punto {
+  fill: var(--superficie);
+  stroke: var(--pulso);
+  stroke-width: 2;
+}
+.referencia line {
+  stroke: var(--texto-3);
+  stroke-width: 1;
+}
+.referencia text {
+  font: 500 11.5px var(--letra);
+  fill: var(--texto-3);
+}
+.globo {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.globo.abajo {
+  transform: translate(-50%, 0);
+}
+.globo b {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.globo span {
+  font-size: 12px;
+  color: var(--texto-3);
+}
+
+/* La tabla gemela de cada gráfico («Ver como tabla»). */
+.tabla-gemela {
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-control);
+}
+.tabla-gemela thead th {
+  position: sticky;
+  top: 0;
+  background: var(--superficie);
+}
+.tabla-gemela th[scope="row"] {
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--texto);
+}
+.tabla-gemela tr:last-child > * {
+  border-bottom: 0;
+}
+.cifra-tabla {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barras horizontales: cuánto tarda cada servicio. */
+.barras-h {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0;
+}
+.barras-h li {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 12px;
+}
+.barras-h-nombre {
+  font-size: 13px;
+  font-weight: 560;
+}
+.barras-h-pista {
+  display: flex;
+  align-items: center;
+  height: 14px;
+  box-shadow: inset 1px 0 0 var(--linea-fuerte);
+}
+.barras-h-barra {
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--barra);
+}
+.barras-h-valor {
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-2);
+}
+.barras-h-valor.sin {
+  color: var(--error);
+  font-weight: 560;
+}
+
+/* ── Frentes y Servicios ── */
+.filas {
+  list-style: none;
+}
+.filas li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--linea);
+}
+.fila-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fila-texto b {
+  font-weight: 560;
+}
+.fila-texto .t3 {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fila-fin {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fila-fin .t3 {
+  font-size: 12px;
+}
+
+@media (max-width: 1099px) {
+  .resumen {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 16px;
+  }
+}
+@media (max-width: 899px) {
+  .resumen {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .lista-decisiones li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lista-decisiones .btn {
+    justify-self: start;
+    min-height: 36px;
+  }
+  .barras-h li {
+    grid-template-columns: 88px minmax(0, 1fr) 80px;
+    gap: 10px;
+  }
+  .cifra-grande {
+    font-size: 26px;
+  }
+}
+
+/* Cuando una cifra no es de ahora (GitHub no respondió): se dice, sin alarma. */
+.aviso-dato {
+  margin: -4px 0 12px;
+  font-size: 12.5px;
+  color: var(--aviso);
+}

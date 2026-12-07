@@ -1,0 +1,88 @@
+/* Ctrl K: la paleta para buscar o ir a una sección. */
+
+.velo {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 17, 17, 0.32);
+  z-index: 40;
+}
+
+.paleta {
+  position: fixed;
+  top: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  z-index: 41;
+  overflow: hidden;
+}
+
+.paleta-campo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--linea);
+  color: var(--texto-3);
+}
+.paleta-campo input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+  font-size: 15px;
+}
+.paleta-campo input:focus-visible {
+  outline: none;
+}
+.paleta-campo input::placeholder {
+  color: var(--texto-3);
+}
+.paleta-esc {
+  background: transparent;
+  cursor: pointer;
+}
+
+.paleta-lista {
+  list-style: none;
+  overflow-y: auto;
+  padding: 6px;
+}
+.paleta-lista [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radio-control);
+  color: var(--texto-2);
+  cursor: pointer;
+}
+.paleta-lista [role="option"][aria-selected="true"] {
+  background: var(--hundido);
+  color: var(--texto);
+  box-shadow: inset 2px 0 0 var(--pulso);
+}
+.paleta-grupo {
+  margin-left: auto;
+  font-size: 12px;
+}
+.paleta-nada {
+  padding: 16px 10px;
+  color: var(--texto-3);
+}
+
+.logo {
+  display: block;
+  overflow: visible;
+}

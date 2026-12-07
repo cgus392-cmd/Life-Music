@@ -1,0 +1,246 @@
+/* Base y piezas comunes de la Sala. Nada de puntos de estado: los estados se dicen con palabras (.etq). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+* {
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: var(--letra);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100dvh;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+/* Lo que solo leen los lectores de pantalla. */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.saltar {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 50;
+  padding: 8px 12px;
+  border-radius: var(--radio-control);
+  background: var(--primario);
+  color: var(--sobre-primario);
+  font-weight: 600;
+  text-decoration: none;
+}
+.saltar:focus {
+  top: 12px;
+}
+
+h1 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+h2 {
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -0.005em;
+}
+h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mono {
+  font-family: var(--letra-mono);
+  font-feature-settings: "tnum";
+}
+.t2 {
+  color: var(--texto-2);
+}
+.t3 {
+  color: var(--texto-3);
+}
+.pie {
+  font-size: 11.5px;
+  color: var(--texto-3);
+}
+
+.caja {
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+}
+.sep {
+  height: 1px;
+  background: var(--linea);
+}
+
+/* Etiqueta de estado: siempre con palabras. */
+.etq {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 560;
+  white-space: nowrap;
+  color: var(--texto-2);
+  background: var(--neutro-f);
+}
+.etq.ok {
+  color: var(--ok);
+  background: var(--ok-f);
+}
+.etq.aviso {
+  color: var(--aviso);
+  background: var(--aviso-f);
+}
+.etq.error {
+  color: var(--error);
+  background: var(--error-f);
+}
+.etq.info {
+  color: var(--info);
+  background: var(--info-f);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radio-control);
+  border: 1px solid var(--linea-fuerte);
+  background: var(--superficie);
+  color: var(--texto);
+  font-weight: 560;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn:not([disabled], [aria-disabled="true"]):hover {
+  background: var(--hundido);
+}
+.btn.prim {
+  background: var(--primario);
+  color: var(--sobre-primario);
+  border-color: var(--primario);
+}
+.btn.prim:not([disabled], [aria-disabled="true"]):hover {
+  background: var(--primario);
+  opacity: 0.9;
+}
+.btn.peq {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+/* Apagado: colores propios (no transparencia), para que no se confunda con el botón activo. */
+.btn[disabled],
+.btn[aria-disabled="true"] {
+  background: var(--hundido);
+  border-color: var(--linea);
+  color: var(--texto-3);
+  cursor: not-allowed;
+}
+
+.kbd {
+  font: 500 11px var(--letra-mono);
+  padding: 1px 5px;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 4px;
+  color: var(--texto-3);
+}
+
+.ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--texto-3);
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--linea);
+  white-space: nowrap;
+}
+td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--linea);
+  vertical-align: middle;
+}
+.num {
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* El título recibe el foco al cambiar de sección (para el lector de pantalla); no necesita el anillo. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.pendiente {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

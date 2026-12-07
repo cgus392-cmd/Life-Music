@@ -1,0 +1,57 @@
+/* Antes de entrar: una hoja sola y calmada. Y la franja de la jornada de la persona del equipo. */
+
+.fuera {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: center;
+  padding: 24px 16px;
+}
+.fuera-hoja {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 32px 28px;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+}
+.fuera-hoja h1 {
+  margin-top: 12px;
+}
+.fuera-hoja .btn {
+  align-self: flex-start;
+  min-height: 40px;
+}
+.fuera-pie img {
+  display: block;
+  opacity: 0.85;
+  height: auto;
+}
+.fuera-cargando {
+  grid-row: 1 / -1;
+}
+
+.franja-jornada {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 24px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--info-f);
+  color: var(--info);
+}
+.franja-jornada .ico {
+  margin-top: 2px;
+}
+.franja-jornada p {
+  color: var(--texto-2);
+}
+.franja-jornada b {
+  color: var(--info);
+  font-weight: 650;
+}

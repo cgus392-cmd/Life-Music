@@ -1,0 +1,575 @@
+/* Las vistas de sección (bloque 3 en adelante): cabecera, filtros, tabla con panel de detalle a la derecha
+   (propuesta A, maqueta a-tabla). En pantallas de menos de 1100 px el panel va encima, pegado a la derecha;
+   en el teléfono ocupa toda la pantalla. */
+
+.vista {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.vista-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.vista-titulo {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.vista-titulo .t3 {
+  font-size: 13px;
+}
+.vista-acciones {
+  display: flex;
+  gap: 8px;
+}
+.vista-acciones .btn {
+  gap: 6px;
+}
+.estado-vista {
+  padding: 28px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.nota-vista {
+  font-size: 12.5px;
+}
+
+/* ── Filtros: una fila arriba de la tabla ── */
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.control.buscar-en {
+  width: 260px;
+  min-height: 36px;
+  font-size: 13.5px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 540;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--linea-fuerte);
+  color: var(--texto);
+}
+.chip[aria-pressed="true"] {
+  background: var(--primario);
+  border-color: var(--primario);
+  color: var(--sobre-primario);
+}
+.chip-cuenta {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+/* ── Tabla con panel ── */
+.tabla-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  overflow: clip; /* clip y no hidden: así el panel puede quedarse pegado arriba al bajar por la tabla */
+}
+.tabla-panel.con-panel {
+  grid-template-columns: minmax(0, 1fr) 420px;
+}
+.tabla-marco {
+  min-width: 0;
+  overflow-x: auto;
+}
+.tabla-marco.sin-borde {
+  border-top: 1px solid var(--linea);
+}
+.tabla tbody tr {
+  cursor: pointer;
+}
+.tabla-marco.sin-borde .tabla tbody tr {
+  cursor: default;
+}
+.tabla tbody tr:hover > * {
+  background: var(--fondo);
+}
+.tabla tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.tabla th[scope="row"] {
+  font-size: 14px;
+  font-weight: 580;
+  color: var(--texto);
+  white-space: normal;
+}
+.tabla tr.sel > * {
+  background: var(--pulso-suave);
+}
+.tabla tr.sel > :first-child {
+  box-shadow: inset 2px 0 0 var(--pulso);
+}
+.tabla tr.sel:hover > * {
+  background: var(--pulso-suave);
+}
+.tabla .cuando {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+/* Con el panel abierto, lo que el panel ya dice (último avance, capa) sale de la tabla para que quepa «Cuándo». */
+.con-panel .col-ancha {
+  display: none;
+}
+.tabla .recorta {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* El nombre de la fila es un botón (teclado y lector de pantalla); la fila entera también abre el panel. */
+.fila-boton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fila-boton:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Panel de detalle ── */
+/* La raya entre tabla y panel va en los dos y se montan una sobre otra: sale entera sea cual sea el más alto. */
+.con-panel .tabla-marco {
+  border-right: 1px solid var(--linea);
+}
+.panel-detalle {
+  border: 0;
+  border-left: 1px solid var(--linea);
+  border-radius: 0;
+  margin-left: -1px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: 100dvh;
+  overflow-y: auto;
+}
+.panel-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 14px 0 22px;
+}
+.panel-cab h2 {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.panel-etiqueta {
+  font-size: 12px;
+}
+.panel-detalle .boton-icono,
+.vista .dialogo .boton-icono {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--texto-2);
+  cursor: pointer;
+}
+.panel-detalle .boton-icono:hover {
+  background: var(--hundido);
+}
+.panel-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px 22px 22px;
+}
+.panel-cuerpo h3 {
+  margin-bottom: 6px;
+}
+.etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.espera {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: var(--radio-control);
+  background: var(--aviso-f);
+}
+.espera b {
+  color: var(--aviso);
+  font-weight: 620;
+}
+.espera p {
+  font-size: 13px;
+}
+.espera .fila-botones {
+  margin-top: 4px;
+}
+.texto-largo {
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.datos-panel {
+  display: flex;
+  flex-direction: column;
+}
+.datos-panel div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linea);
+  font-size: 13.5px;
+}
+.datos-panel dt {
+  color: var(--texto-3);
+}
+.datos-panel dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.historial {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.historial li {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--linea);
+  font-size: 13.5px;
+}
+.historial li:last-child {
+  border-bottom: 0;
+}
+.historial-cuando {
+  font-size: 12.5px;
+  padding-top: 1px;
+}
+.historial-detalle {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+.acciones-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--linea);
+}
+.campo-linea {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.campo-linea label {
+  font-weight: 600;
+}
+.campo-linea .control {
+  min-height: 36px;
+  font-size: 13.5px;
+}
+.campo-linea .control:last-child {
+  grid-column: 2 / 4;
+}
+.estado-accion:empty {
+  display: none;
+}
+
+/* ── Botones y formularios que suman las vistas ── */
+.btn.peligro {
+  background: var(--error);
+  border-color: var(--error);
+  color: #fff;
+}
+.btn.peligro:not([disabled]):hover {
+  background: var(--error);
+  opacity: 0.9;
+}
+.btn.peligro-suave {
+  color: var(--error);
+}
+.fila-botones.fin {
+  justify-content: flex-end;
+}
+.dialogo-titulo {
+  font-size: 17px;
+}
+.control.area {
+  min-height: 96px;
+  padding: 10px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.dos-campos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.dialogo .formulario .control {
+  font-size: 14px;
+}
+
+/* ── Versiones ── */
+.rejilla-versiones {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 16px;
+}
+.toma {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 18px 18px;
+}
+.toma .cifras {
+  margin-bottom: 4px;
+}
+.toma .filas {
+  align-self: stretch;
+}
+
+/* ── Comunidad ── */
+.rejilla-agui {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+/* Una tabla con panel dentro de una caja con pestañas: sin borde propio. */
+.tabla-panel.en-caja {
+  border: 0;
+  border-top: 1px solid var(--linea);
+  border-radius: 0;
+}
+.panel-tabla > .filtros {
+  padding: 14px 18px;
+}
+.panel-tabla > .estado-accion,
+.panel-tabla > .error-form {
+  margin: 0 18px 10px;
+}
+.subir-luces {
+  display: grid;
+  grid-template-columns: auto minmax(0, 160px) auto;
+  align-items: center;
+  justify-content: start;
+  gap: 8px 10px;
+  padding: 14px 18px 16px;
+  font-size: 13px;
+}
+.subir-luces label {
+  font-weight: 600;
+}
+.subir-luces .control {
+  min-height: 36px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.subir-luces p {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+}
+.etapas {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 18px 12px;
+}
+.etapas li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--linea);
+}
+.etapas li:last-child {
+  border-bottom: 0;
+}
+.etapas li div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.etapas li .t3 {
+  font-size: 12.5px;
+}
+.etapas li.actual b {
+  align-self: flex-start;
+  box-shadow: inset 0 -2px 0 var(--pulso);
+}
+.espera.error {
+  background: var(--error-f);
+}
+.espera.error b {
+  color: var(--error);
+}
+.zona-peligro .tarjeta-pie {
+  padding: 0 18px 16px;
+}
+/* Reseñas y sugerencias: tarjetas en lista (el texto largo no cabe en una tabla). */
+.lista-tarjetas {
+  list-style: none;
+  border-top: 1px solid var(--linea);
+}
+.lista-tarjetas li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--linea);
+}
+.lista-tarjetas li:focus {
+  outline: none;
+}
+.lista-tarjetas li:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
+}
+.lista-tarjetas li:last-child {
+  border-bottom: 0;
+}
+.lista-tarjetas li.leida .lt-texto {
+  color: var(--texto-2);
+}
+.lt-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.lt-cab b {
+  font-weight: 600;
+  margin-right: 2px;
+}
+.lt-cuando {
+  margin-left: auto;
+  font-size: 12.5px;
+}
+.lt-texto {
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.lt-nota {
+  font-size: 12.5px;
+}
+.pie-lista {
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--linea);
+}
+
+/* Pantallas medianas: la tabla se queda con todo el ancho y el panel va encima, pegado a la derecha. */
+@media (max-width: 1099px) {
+  .tabla-panel.con-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .con-panel .tabla-marco {
+    border-right: 0;
+  }
+  .panel-detalle {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    max-height: none;
+    margin-left: 0;
+    width: min(440px, 100vw);
+    z-index: 30;
+    overflow-y: auto;
+    background: var(--superficie);
+    border-left: 1px solid var(--linea);
+    box-shadow: var(--sombra);
+  }
+  .rejilla-versiones,
+  .rejilla-agui {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .col-ancha {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .control.buscar-en {
+    width: 100%;
+  }
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -16px;
+    padding: 0 16px 2px;
+    scrollbar-width: none;
+  }
+  .chip {
+    flex: none;
+  }
+  .panel-detalle {
+    width: 100vw;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .col-media {
+    display: none;
+  }
+  /* En el teléfono la fecha sale de la tabla: el panel la dice al abrir la fila. */
+  .tabla .cuando {
+    display: none;
+  }
+  .tabla th,
+  .tabla td {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .dos-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
