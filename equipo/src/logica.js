@@ -130,6 +130,10 @@ export function venceEnHabiles(fecha, n, festivos) {
   return f;
 }
 
+/** Ley 1581: un reclamo (corregir o borrar) se responde en 15 dias habiles. Lo usan la Sala de CG y la de cada persona. */
+export const PLAZO_RECLAMO_HABILES = 15;
+export const venceSolicitud = (fechaCreada, festivos) => venceEnHabiles(fechaCreada, PLAZO_RECLAMO_HABILES, festivos);
+
 export function fechaValida(f) {
   return typeof f === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f) && sumarDias(f, 0) === f;
 }

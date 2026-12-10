@@ -18,9 +18,14 @@ import {
   DIA_MS, ROLES, FASES, codigoAlAzar, normalizarCodigo, formatoPase, formatoAparato, enColombia,
   estadoJornada, diaDelCargo, puedeMoverIdea, puede, actaDe, firmaDibujadaSvg, firmaEscritaSvg,
   taparDocumento, aparatoDe, texto, fechaValida, aMinutos, semanaIso, msDeColombia,
-  CAPAS, MARCAS, GRUPOS, resumenHoja, estadoToma, textoTelefono, androidValido, venceEnHabiles,
+  CAPAS, MARCAS, GRUPOS, resumenHoja, estadoToma, textoTelefono, androidValido, venceSolicitud,
 } from "./logica.js";
 import { rutasDePagos } from "./pagos.js";
+import { avisosDeLaApp, rutasDeAvisos } from "./avisos.js";
+import { limpiarFallas, recibirFalla, rutasDeFallas } from "./fallas.js";
+import { rutasDePublicar } from "./publicar.js";
+import { consultaBitacora, paginaDe } from "./bitacora.js";
+import { borrarInstalacion, limpiarUso, recibirSenal, resumirUso, rutasDeRegistro } from "./registro.js";
 
 const PRODUCCION = /^https:\/\/(www\.)?lifemusic\.app$/;
 const DESARROLLO = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -32,6 +37,14 @@ const VENTANA = 15 * 60000;
 const MAX_FALLOS = 5;
 const MAX_CUERPO = 8192;
 const MAX_FIRMA = 160000;
+// Las incidencias para quien las cierra (CG y Operaciones): las que abre un supervisor desde su hoja dicen quien, en
+// que telefono y en que punto. Las abiertas primero; de las cerradas, las ultimas.
+const SQL_INCIDENCIAS = `select i.id, i.titulo, i.detalle, i.gravedad, i.abierta, i.creada_en, i.cerrada_en, p.nombre as autor,
+                                r.telefono, pr.orden as punto, t.numero as toma
+                           from incidencias i left join personas p on p.id = i.autor_id
+                           left join resultados r on r.incidencia_id = i.id and r.persona_id = i.autor_id
+                           left join pruebas pr on pr.id = r.prueba_id left join tomas t on t.id = pr.toma_id
+                          order by i.abierta desc, coalesce(i.cerrada_en, i.creada_en) desc limit 100`;
 const ID = /^[0-9a-f-]{36}$/;
 // Decision de CG (22-10): la Sala quedo cerrada para el equipo hasta nuevo aviso.
 // 12-11: CG la reabre para los probadores («activemosla»). Para cerrarla otra vez, true.
@@ -204,6 +217,33 @@ async function medir([id, nombre, detalle, url, metodo]) {
   }
 }
 
+// 08-12 · Sala nueva (bloque 6): lo de adentro. Una consulta minima a cada base (cuanto tarda en responder) y la
+// ultima vez que el reloj de cada hora anoto la serie. Son lecturas: no cuestan dentro del plan gratis.
+async function medirAdentro(env) {
+  const base = async (id, nombre, detalle, db) => {
+    if (!db) return { id, nombre, detalle, ok: false, ms: null, falta: true };
+    const t0 = Date.now();
+    try {
+      await db.prepare("select 1").first();
+      return { id, nombre, detalle, ok: true, ms: Date.now() - t0 };
+    } catch {
+      return { id, nombre, detalle, ok: false, ms: null };
+    }
+  };
+  const bases = await Promise.all([
+    base("base-sala", "Base de la Sala", "lifemusic-equipo", env.DB),
+    base("base-comunidad", "Base de la comunidad", "lifemusic-comunidad", env.COMUNIDAD),
+    base("base-uso", "Base de uso de la app", "lifemusic-uso", env.USO),
+  ]);
+  let reloj = null;
+  try {
+    reloj = (await env.DB.prepare("select max(medida_en) as en from serie").first())?.en ?? null;
+  } catch {
+    reloj = null; // sin la migracion de la serie todavia
+  }
+  return { bases, reloj };
+}
+
 // ── Sala de control (2.0) ────────────────────────────────────────────────────
 
 const RELEASES = "https://api.github.com/repos/cgus392-cmd/Life-Music/releases?per_page=40";
@@ -323,7 +363,8 @@ async function enrutar(ctx) {
   if (m === "GET" && r0 === "estado") {
     const duenio = await db.prepare("select count(*) as n from personas where rol = 'duenio'").first();
     return respuesta(ctx, {
-      ok: true, cerrada: SALA_CERRADA, hayDuenio: duenio.n > 0, politicaVersion: +cfg.politica_version || 1, politicaDesde: cfg.politica_desde || cfg.estreno || null, retencionMeses: +cfg.retencion_meses || 12, estreno: cfg.estreno || null,
+      // contratacion: la puerta dice de antemano si el paso del medio es el acta o la política (bienvenida, 09-12).
+      ok: true, cerrada: SALA_CERRADA, hayDuenio: duenio.n > 0, contratacion: cfg.equipo_contratacion === "1", politicaVersion: +cfg.politica_version || 1, politicaDesde: cfg.politica_desde || cfg.estreno || null, retencionMeses: +cfg.retencion_meses || 12, estreno: cfg.estreno || null,
       responsable: { nombre: cfg.responsable_nombre || null, ciudad: cfg.responsable_ciudad || null, correo: cfg.responsable_correo || null },
     });
   }
@@ -526,6 +567,13 @@ async function enrutar(ctx) {
     await anotar(ctx, yo.id, "datos-descargados", `${yo.nombre} descargó sus datos.`);
     return respuesta(ctx, datos, 200, { "content-disposition": `attachment; filename="mis-datos-lifemusic-equipo.json"` });
   }
+  // 09-12 · Sala nueva (bloque 7): «Tus datos» muestra lo que la persona ha pedido y hasta cuándo tiene CG para responder.
+  if (m === "GET" && r0 === "solicitudes" && !r1) {
+    if (duenio) return error(ctx, "no-existe", 404);
+    const { results } = await db.prepare("select id, tipo, detalle, creada_en, respondida_en from solicitudes where persona_id = ? order by creada_en desc limit 50")
+      .bind(yo.id).all();
+    return respuesta(ctx, { ok: true, solicitudes: results.map((f) => ({ ...f, vence: venceSolicitud(enColombia(f.creada_en).fecha, festivos) })) });
+  }
   if (m === "POST" && r0 === "solicitudes" && !r1) {
     const c = await leerCuerpo(ctx);
     if (!c || !["corregir", "borrar"].includes(c.tipo)) return error(ctx, "tipo");
@@ -716,7 +764,8 @@ async function enrutar(ctx) {
   }
 
   if (m === "GET" && r0 === "monitoreo") {
-    return respuesta(ctx, { ok: true, servicios: await Promise.all(SERVICIOS.map(medir)), hora: ctx.ahora });
+    const [servicios, interno] = await Promise.all([Promise.all(SERVICIOS.map(medir)), medirAdentro(env)]);
+    return respuesta(ctx, { ok: true, servicios, interno, hora: ctx.ahora });
   }
   if (m === "GET" && r0 === "concurso") {
     if (!puede(yo.rol, "concurso")) return error(ctx, "permiso", 403);
@@ -825,6 +874,31 @@ async function enrutar(ctx) {
     return respuesta(ctx, { ok: true });
   }
 
+  // 09-12 · Sala nueva (bloque 9): lo que la Sala vieja leia de GET /cabina (todo junto en cada carga), en lecturas
+  // pequenas que cada vista pide solo cuando se abre. Cuidan el cupo de lecturas de D1 (lo del 06-12).
+  if (m === "GET" && r0 === "incidencias" && !r1) {
+    if (!puede(yo.rol, "cerrar-incidencia")) return error(ctx, "permiso", 403);
+    const lista = await db.prepare(SQL_INCIDENCIAS).all();
+    return respuesta(ctx, { ok: true, incidencias: lista.results });
+  }
+  if (m === "GET" && r0 === "notas" && !r1) {
+    const lista = await db.prepare("select id, titulo, texto, fijada, creada_en from notas order by fijada desc, creada_en desc limit 30").all();
+    return respuesta(ctx, { ok: true, notas: lista.results });
+  }
+  if (m === "GET" && r0 === "revision" && !r1) {
+    if (!puede(yo.rol, "revision")) return error(ctx, "permiso", 403);
+    const semana = semanaIso(enColombia(ctx.ahora).fecha);
+    const hechos = await db.prepare("select r.item, r.hecho_en, p.nombre as quien from revision r left join personas p on p.id = r.persona_id where r.semana = ?")
+      .bind(semana).all();
+    return respuesta(ctx, { ok: true, semana, hechos: hechos.results });
+  }
+  // La persona ve solo sus conexiones (Ley 1581: minimo acceso). CG las ve todas en /conexiones.
+  if (m === "GET" && r0 === "accesos" && !r1) {
+    const lista = await db.prepare("select id, plataforma, permiso, estado, motivo, creado_en from accesos where persona_id = ? and estado != 'retirado' order by creado_en desc")
+      .bind(yo.id).all();
+    return respuesta(ctx, { ok: true, accesos: lista.results });
+  }
+
   // Accesos (un registro: aqui no hay claves)
   if (m === "POST" && r0 === "accesos" && !r1) {
     const fuera = escribir();
@@ -846,8 +920,83 @@ async function enrutar(ctx) {
     return respuesta(ctx, { ok: true });
   }
 
+  // 08-12 · Sala nueva (bloque 6): la bitacora en paginas de 50, con filtros. Solo lectura (ver bitacora.js).
+  // CG ve todo; la persona del equipo, solo lo suyo. A CG le llega tambien la lista de personas para el filtro.
+  if (m === "GET" && r0 === "bitacora" && !r1) {
+    const c = consultaBitacora(ctx.url.searchParams, { duenio, yoId: yo.id });
+    if (c.error) return error(ctx, c.error);
+    const { results } = await db.prepare(c.sql).bind(...c.valores).all();
+    const personas = duenio && !ctx.url.searchParams.has("antes")
+      ? (await db.prepare("select id, nombre, numero, rol from personas order by numero").all()).results
+      : undefined;
+    return respuesta(ctx, { ok: true, ...paginaDe(results), personas });
+  }
+
   // ── Solo el dueño ──
   if (!duenio) return error(ctx, "no-existe", 404);
+
+  // 08-12 · Sala nueva (bloque 6): «Solicitudes y política». Las solicitudes de datos (abiertas primero, con su plazo
+  // de Ley 1581: 15 dias habiles para un reclamo) y que version de la politica acepto cada persona y cuando.
+  if (m === "GET" && r0 === "legal" && !r1) {
+    const all = (sql, ...b) => db.prepare(sql).bind(...b).all().then((r) => r.results);
+    const solicitudes = await all(`select s.id, s.tipo, s.detalle, s.creada_en, s.respondida_en, p.nombre as persona, p.numero
+                                     from solicitudes s join personas p on p.id = s.persona_id
+                                    order by s.respondida_en is not null, s.creada_en desc limit 100`);
+    let aceptaciones = [];
+    try {
+      aceptaciones = await all("select persona_id, politica_version, aparato, aceptada_en from aceptaciones_historial order by aceptada_en desc");
+    } catch {
+      aceptaciones = await all("select persona_id, politica_version, aparato, aceptada_en from aceptaciones"); // sin la migracion v2
+    }
+    const personas = await all("select id, nombre, numero, estado from personas where rol != 'duenio' and estado != 'invitada' order by numero");
+    return respuesta(ctx, {
+      ok: true,
+      solicitudes: solicitudes.map((f) => ({ ...f, vence: venceSolicitud(enColombia(f.creada_en).fecha, festivos) })),
+      personas: personas.map((p) => ({
+        ...p,
+        aceptaciones: aceptaciones.filter((a) => a.persona_id === p.id).map((a) => ({ version: a.politica_version, en: a.aceptada_en, aparato: a.aparato })),
+      })),
+      politica: { version: +cfg.politica_version || 1, desde: cfg.politica_desde || cfg.estreno || null, retencionMeses: +cfg.retencion_meses || 12 },
+      responsable: { nombre: cfg.responsable_nombre || "", ciudad: cfg.responsable_ciudad || "", correo: cfg.responsable_correo || "" },
+      hoy: enColombia(ctx.ahora).fecha,
+    });
+  }
+
+  // 08-12 · Sala nueva (bloque 6): «Conexiones». Que plataforma tiene cada persona (sin claves: solo el registro), a
+  // quien se le puede registrar una nueva y las sesiones abiertas del equipo, para cerrar la que no se reconozca.
+  if (m === "GET" && r0 === "conexiones" && !r1) {
+    const all = (sql, ...b) => db.prepare(sql).bind(...b).all().then((r) => r.results);
+    return respuesta(ctx, {
+      ok: true,
+      sesiones: await all(`select s.id, s.aparato, s.creada_en, s.vista_en, p.id as persona_id, p.nombre as persona, p.numero
+                             from sesiones s join personas p on p.id = s.persona_id
+                            where s.cerrada_en is null and s.vence_en > ? and p.rol != 'duenio' order by p.numero, s.vista_en desc`, ctx.ahora),
+      accesos: await all(`select a.id, a.plataforma, a.permiso, a.estado, a.motivo, a.creado_en, a.actualizado_en, p.id as persona_id, p.nombre as persona, p.estado as persona_estado
+                            from accesos a join personas p on p.id = a.persona_id where a.estado != 'retirado' order by p.numero, a.plataforma`),
+      personas: await all("select id, nombre, numero from personas where rol != 'duenio' and estado not in ('terminada', 'invitada') order by numero"),
+    });
+  }
+
+  // ── 2.2.0 · Canal de avisos y textos remotos de la app (avisos.js) ──
+  if (r0 === "avisos" || r0 === "textos-app") {
+    const ra = await rutasDeAvisos(ctx, { yo, m, r0, r1, r2, H: { respuesta, error, leerCuerpo, anotar, nuevoId, ID } });
+    if (ra) return ra;
+  }
+  // ── «Publicar» de verdad: los borradores de release de GitHub (publicar.js, secreto GITHUB_PUBLICAR) ──
+  if (r0 === "borradores") {
+    const rp = await rutasDePublicar(ctx, { yo, m, r0, r1, r2, H: { respuesta, error, leerCuerpo, anotar } });
+    if (rp) return rp;
+  }
+  // ── 2.2.0 · Reporte de fallas (fallas.js, base lifemusic-uso) ──
+  if (r0 === "fallas") {
+    const rf = await rutasDeFallas(ctx, { yo, m, r0, r1, r2, H: { respuesta, error, leerCuerpo, anotar } });
+    if (rf) return rf;
+  }
+  // ── 2.2.0 · Registro en línea: «Personas en la app» (registro.js, base lifemusic-uso) ──
+  if (r0 === "personas-app") {
+    const rr = await rutasDeRegistro(ctx, { yo, m, r0, r1, r2, H: { respuesta, error, anotar } });
+    if (rr) return rr;
+  }
 
   // ── La Sala de control (2.0): lo primero que ve el dueño ──
   if (m === "GET" && r0 === "sala") {
@@ -950,7 +1099,7 @@ async function enrutar(ctx) {
     const lista = [];
     for (const s of await all(`select s.id, s.tipo, s.creada_en, p.nombre from solicitudes s join personas p on p.id = s.persona_id
                                 where s.respondida_en is null order by s.creada_en`)) {
-      const vence = venceEnHabiles(enColombia(s.creada_en).fecha, 15, festivos);
+      const vence = venceSolicitud(enColombia(s.creada_en).fecha, festivos);
       lista.push({ tipo: "solicitud", id: s.id, titulo: `${s.nombre} pide ${s.tipo === "borrar" ? "borrar" : "corregir"} sus datos`,
         de: s.nombre, desde: s.creada_en, vence, seccion: "datos", accion: "Responder" });
     }
@@ -978,6 +1127,12 @@ async function enrutar(ctx) {
                                 where i.descartada = 0 and i.fase in (2, 5) order by i.actualizada_en`)) {
       lista.push({ tipo: "idea", id: i.id, titulo: i.fase === 2 ? `Dar luz verde a «${i.titulo}»` : `Lanzar «${i.titulo}»`,
         detalle: i.version || null, de: i.autor || "Sala", desde: i.actualizada_en, seccion: "ideas", accion: "Decidir" });
+    }
+    // 09-12 (bloque 9): las incidencias abiertas, que la Sala nueva no mostraba en ninguna parte.
+    for (const i of await all(`select i.id, i.titulo, i.gravedad, i.creada_en, p.nombre as autor from incidencias i left join personas p on p.id = i.autor_id
+                                where i.abierta = 1 order by i.creada_en`)) {
+      lista.push({ tipo: "incidencia", id: i.id, titulo: `Revisar «${i.titulo}»`, detalle: `gravedad ${i.gravedad}`, de: i.autor || "Sala",
+        desde: i.creada_en, seccion: "incidencias-equipo", accion: "Revisar" });
     }
     const resenas = await resenasDeLaSala(env);
     const pendientes = resenas ? resenas.lista.filter((r) => r.estado === "pendiente") : [];
@@ -1296,6 +1451,28 @@ export default {
       return respuesta(ctx, null, 204, { "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type, x-equipo", "access-control-max-age": "600" });
     }
     if (req.method !== "GET" && req.method !== "POST") return error(ctx, "metodo", 405);
+    // 2.2.0 · La app lee los avisos sin sesion y con cache en el borde (avisos.js): nunca pasa por la base de la Sala.
+    if (req.method === "GET" && ctx.ruta === "/app/avisos") return avisosDeLaApp(ctx);
+    // 2.2.0 · La app manda sus fallas (fallas.js). No viene de nuestra pagina: no lleva Origin ni cookie. Los navegadores
+    // no pueden mandarla desde otra pagina, porque el JSON pide permiso previo (OPTIONS) y en produccion se niega.
+    // 2.2.0 · La señal de vida y «Borrar mis datos» (registro.js): igual que las fallas, vienen de la app.
+    if (req.method === "POST" && (ctx.ruta === "/app/senal" || ctx.ruta === "/app/borrar")) {
+      try {
+        return await (ctx.ruta === "/app/senal" ? recibirSenal(ctx) : borrarInstalacion(ctx));
+      } catch (e) {
+        console.error("registro:", e && e.stack ? e.stack : e);
+        return error(ctx, "interno", 500);
+      }
+    }
+    if (req.method === "POST" && ctx.ruta === "/app/fallas") {
+      if (!env.PIMIENTA || env.PIMIENTA.length < 32) return error(ctx, "sin-configurar", 503);
+      try {
+        return await recibirFalla(ctx, { huella });
+      } catch (e) {
+        console.error("fallas:", e && e.stack ? e.stack : e);
+        return error(ctx, "interno", 500);
+      }
+    }
     // Toda escritura viene de nuestra pagina: Origin propio y la cabecera x-equipo.
     if (req.method === "POST") {
       const propio = ctx.origen && (PRODUCCION.test(ctx.origen) || (env.DESARROLLO === "1" && DESARROLLO.test(ctx.origen)));
@@ -1312,5 +1489,13 @@ export default {
   // Cron Trigger (wrangler.toml): la serie diaria del Resumen. En el plan gratis; si falla, no cobra.
   async scheduled(evento, env, ec) {
     ec.waitUntil(anotarSerie(env, evento.scheduledTime || Date.now()).catch((e) => console.error("serie:", e && e.stack ? e.stack : e)));
+    // Una vez al dia, a las 3 a. m. de Colombia: las fallas de mas de 90 dias se borran (fallas.js).
+    const hora = evento.scheduledTime || Date.now();
+    if (Math.floor(enColombia(hora).minuto / 60) === 3) {
+      ec.waitUntil(limpiarFallas(env, hora).catch((e) => console.error("limpiar fallas:", e && e.stack ? e.stack : e)));
+      ec.waitUntil(limpiarUso(env, hora).catch((e) => console.error("limpiar uso:", e && e.stack ? e.stack : e)));
+    }
+    // Cada hora: los totales de «Personas en la app» (registro.js), para que la Sala no recorra la tabla.
+    ec.waitUntil(resumirUso(env, hora).catch((e) => console.error("resumen de uso:", e && e.stack ? e.stack : e)));
   },
 };

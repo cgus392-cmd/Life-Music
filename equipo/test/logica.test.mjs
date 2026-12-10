@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   ALFABETO, codigoAlAzar, normalizarCodigo, formatoPase, estadoJornada, msDeColombia, enColombia,
   diaDelCargo, puedeMoverIdea, puede, actaDe, firmaDibujadaSvg, firmaEscritaSvg, taparDocumento,
-  semanaIso, fechaValida, hora12, textoDias, aparatoDe, texto, venceEnHabiles,
+  semanaIso, fechaValida, hora12, textoDias, aparatoDe, texto, venceEnHabiles, venceSolicitud, PLAZO_RECLAMO_HABILES,
   resumenHoja, estadoToma, textoTelefono, androidValido, pruebaHoja, MARCAS, FASES,
 } from "../src/logica.js";
 
@@ -181,4 +181,24 @@ test("los 15 días hábiles de un reclamo saltan fines de semana y festivos", ()
   assert.equal(venceEnHabiles("2026-12-04", 2, festivos), "2026-12-09");
   assert.equal(venceEnHabiles("2026-12-04", 15, festivos), "2026-12-29");
   assert.equal(venceEnHabiles("2026-12-04", 15, new Set()), "2026-12-25");
+  // El plazo de un reclamo (corregir o borrar) es el mismo en la Sala de CG y en «Tus datos».
+  assert.equal(PLAZO_RECLAMO_HABILES, 15);
+  assert.equal(venceSolicitud("2026-12-04", festivos), "2026-12-29");
+});
+
+// 09-12 · bloque 9: lo que la Sala vieja hacia en la cabina y la nueva recupera (incidencias, revision, notas).
+test("incidencias y revisión: las cierran CG y Operaciones; el supervisor solo las abre", () => {
+  for (const rol of ["duenio", "supervisor", "operaciones"]) assert.equal(puede(rol, "incidencia"), true, rol);
+  assert.equal(puede("duenio", "cerrar-incidencia"), true);
+  assert.equal(puede("operaciones", "cerrar-incidencia"), true);
+  assert.equal(puede("supervisor", "cerrar-incidencia"), false);
+  assert.equal(puede("operaciones", "revision"), true);
+  assert.equal(puede("supervisor", "revision"), false);
+});
+
+test("las notas para el equipo solo las escribe CG", () => {
+  assert.equal(puede("duenio", "nota"), true);
+  assert.equal(puede("supervisor", "nota"), false);
+  assert.equal(puede("operaciones", "nota"), false);
+  assert.equal(puede("nadie", "nota"), false);
 });

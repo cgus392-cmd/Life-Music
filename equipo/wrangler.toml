@@ -27,6 +27,13 @@ database_id = "fb87242d-221d-441e-8706-e5cbd194a29f"
 
 # Los APK de las tomas de prueba (2.0): solo los baja quien tiene sesion en la sala.
 # Partidos en pedazos de menos de 25 MB. Plan gratis de KV (1 GB): nunca cobra.
+# 2.2.0 · Base aparte para lo que manda la app (fallas; luego uso y registro). Se puede vaciar sin tocar la Sala.
+# CG la creo el 09-12 con `npx wrangler d1 create lifemusic-uso` (region ENAM).
+[[d1_databases]]
+binding = "USO"
+database_name = "lifemusic-uso"
+database_id = "39233461-cded-4ce2-b494-95d4ef3c3d6e"
+
 [[kv_namespaces]]
 binding = "APKS"
 id = "a0f00aad8e234f8ebbd25c725e94129a"
