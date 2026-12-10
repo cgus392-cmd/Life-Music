@@ -120,7 +120,7 @@ Cada bloque son tandas de 10 a 20 minutos, y aviso si alguna tarda más. Todo se
 | 6 | **Datos y legal, y Sistema** | Solicitudes, Responsable, Política, Monitoreo, Conexiones y Bitácora con páginas |
 | 7 | **Mi trabajo** | La vista de la persona del equipo, el aviso de solo lectura y «Lo que ves y lo que no» |
 | 8 | **Ctrl K y repaso** | Paleta de comandos, teclado completo, revisión WCAG 2.2 AA con capturas en claro y oscuro, a 1440 y 390 |
-| 9 | **Cambio** | La nueva pasa a `/equipo` y la vieja se borra completa (decisión 3). Con ella se enciende la política v2 (sección 9) |
+| 9 | **Cambio** ✔ (09-12, subido el 10-12) | La nueva pasa a `/equipo` y la vieja se borra completa (decisión 3). Con ella se enciende la política v2 (sección 9). Lo rescatado y el orden para subir: `docs/sala/cambio-2026-12-09.md` |
 
 **El tiempo, honesto:** son unas 25 tandas, más o menos 3 días de trabajo.
 
@@ -144,13 +144,16 @@ Cada bloque son tandas de 10 a 20 minutos, y aviso si alguna tarda más. Todo se
      `wrangler secret put`**. Claude nunca la ve.
    - Lo que la Sala no puede publicar sola (redes, despliegues hechos desde una sesión) queda anotado con la firma de
      CG en la bitácora. La sesión le pregunta en una línea por el chat antes de subirlo.
+   - Hecho el 09-12 en local: `equipo/src/publicar.js` y la tarjeta «Borradores en GitHub» en Versiones. La clave se
+     llama `GITHUB_PUBLICAR`; cómo crearla, en `docs/sala/publicar.md`.
    - **Por qué:** una sesión no puede tomar como orden algo que lee en una base de datos; la orden tiene que llegar
      por el chat.
 3. **Estreno:**
    - La nueva se arma y se prueba en local, con capturas para CG en cada bloque.
    - Cuando lo tenga todo, incluido el Aguinaldo, la vieja **se borra completa** y la nueva queda en `/equipo`, sin
      copia en `/equipo/anterior`.
-   - Mientras tanto, `web/equipo/` no se toca y el build va a `sala/dist/`.
+   - Mientras tanto, `web/equipo/` no se toca y el build va a `sala/dist/`. (09-12, bloque 9: el build ya va a
+     `web/equipo/` y la vieja se borró en local; se sube con «sube».)
 
 ## 8. Calidad y normas: cómo se cumple cada una
 
