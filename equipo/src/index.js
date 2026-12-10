@@ -19,6 +19,7 @@ import {
   estadoJornada, diaDelCargo, puedeMoverIdea, puede, actaDe, firmaDibujadaSvg, firmaEscritaSvg,
   taparDocumento, aparatoDe, texto, fechaValida, aMinutos, semanaIso, msDeColombia,
   CAPAS, MARCAS, GRUPOS, resumenHoja, estadoToma, textoTelefono, androidValido, venceSolicitud,
+  leerRecorrido, estadoRecorrido,
 } from "./logica.js";
 import { rutasDePagos } from "./pagos.js";
 import { avisosDeLaApp, rutasDeAvisos } from "./avisos.js";
@@ -184,6 +185,17 @@ function vistaPersona(p, ctx, festivos) {
     desde: p.desde, hasta: p.hasta, dias: p.dias, entrada: p.entrada, salida: p.salida,
     jornada: estadoJornada(p, festivos, ctx.ahora), diaCargo: diaDelCargo(p, ctx.ahora),
   };
+}
+
+// Recorrido guiado (10-12): lo que la persona ya vio. null si la tabla aún no existe (falta la migración del 10-12):
+// así la Sala sigue andando aunque el Worker llegue antes que la tabla; el recorrido, simplemente, no recuerda.
+async function recorridoDe(db, personaId) {
+  try {
+    const { results } = await db.prepare("select parada, donde from recorrido where persona_id = ?").bind(personaId).all();
+    return estadoRecorrido(results);
+  } catch {
+    return null;
+  }
 }
 
 async function actaDePersona(env, personaId) {
@@ -483,6 +495,7 @@ async function enrutar(ctx) {
       politica: { version: politicaActual, aceptada: politicaAceptada || null },
       aparatos: aparatos.map((a) => ({ ...a, esta: a.id === s.sid })),
       hoy: enColombia(ctx.ahora).fecha, semana: semanaIso(enColombia(ctx.ahora).fecha),
+      recorrido: duenio ? null : await recorridoDe(db, yo.id),
     });
   }
 
@@ -563,6 +576,7 @@ async function enrutar(ctx) {
       telefono: await db.prepare("select marca, modelo, android, actualizado_en from telefonos where persona_id = ?").bind(yo.id).first(),
       pruebas: await q(`select t.numero as toma, p.titulo, r.estado, r.nota, r.telefono, r.marcado_en from resultados r
                         join pruebas p on p.id = r.prueba_id join tomas t on t.id = p.toma_id where r.persona_id = ? order by r.marcado_en`),
+      recorrido: await q("select parada, donde, vista_en from recorrido where persona_id = ? order by vista_en").catch(() => []),
     };
     await anotar(ctx, yo.id, "datos-descargados", `${yo.nombre} descargó sus datos.`);
     return respuesta(ctx, datos, 200, { "content-disposition": `attachment; filename="mis-datos-lifemusic-equipo.json"` });
@@ -605,6 +619,30 @@ async function enrutar(ctx) {
 
   const sinActa = conActa();
   if (sinActa) return sinActa;
+
+  // Recorrido guiado (10-12, propuesta B · El foco). La Sala avisa al avanzar (dónde va, por si cierra a la mitad),
+  // al terminar o saltar (qué vio) y al retomar (una sola vez). No pide jornada: conocer la Sala no es trabajo.
+  // CG no lo guarda: lo ve para revisarlo.
+  if (m === "POST" && r0 === "recorrido" && !r1) {
+    if (duenio) return respuesta(ctx, { ok: true, recorrido: null });
+    const c = leerRecorrido(await leerCuerpo(ctx));
+    if (!c) return error(ctx, "recorrido");
+    const antes = await recorridoDe(db, yo.id);
+    if (!antes) return error(ctx, "sin-recorrido", 503);
+    const fila = (parada, donde = null) =>
+      db.prepare("insert into recorrido (persona_id, parada, donde, vista_en) values (?, ?, ?, ?) on conflict (persona_id, parada) do update set donde = excluded.donde, vista_en = excluded.vista_en")
+        .bind(yo.id, parada, donde, ctx.ahora);
+    const quitarPausa = db.prepare("delete from recorrido where persona_id = ? and parada = 'pausa'").bind(yo.id);
+    const lotes = c.vistas.filter((p) => !antes.vistas.includes(p)).map((p) => fila(p));
+    if (c.retomar) lotes.push(fila("retomado"), quitarPausa);
+    else if (c.fin) lotes.push(quitarPausa);
+    else if (c.pausa && !antes.retomado) lotes.push(fila("pausa", c.pausa));
+    if (lotes.length) await db.batch(lotes);
+    if (c.fin) {
+      await anotar(ctx, yo.id, "recorrido", c.fin === "visto" ? `${yo.nombre} vio el recorrido de la Sala.` : `${yo.nombre} saltó el recorrido de la Sala.`);
+    }
+    return respuesta(ctx, { ok: true, recorrido: await recorridoDe(db, yo.id) });
+  }
 
   // El APK de una toma: solo con sesion de la sala (CG, 18-10: «prueba solo para los de la pagina»).
   // No va a GitHub porque alli el canal beta de la app se lo ofreceria a cualquiera. Vive en KV,

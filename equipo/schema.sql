@@ -149,6 +149,15 @@ create table if not exists intentos (
   primary key (ip, ventana)
 );
 
+-- Recorrido guiado de la Sala (10-12): qué paradas ya vio cada persona (migraciones/2026-12-10-recorrido.sql).
+create table if not exists recorrido (
+  persona_id text not null,
+  parada text not null,
+  donde text,
+  vista_en integer not null,
+  primary key (persona_id, parada)
+);
+
 create table if not exists config (
   clave text primary key,
   valor text not null

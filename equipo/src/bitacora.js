@@ -13,7 +13,7 @@ export const POR_PAGINA = 50;
 export const GRUPOS_BITACORA = {
   entradas: ["pase-impreso", "pase-abierto", "pase-validado", "pase-anulado", "aparato-enlazado", "sesion-cerrada", "acceso-cortado", "alerta"],
   legal: ["acta-firmada", "acta-completa", "politica-aceptada", "solicitud-datos", "datos-descargados", "contratacion"],
-  equipo: ["persona", "acceso", "telefono", "pago"],
+  equipo: ["persona", "acceso", "telefono", "pago", "recorrido"],
   produccion: ["idea", "nota", "incidencia", "prueba", "falla", "aviso", "texto-app", "toma-bajada", "estreno", "registro", "publicar"],
   comunidad: ["aguinaldo", "resena", "sugerencia"],
 };

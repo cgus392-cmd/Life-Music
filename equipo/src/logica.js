@@ -345,3 +345,39 @@ export function texto(v, max, { multilinea = false, vacio = false } = {}) {
   if (!multilinea && /[\r\n]/.test(t)) return null;
   return t;
 }
+
+// ── Recorrido guiado de la Sala (10-12, propuesta B · El foco, elegida por CG) ──────────────────────────────────
+// Cada parada es un id corto:
+//   - la sección («hoja», «mi-pago», «incidencias-equipo»), «cuenta» o «buscador» (las paradas del menú);
+//   - o una parada de adentro de una sección («hoja:marcar»).
+// El servidor no conoce la lista (la tiene la Sala): solo cuida la forma y el tamaño.
+// Filas especiales: «pausa» (dónde iba quien cerró a la mitad, con la parada en `donde`) y «retomado» (ya se retomó
+// una vez: no se vuelve a guardar la pausa).
+export const PARADA = /^[a-z]{1,12}(-[a-z]{1,12}){0,2}(:[a-z]{1,12})?$/;
+const ESPECIALES = new Set(["pausa", "retomado"]);
+const esParada = (v) => typeof v === "string" && PARADA.test(v) && !ESPECIALES.has(v);
+
+/** Lo que manda la Sala al avanzar, terminar, saltar o retomar. null si no tiene la forma. */
+export function leerRecorrido(c) {
+  if (!c || typeof c !== "object") return null;
+  const vistas = c.vistas ?? [];
+  if (!Array.isArray(vistas) || vistas.length > 24 || !vistas.every(esParada)) return null;
+  const pausa = c.pausa ?? null;
+  if (pausa !== null && !esParada(pausa)) return null;
+  const fin = c.fin ?? null;
+  if (fin !== null && fin !== "visto" && fin !== "saltado") return null;
+  return { vistas: [...new Set(vistas)], pausa, fin, retomar: c.retomar === true };
+}
+
+/** De las filas guardadas a lo que ve la Sala: qué paradas ya vio, dónde iba (si cerró a la mitad) y si ya retomó. */
+export function estadoRecorrido(filas) {
+  let pausa = null;
+  let retomado = false;
+  const vistas = [];
+  for (const f of filas) {
+    if (f.parada === "pausa") pausa = f.donde ?? null;
+    else if (f.parada === "retomado") retomado = true;
+    else vistas.push(f.parada);
+  }
+  return { vistas: vistas.sort(), pausa: retomado ? null : pausa, retomado };
+}
