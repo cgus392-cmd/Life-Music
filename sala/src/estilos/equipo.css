@@ -1,0 +1,351 @@
+/* Equipo (bloque 5): Personas, Pases y actas, Pagos de apoyo y Esperan tu luz verde. Mismos tokens que el resto:
+   el coral solo como pulso (foco y fila elegida) y cada estado con palabras. */
+
+/* Debajo del nombre en una fila o en un dato: el número de pase, el cargo, la cuenta. */
+.fila-sub,
+.dato-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.bloque-acta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.firmas-lista {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.lista-simple {
+  list-style: none;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-control);
+}
+.lista-simple li {
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.lista-simple li + li {
+  border-top: 1px solid var(--linea);
+}
+
+/* ── Pases y actas: el formulario a la izquierda, las listas a la derecha ── */
+.rejilla-equipo {
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.columna-equipo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.tarjeta-cuerpo {
+  padding: 18px;
+}
+.acciones-fila {
+  white-space: nowrap;
+  text-align: right;
+}
+.acciones-fila .btn + .btn {
+  margin-left: 6px;
+}
+
+/* Interruptor (switch): el estado se dice también con palabras en el texto de al lado. */
+.interruptor-caja {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+}
+.interruptor-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.interruptor-texto h2 {
+  font-size: 15px;
+}
+.interruptor-texto .t3 {
+  font-size: 13px;
+}
+.interruptor {
+  flex: none;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: 999px;
+  background: var(--hundido);
+  cursor: pointer;
+}
+.interruptor-bola {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--texto-3);
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+.interruptor[aria-checked="true"] {
+  background: var(--primario);
+  border-color: var(--primario);
+}
+.interruptor[aria-checked="true"] .interruptor-bola {
+  transform: translateX(20px);
+  background: var(--sobre-primario);
+}
+.interruptor:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+.interruptor[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-movimiento="completo"]) .interruptor-bola {
+    transition: none;
+  }
+}
+
+/* Días de la jornada: cinco casillas con su letra, de 44 px para el dedo. */
+.dias-elegir {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.dias-elegir legend {
+  margin-bottom: 6px;
+}
+.dias-fila {
+  display: flex;
+  gap: 6px;
+}
+.dia {
+  position: relative;
+}
+.dia input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.dia span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--linea-fuerte);
+  border-radius: var(--radio-control);
+  font-weight: 600;
+  color: var(--texto-2);
+}
+.dia input:checked + span {
+  background: var(--primario);
+  border-color: var(--primario);
+  color: var(--sobre-primario);
+}
+.dia input:focus-visible + span {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+/* ── El pase recién impreso ── */
+.pase-impreso {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pase-impreso:focus {
+  outline: none;
+}
+.pase-boleta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px dashed var(--linea-fuerte);
+  border-radius: var(--radio);
+  background: var(--hundido);
+}
+.pase-codigo {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--texto);
+  overflow-wrap: anywhere;
+}
+.pase-enlace {
+  display: block;
+  padding: 10px 12px;
+  border-radius: var(--radio-control);
+  background: var(--hundido);
+  font-family: var(--letra-mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.pase-mensaje {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--texto-2);
+}
+.pase-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+}
+.qr {
+  width: 200px;
+  height: 200px;
+  border-radius: 8px;
+}
+
+/* ── El acta, para leer y para contrafirmar ── */
+.dialogo.ancho {
+  width: min(760px, calc(100vw - 24px));
+}
+.documento.en-dialogo {
+  max-width: none;
+  margin: 0;
+  padding: 20px;
+  border-radius: var(--radio-control);
+}
+.firmas-hechas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.firmas-hechas figure,
+.contrafirma-lee figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.firma-hecha {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: 120px;
+  object-fit: contain;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-control);
+  background: #fff; /* tinta sobre papel, también en oscuro */
+}
+.huella {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.contrafirma-lee {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.acta-leer summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  width: fit-content;
+}
+.acta-leer summary:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.acta-leer .documento {
+  margin-top: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* ── Pagos ── */
+.lista-pagos {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.lista-pagos li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--linea);
+}
+.lista-pagos li:last-child {
+  border-bottom: 0;
+}
+.lista-pagos .t3 {
+  font-size: 12.5px;
+}
+.pago-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.pago-cab b {
+  font-size: 15px;
+  font-weight: 620;
+}
+
+@media (max-width: 1099px) {
+  .rejilla-equipo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 899px) {
+  .firmas-hechas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lista-decisiones li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .acciones-fila {
+    white-space: normal;
+  }
+  .acciones-fila .btn {
+    margin: 2px 0 2px 6px;
+  }
+}
+
+/* Guardar el acta como PDF: solo el documento, sin la Sala alrededor. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .dialogo-acta,
+  .dialogo-acta * {
+    visibility: visible;
+  }
+  .dialogo-acta {
+    position: absolute;
+    inset: 0 auto auto 0;
+    transform: none;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+  .dialogo-acta .no-imprimir,
+  .dialogo-acta .boton-icono {
+    display: none;
+  }
+}

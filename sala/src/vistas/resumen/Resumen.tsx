@@ -1,13 +1,14 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useState, type RefObject } from "react";
-import type { Decision, Frente, Monitoreo, Resumen as DatosResumen, Servicio, TipoDecision } from "../../datos/api";
+import type { Decision, Frente, Monitoreo, Resumen as DatosResumen, TipoDecision } from "../../datos/api";
 import { cifra } from "../../datos/cifras";
-import { diasHasta, elDia, fechaCorta, fechaDe, fechaLarga, haceCuanto } from "../../datos/fechas";
+import { conPunto, diasHasta, elDia, fechaCorta, fechaDe, fechaLarga, haceCuanto } from "../../datos/fechas";
 import { useDatos, type Lectura } from "../../datos/useDatos";
 import { Enlace } from "../../marco/Marco";
 import { BASE, SECCIONES } from "../../rutas";
 import { ESTADO_FRENTE } from "../comun";
 import { Barras, BarrasHorizontales, Linea } from "./Graficos";
+import { estadoServicio } from "../sistema/servicios";
 
 // Resumen del dueño (bloque 2 de la ficha). Cuatro cajas, como la propuesta A aprobada:
 // Necesita tu decisión · Aguinaldo contra la meta · Actividad (gráfico con pestañas) · Frentes y Servicios.
@@ -20,7 +21,9 @@ export interface DatosDecisiones {
 
 const enlaceDe = (seccion: string) => BASE + (SECCIONES.find((s) => s.id === seccion)?.ruta ?? "");
 // Los frentes y las ideas abren su panel de detalle directamente (?f=…).
-const enlaceDeDecision = (d: Decision) => enlaceDe(d.seccion) + (d.tipo === "frente" || d.tipo === "idea" ? `?f=${encodeURIComponent(d.id)}` : "");
+// Frentes, ideas, pagos, solicitudes e incidencias abren su fila con ?f=… (en pagos, el id es el de la persona).
+const CON_FILA: TipoDecision[] = ["frente", "idea", "pago", "solicitud", "incidencia"];
+const enlaceDeDecision = (d: Decision) => enlaceDe(d.seccion) + (CON_FILA.includes(d.tipo) ? `?f=${encodeURIComponent(d.id)}` : "");
 
 export function Resumen({ titulo, decisiones }: { titulo: RefObject<HTMLHeadingElement | null>; decisiones: DatosDecisiones }) {
   const resumen = useDatos<DatosResumen>("/resumen");
@@ -50,7 +53,6 @@ function Fallo({ recargar, que }: { recargar: () => void; que: string }) {
 }
 
 // «… a las 1:49 p. m.» ya trae su punto: no se le pone otro.
-const conPunto = (t: string) => (t.endsWith(".") ? t : `${t}.`);
 
 const Cargando = () => <p className="caja-vacia t3">Cargando…</p>;
 
@@ -64,6 +66,7 @@ const TIPO: Record<TipoDecision, string> = {
   frente: "Frente",
   idea: "Idea",
   resenas: "Reseñas",
+  incidencia: "Incidencia",
 };
 
 function CajaDecisiones({ lista, error, recargar }: DatosDecisiones) {
@@ -195,7 +198,9 @@ function CajaActividad({ resumen: lectura, monitoreo }: { resumen: Lectura<Datos
   const [comoTabla, setComoTabla] = useState(false);
   const { datos: resumen, error, recargar } = lectura;
   // Al recargar, lo anterior se queda a media luz (sin parpadeo ni salto).
-  const clase = (l: Lectura<unknown>) => (l.actualizando && l.datos ? "panel viejo" : "panel");
+  // Mientras se recarga queda lo anterior, con su contraste completo (bloque 8: antes se atenuaba al 60 % y el texto
+  // gris bajaba de 4,5:1); el lector de pantalla sabe que se está actualizando por aria-busy.
+  const ocupado = (l: Lectura<unknown>) => (l.actualizando && l.datos ? true : undefined);
   return (
     <section className="caja tarjeta actividad" aria-labelledby="t-actividad">
       <div className="tarjeta-cab">
@@ -216,13 +221,13 @@ function CajaActividad({ resumen: lectura, monitoreo }: { resumen: Lectura<Datos
             Respuesta de servicios
           </Tabs.Tab>
         </Tabs.List>
-        <Tabs.Panel value="descargas" className={clase(lectura)}>
+        <Tabs.Panel value="descargas" className="panel" aria-busy={ocupado(lectura)}>
           {!resumen ? error ? <Fallo recargar={recargar} que="las descargas" /> : <Cargando /> : <Descargas r={resumen} comoTabla={comoTabla} />}
         </Tabs.Panel>
-        <Tabs.Panel value="luces" className={clase(lectura)}>
+        <Tabs.Panel value="luces" className="panel" aria-busy={ocupado(lectura)}>
           {!resumen ? error ? <Fallo recargar={recargar} que="las luces" /> : <Cargando /> : <Luces r={resumen} comoTabla={comoTabla} />}
         </Tabs.Panel>
-        <Tabs.Panel value="servicios" className={clase(monitoreo)}>
+        <Tabs.Panel value="servicios" className="panel" aria-busy={ocupado(monitoreo)}>
           <Respuesta m={monitoreo} comoTabla={comoTabla} />
         </Tabs.Panel>
       </Tabs.Root>
@@ -412,12 +417,6 @@ function Respuesta({ m, comoTabla }: { m: Lectura<Monitoreo>; comoTabla: boolean
 // ── Frentes y Servicios ───────────────────────────────────────────────────────
 
 
-const LENTO_MS = 1000;
-function estadoServicio(s: Servicio): [string, string] {
-  if (!s.ok || s.ms === null) return ["No responde", "error"];
-  if (s.ms >= LENTO_MS) return ["Lento", "aviso"];
-  return ["Responde", "ok"];
-}
 
 function CajaFrentes({ frentes, monitoreo }: { frentes: Frente[] | null; monitoreo: Lectura<Monitoreo> }) {
   return (

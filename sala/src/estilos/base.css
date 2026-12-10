@@ -224,23 +224,24 @@ td {
   text-align: right;
 }
 
+/* Sin movimiento: si el aparato pide «reducir movimiento» (salvo que la persona encienda «Animaciones» en su cuenta)
+   o si la persona las apagó. Lo que se anima está en movimiento.css. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :root:not([data-movimiento="completo"]) *,
+  :root:not([data-movimiento="completo"]) *::before,
+  :root:not([data-movimiento="completo"]) *::after {
     animation: none !important;
     transition: none !important;
   }
+}
+:root[data-movimiento="reducido"] *,
+:root[data-movimiento="reducido"] *::before,
+:root[data-movimiento="reducido"] *::after {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* El título recibe el foco al cambiar de sección (para el lector de pantalla); no necesita el anillo. */
 [tabindex="-1"]:focus {
   outline: none;
-}
-
-.pendiente {
-  max-width: 640px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }

@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Persona } from "../../datos/api";
-import { fechaLarga } from "../../datos/fechas";
 import { mensajeDe } from "../../datos/mensajes";
-import { Logo } from "../../marca/Logo";
-import { useTituloPagina } from "../Fuera";
 import { DocumentoActa, type DocActa } from "./DocumentoActa";
 import { Firma, type ControlFirma } from "./Firma";
+import { FranjaSaludo, MarcaSaludo, Partida, Pasos, TituloPuerta } from "./Partida";
+import { FranjaTemporada, MarcaTemporada, temporadaDe } from "./Temporada";
 
 // El acta del cargo temporal (con contratación encendida). El documento lo arma el SERVIDOR (actaDe):
 // aquí solo se muestra. Las casillas y su texto son los de la Sala vieja, tal cual.
+// Desde el 09-12 (propuesta C): a la izquierda, el calendario de su temporada; a la derecha, el acta y la firma.
 
-export function Acta({ persona, entrar, salir }: { persona: Persona; entrar: () => void; salir: () => void }) {
-  useTituloPagina("Tu acta de compromiso");
+export function Acta({ persona, hoy, entrar, salir }: { persona: Persona; hoy: string; entrar: () => void; salir: () => void }) {
   const [doc, setDoc] = useState<DocActa | null>(null);
   const [errorCarga, setErrorCarga] = useState("");
   const [nombre, setNombre] = useState(persona.nombre);
@@ -52,121 +51,102 @@ export function Acta({ persona, entrar, salir }: { persona: Persona; entrar: () 
       <span>{texto}</span>
     </label>
   );
-  const dias = persona.diaCargo?.total ?? null;
-
+  const temporada = temporadaDe(persona, hoy);
+  const primer = persona.nombre.split(" ")[0] ?? "";
   return (
-    <div className="pagina-documento">
-      <header className="pagina-documento-cab">
-        <Logo alto={20} />
-        <ol className="pasos" aria-label="Pasos para entrar">
-          <li>Pase validado</li>
-          <li aria-current="step">Acta del cargo</li>
-          <li>Sala</li>
-        </ol>
-      </header>
-
-      <div className="acta-mesa">
-        <article className="documento" aria-label="Acta de aceptación del cargo temporal">
-          {!doc && <p className="t3">{errorCarga || "Cargando el acta…"}</p>}
-          {doc && (
-            <>
-              <DocumentoActa doc={doc} />
-
-              <div className="acta-campos">
-                <div className="campo-form">
-                  <label htmlFor="f-nombre">Nombre completo</label>
-                  <input id="f-nombre" className="control" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={100} placeholder="Como aparece en tu documento" />
-                </div>
-                <div className="campo-form">
-                  <label htmlFor="f-doc">Documento (opcional)</label>
-                  <input id="f-doc" className="control" value={documento} onChange={(e) => setDocumento(e.target.value)} maxLength={30} placeholder="C.C. o C.E." aria-describedby="f-doc-ayuda" />
-                  <p id="f-doc-ayuda" className="ayuda">
-                    Se guarda tapado; solo CG lo ve completo.
-                  </p>
-                </div>
-              </div>
-
-              <div className="acta-firmas">
-                <div>
-                  <p className="etiqueta-campo">Firma de quien acepta</p>
-                  <Firma ref={control} alCambiar={setFirma} etiqueta="Espacio para firmar con el dedo o el mouse" />
-                  <div className="firma-pie">
-                    <span role="status">{estadoFirma}</span>
-                    <span>
-                      <button type="button" className="enlace" onClick={() => control.current?.escribir(nombre.trim())} disabled={nombre.trim().length < 3}>
-                        Firmar escribiendo mi nombre
-                      </button>
-                      {" · "}
-                      <button type="button" className="enlace" onClick={() => control.current?.borrar()}>
-                        Borrar y repetir
-                      </button>
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <p className="etiqueta-campo">Firma de CG (producción)</p>
-                  <div className="firma-pendiente">
-                    <b>Pendiente.</b> CG firma desde su panel cuando tú firmes. Ahí el acta queda completa.
-                  </div>
-                </div>
-              </div>
-
-              <div className="casillas">
-                {casilla("acepto", "Leí el acta completa y acepto el cargo temporal en estas condiciones.")}
-                {casilla(
-                  "autorizo",
-                  <>
-                    Autorizo a CG LABS a tratar mis datos personales (nombre, documento, firma, aparatos y actividad en la Sala) solo para gestionar este cargo, según la{" "}
-                    <a className="enlace" href="/equipo/politica" target="_blank" rel="noopener">
-                      Política de datos del equipo
-                    </a>
-                    .
-                  </>,
-                )}
-                {casilla("mayor", "Soy mayor de edad.")}
-              </div>
-
-              {error && (
-                <p className="error-form" role="alert">
-                  {error}
-                </p>
-              )}
-              <div className="fila-botones">
-                <button type="button" className="btn prim grande" disabled={!listo || enviando} onClick={firmar}>
-                  Firmar y aceptar el cargo
-                </button>
-                <span className="pie">Firma electrónica · Ley 527 de 1999 y Decreto 2364 de 2012</span>
-              </div>
-            </>
-          )}
-        </article>
-
-        <aside className="acta-lado">
-          {dias !== null && persona.desde && persona.hasta && (
-            <section className="caja acta-ficha">
-              <h2>Tu temporada</h2>
-              <p className="grande">{dias} días</p>
-              <p className="t3">
-                Del {fechaLarga(persona.desde)} al {fechaLarga(persona.hasta)}.
+    <Partida
+      titulo="Acta del cargo"
+      tituloPagina="Tu acta del cargo"
+      ancha
+      marca={
+        temporada ? (
+          <MarcaTemporada t={temporada} cargo={persona.cargo} dia={persona.diaCargo?.dia ?? null} />
+        ) : (
+          <MarcaSaludo titular={`Un paso más, ${primer}.`} texto={`Entras como ${persona.cargo}. Lee el acta y fírmala para seguir.`} />
+        )
+      }
+      franja={temporada ? <FranjaTemporada t={temporada} /> : <FranjaSaludo titular={`Un paso más, ${primer}.`} />}
+    >
+      <Pasos actual={1} medio="Acta del cargo" />
+      <TituloPuerta>Acta del cargo</TituloPuerta>
+      {/* El texto completo se lee bajando dentro del recuadro; con el teclado también (tabIndex). */}
+      <section className="documento acta-texto" tabIndex={0} aria-label="Texto del acta">
+        {!doc && <p className="t3">{errorCarga || "Cargando el acta…"}</p>}
+        {doc && <DocumentoActa doc={doc} nivel={2} />}
+      </section>
+      {doc && (
+        <>
+          <div className="acta-campos">
+            <div className="campo-form">
+              <label htmlFor="f-nombre">Nombre completo</label>
+              <input id="f-nombre" className="control" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={100} placeholder="Como aparece en tu documento" />
+            </div>
+            <div className="campo-form">
+              <label htmlFor="f-doc">Documento (opcional)</label>
+              <input id="f-doc" className="control" value={documento} onChange={(e) => setDocumento(e.target.value)} maxLength={30} placeholder="C.C. o C.E." aria-describedby="f-doc-ayuda" />
+              <p id="f-doc-ayuda" className="ayuda">
+                Se guarda tapado; solo CG lo ve completo.
               </p>
-            </section>
-          )}
-          <section className="caja acta-ficha">
-            <h2>Cómo queda guardada</h2>
-            <p className="t2">
-              El acta y tu firma se guardan juntas con una huella <span className="mono">SHA-256</span>. Si alguien cambiara una sola coma del acta, la huella dejaría de coincidir.
+            </div>
+          </div>
+          <div>
+            <p className="etiqueta-campo">Tu firma</p>
+            <Firma ref={control} alCambiar={setFirma} etiqueta="Espacio para firmar con el dedo o el mouse" />
+            <div className="firma-pie">
+              <span role="status">{estadoFirma}</span>
+              <span>
+                <button type="button" className="enlace" onClick={() => control.current?.escribir(nombre.trim())} disabled={nombre.trim().length < 3}>
+                  Firmar escribiendo mi nombre
+                </button>
+                {" · "}
+                <button type="button" className="enlace" onClick={() => control.current?.borrar()}>
+                  Borrar y repetir
+                </button>
+              </span>
+            </div>
+          </div>
+          <div className="firma-pendiente">
+            <p>
+              <span>Firma de CG (producción)</span>
+              <b>Pendiente</b>
             </p>
-            <p className="t2">Cuando CG firme, puedes guardar una copia en PDF desde la Sala.</p>
-          </section>
-          <section className="caja acta-ficha">
-            <h2>Antes de firmar</h2>
-            <p className="t2">Si algo del acta no te cuadra, no firmes todavía y habla con CG. Este aparato queda esperando.</p>
-            <button type="button" className="btn" onClick={salir}>
+            <p className="t3">CG firma desde su panel cuando tú firmes. Ahí el acta queda completa.</p>
+          </div>
+          <div className="casillas">
+            {casilla("acepto", "Leí el acta completa y acepto el cargo temporal en estas condiciones.")}
+            {casilla(
+              "autorizo",
+              <>
+                Autorizo a CG LABS a tratar mis datos personales (nombre, documento, firma, aparatos y actividad en la Sala) solo para gestionar este cargo, según la{" "}
+                <a className="enlace" href="/equipo/politica" target="_blank" rel="noopener">
+                  Política de datos del equipo
+                </a>
+                .
+              </>,
+            )}
+            {casilla("mayor", "Soy mayor de edad.")}
+          </div>
+          {error && (
+            <p className="error-form" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="fila-botones">
+            <button type="button" className="btn prim grande" disabled={!listo || enviando} onClick={firmar}>
+              Firmar y aceptar el cargo
+            </button>
+            <button type="button" className="btn grande" onClick={salir}>
               Salir por ahora
             </button>
-          </section>
-        </aside>
-      </div>
-    </div>
+          </div>
+          <p className="pie">Firma electrónica · Ley 527 de 1999 y Decreto 2364 de 2012</p>
+          <p className="ayuda">
+            El acta y tu firma se guardan juntas con una huella <span className="mono">SHA-256</span>: si alguien cambiara una
+            sola coma, la huella dejaría de coincidir. Cuando CG firme, puedes guardar una copia en PDF desde la Sala. Si algo
+            no te cuadra, no firmes todavía y habla con CG.
+          </p>
+        </>
+      )}
+    </Partida>
   );
 }

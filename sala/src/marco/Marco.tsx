@@ -1,6 +1,6 @@
 import { useEffect, useRef, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import type { Jornada, Persona, Rol } from "../datos/api";
-import { cuandoAbre, fechaLarga } from "../datos/fechas";
+import { conPunto, cuandoAbre, fechaLarga } from "../datos/fechas";
 import { Icono } from "../marca/Icono";
 import { Logo } from "../marca/Logo";
 import { GRUPOS, href, navegar, pestanasPara, seccionesPara, type GrupoId, type Seccion } from "../rutas";
@@ -154,24 +154,27 @@ function BarraMovil({ rol, actual }: { rol: Rol; actual: Seccion }) {
   );
 }
 
-// Fuera de la jornada el servidor no deja mover nada; la Sala lo dice arriba, con palabras.
-function textoJornada(j: Jornada, p: Persona): { fuerte: string; resto: string } {
+// La franja dice, con palabras, lo que el servidor deja hacer fuera de la jornada. Desde el 18-10 (decisión de CG)
+// la hoja de pruebas se marca a cualquier hora: solo la pausa la deja en solo lectura. Por eso fuera de la jornada
+// la franja informa, pero no dice «solo lectura».
+function textoJornada(j: Jornada, p: Persona): { fuerte: string; resto: string; bloquea: boolean } {
   const sig = cuandoAbre(j.siguiente);
-  const hasta = sig ? ` hasta ${sig}` : "";
+  const vuelve = sig ? ` ${conPunto(`Tu jornada vuelve ${sig}`)}` : "";
+  const cualquierHora = "Tu hoja de pruebas se puede marcar a cualquier hora.";
   switch (j.motivo) {
     case "pausa":
-      return { fuerte: "Tu cargo está en pausa.", resto: "Puedes mirar todo, pero no mover nada. Habla con CG." };
+      return { fuerte: "Tu cargo está en pausa: solo lectura.", resto: "Puedes mirar tu hoja, pero no marcar pruebas. Habla con CG.", bloquea: true };
     case "antes-de-vigencia":
-      return { fuerte: `Tu cargo empieza el ${p.desde ? fechaLarga(p.desde) : "día acordado"}.`, resto: "Mientras tanto, la Sala es de solo lectura." };
+      return { fuerte: `Tu cargo empieza el ${p.desde ? fechaLarga(p.desde) : "día acordado"}.`, resto: "Ya puedes conocer la Sala y tu hoja de pruebas.", bloquea: false };
     case "vigencia-terminada":
     case "terminada":
-      return { fuerte: `Tu cargo terminó${p.hasta ? ` el ${fechaLarga(p.hasta)}` : ""}.`, resto: "Puedes mirar y descargar tus datos." };
+      return { fuerte: `Tu cargo terminó${p.hasta ? ` el ${fechaLarga(p.hasta)}` : ""}.`, resto: "Puedes mirar tu historial y descargar tus datos.", bloquea: false };
     case "festivo":
-      return { fuerte: "Hoy es festivo.", resto: `La Sala queda en solo lectura${hasta}.` };
+      return { fuerte: "Hoy es festivo.", resto: cualquierHora + vuelve, bloquea: false };
     case "dia-libre":
-      return { fuerte: "Hoy es día libre.", resto: `La Sala queda en solo lectura${hasta}.` };
+      return { fuerte: "Hoy es día libre.", resto: cualquierHora + vuelve, bloquea: false };
     default:
-      return { fuerte: "Fuera de la jornada: solo lectura.", resto: sig ? `Podrás marcar de nuevo ${sig}.` : "Puedes mirar todo, pero no mover nada." };
+      return { fuerte: "Estás fuera de tu jornada.", resto: cualquierHora + vuelve, bloquea: false };
   }
 }
 
@@ -180,7 +183,7 @@ function FranjaJornada({ persona }: { persona: Persona }) {
   const t = textoJornada(persona.jornada, persona);
   return (
     <div className="franja-jornada" role="status">
-      <Icono id="candado" />
+      <Icono id={t.bloquea ? "candado" : "reloj"} />
       <p>
         <b>{t.fuerte}</b> {t.resto}
       </p>
@@ -191,13 +194,27 @@ function FranjaJornada({ persona }: { persona: Persona }) {
 // Al cambiar de sección, el foco va al título: así el lector de pantalla anuncia dónde quedó la persona.
 export function useFocoAlTitulo(clave: string) {
   const titulo = useRef<HTMLHeadingElement>(null);
-  const primera = useRef(true);
+  // Se compara con la sección anterior y no con «es la primera vez»: en desarrollo, StrictMode corre el efecto dos veces
+  // al montar y la segunda se llevaba el foco al título, saltándose el enlace «Saltar al contenido».
+  const anterior = useRef(clave);
   useEffect(() => {
-    if (primera.current) {
-      primera.current = false;
-      return;
-    }
-    titulo.current?.focus();
+    if (anterior.current === clave) return;
+    anterior.current = clave;
+    // Bloque 8: la sección puede tardar en llegar (se baja aparte la primera vez). Se espera a que su título exista,
+    // hasta 10 s; si la persona ya movió el foco a otra parte mientras tanto, no se le quita.
+    const desde = document.activeElement;
+    const hasta = performance.now() + 10_000;
+    let cuadro = 0;
+    const buscar = () => {
+      const t = titulo.current;
+      if (t?.isConnected) {
+        if (document.activeElement === desde || document.activeElement === document.body) t.focus();
+        return;
+      }
+      if (performance.now() < hasta) cuadro = requestAnimationFrame(buscar);
+    };
+    buscar();
+    return () => cancelAnimationFrame(cuadro);
   }, [clave]);
   return titulo;
 }

@@ -3,7 +3,8 @@ import { api, type Estado, type Yo } from "../../datos/api";
 import { fechaLarga } from "../../datos/fechas";
 import { mensajeDe } from "../../datos/mensajes";
 import { Logo } from "../../marca/Logo";
-import { HojaFuera, useTituloPagina } from "../Fuera";
+import { useTituloPagina } from "../Fuera";
+import { FranjaSaludo, MarcaSaludo, Partida, Pasos, TituloPuerta } from "./Partida";
 
 // La política de datos y los términos de la Sala (Ley 1581 de 2012). VERSIÓN 2 (04-12-2026), aprobada por CG con
 // la Sala nueva. El número de versión lo da el servidor (config politica_version); este texto y ese número cambian
@@ -21,6 +22,10 @@ const CAMBIOS: Record<number, string[]> = {
   "Se suman los datos para el pago de apoyo, para quien los envía: cifrados y con borrado automático.",
   "Se dice quién puede ver tus datos y qué pasa cuando la política cambia.",
   ],
+  3: [
+  "Se nombra un dato que la Sala ya guardaba: las plataformas del equipo a las que tienes acceso y el motivo cuando pides una.",
+  "Si eliges el tema o las animaciones en el menú de tu cuenta, esa preferencia se guarda en tu navegador. No dice nada de ti.",
+  ],
 };
 
 export function TextoPolitica({ estado }: { estado: Estado | null }) {
@@ -28,6 +33,9 @@ export function TextoPolitica({ estado }: { estado: Estado | null }) {
   const correo = r.correo ?? <Falta>correo de contacto</Falta>;
   const meses = estado?.retencionMeses;
   const desde = estado?.politicaDesde;
+  // El texto de la v3 (09-12) sale solo cuando CG la enciende: así el texto que se lee y el número de versión cambian
+  // juntos, y quien aceptó la v2 la sigue viendo tal cual la aceptó.
+  const v3 = (estado?.politicaVersion ?? 2) >= 3;
   return (
     <article className="documento" aria-labelledby="titulo-politica">
       <header className="documento-cab">
@@ -60,6 +68,7 @@ export function TextoPolitica({ estado }: { estado: Estado | null }) {
           cuándo la usaste por última vez.
         </li>
         <li>Tu actividad en la Sala: qué cambiaste y cuándo, y lo que escribes en ella (ideas, notas, incidencias, sugerencias y solicitudes).</li>
+        {v3 && <li>Las plataformas del equipo a las que tienes acceso (por ejemplo, GitHub) y, si pides una, el motivo que escribes.</li>}
         <li>Si eres supervisor de ejecución: el teléfono con que pruebas (marca, modelo y versión de Android) y lo que marcas en tu hoja de pruebas.</li>
         <li>
           Si recibes un pago de apoyo y envías tus datos para el pago: el tipo y el número de tu documento, la llave o la cuenta,
@@ -118,8 +127,10 @@ export function TextoPolitica({ estado }: { estado: Estado | null }) {
 
       <h2>9. Cookies</h2>
       <p>
-        La Sala usa una sola cookie, la de la sesión, que hace falta para entrar. No guarda nada más en tu navegador. No hay
-        analítica, ni publicidad, ni rastreo. Las fuentes y las imágenes se sirven desde lifemusic.app.
+        La Sala usa una sola cookie, la de la sesión, que hace falta para entrar.
+        {v3 && " Si eliges el tema o las animaciones en el menú de tu cuenta, esa preferencia se guarda en tu navegador; no dice nada de ti."}
+        {" "}No guarda nada más en tu navegador. No hay analítica, ni publicidad, ni rastreo. Las fuentes y las imágenes se
+        sirven desde lifemusic.app.
       </p>
 
       <h2>10. Si esta política cambia</h2>
@@ -159,6 +170,35 @@ export function PaginaPolitica({ estado }: { estado: Estado | null }) {
   );
 }
 
+// «Tus datos, cuidados»: lo que la Sala guarda y lo que nunca hace, dicho con las palabras de esta misma política
+// (puntos 2, 3 y 9). Si la política cambia, esto se revisa con ella. La propuesta de Diseño decía «nunca tus contactos
+// ni tus fotos» y «nunca tus contraseñas»: la política no lo dice, así que no va.
+const GUARDA = ["Tu nombre y tu cargo", "Los aparatos con que entras", "Lo que haces y escribes en la Sala"];
+const NUNCA = ["Nada para publicidad", "No se venden ni se comparten", "Ni rastreo ni analítica"];
+
+function GuardaNunca() {
+  return (
+    <div className="guarda-nunca">
+      {(
+        [
+          ["Guarda", GUARDA],
+          ["Nunca", NUNCA],
+        ] as const
+      ).map(([titulo, lista]) => (
+        <div key={titulo}>
+          <p className="guarda-nunca-titulo">{titulo}</p>
+          <ul>
+            {lista.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p className="t3 guarda-nunca-fuente">Así lo dice la política de datos, en los puntos 2, 3 y 9.</p>
+    </div>
+  );
+}
+
 // Sin contratación, para entrar basta aceptar la política: dos casillas, cada una aparte (Ley 1581).
 // Si la persona ya había aceptado una versión anterior, la misma pantalla le dice qué cambió.
 export function AceptarPolitica({ yo, entrar, salir }: { yo: Yo; entrar: () => void; salir: () => void }) {
@@ -182,8 +222,19 @@ export function AceptarPolitica({ yo, entrar, salir }: { yo: Yo; entrar: () => v
     }
   };
 
+  const titulo = actualiza ? "Actualizamos la política de datos" : "Antes de entrar, tus datos";
   return (
-    <HojaFuera titulo={actualiza ? "Actualizamos la política de datos" : "Antes de entrar, tus datos"}>
+    <Partida
+      titulo={titulo}
+      marca={
+        <MarcaSaludo titular="Tus datos, cuidados." texto="Esto es lo que la Sala guarda de ti, y lo que nunca." chico>
+          <GuardaNunca />
+        </MarcaSaludo>
+      }
+      franja={<FranjaSaludo titular="Tus datos, cuidados." />}
+    >
+      {!actualiza && <Pasos actual={1} medio="Tus datos" />}
+      <TituloPuerta>{titulo}</TituloPuerta>
       {actualiza ? (
         <>
           <p className="t2">
@@ -229,6 +280,6 @@ export function AceptarPolitica({ yo, entrar, salir }: { yo: Yo; entrar: () => v
           Salir por ahora
         </button>
       </div>
-    </HojaFuera>
+    </Partida>
   );
 }

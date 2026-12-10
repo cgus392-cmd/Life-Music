@@ -1,6 +1,7 @@
 /* Pulso para la Sala de control (propuesta A · Consola, aprobada por CG el 04-12-2026).
    Los valores salen de Brand/maquetas/2026-12-04-sala-plataforma/sala.html. No se usan colores sueltos:
-   todo pasa por estos tokens. El tema es automático (claro u oscuro según el aparato, decisión de CG del 18-10).
+   todo pasa por estos tokens. El tema sigue al aparato (decisión de CG del 18-10) salvo que la persona elija claro u
+   oscuro en el menú de su cuenta (data-tema, pedido de CG del 09-12; src/datos/apariencia.ts).
    El coral solo es el pulso: la línea de los datos, la marca de la sección activa y el foco del teclado. */
 
 @font-face {
@@ -23,6 +24,9 @@
   --hundido: #ededea;
   --linea: #e2e2dd;
   --linea-fuerte: #cfcfc9;
+  /* El borde de los campos (texto, listas, áreas): WCAG 1.4.11 pide 3:1 porque es lo único que dice dónde está el
+     campo. #8c8c87 da 3,4:1 sobre la superficie y 3,1:1 sobre el fondo (bloque 8). */
+  --borde-control: #8c8c87;
   --texto: #111111;
   --texto-2: #4a4a47;
   --texto-3: #696966;
@@ -63,6 +67,8 @@
     --hundido: #1c1c1b;
     --linea: #2a2a28;
     --linea-fuerte: #3a3a37;
+  --borde-control: #6a6a65;
+    --borde-control: #6a6a65;
     --texto: #f5f5f3;
     --texto-2: #c9c9c4;
     --texto-3: #9a9a95;
@@ -85,7 +91,7 @@
   }
 }
 
-/* Solo para revisar capturas en desarrollo (?tema=oscuro). En producción manda el aparato. */
+/* Oscuro elegido a mano en «Apariencia» (o ?tema=oscuro en desarrollo, para las capturas). */
 :root[data-tema="oscuro"] {
   color-scheme: dark;
   --fondo: #0e0e0e;
@@ -93,6 +99,7 @@
   --hundido: #1c1c1b;
   --linea: #2a2a28;
   --linea-fuerte: #3a3a37;
+  --borde-control: #6a6a65;
   --texto: #f5f5f3;
   --texto-2: #c9c9c4;
   --texto-3: #9a9a95;

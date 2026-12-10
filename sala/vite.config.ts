@@ -5,7 +5,8 @@ import react from "@vitejs/plugin-react";
 
 // La Sala vive en lifemusic.app/equipo. La API la atiende el Worker lifemusic-equipo en /equipo/api.
 // En local, la API es `wrangler dev` del Worker (puerto 8787) con su D1 local: ninguna prueba toca datos reales.
-// El build va a sala/dist hasta el estreno; ese día pasa a web/equipo y la Sala vieja se borra (ficha, decisión 3).
+// El build va directo a web/equipo (bloque 9, 09-12): vacía la carpeta y la Sala vieja (/equipo/anterior/) ya no
+// existe. Lo sube `wrangler pages deploy web`, solo con «sube» de CG (ficha, decisión 3).
 
 // Solo en desarrollo (no existe en el build): /equipo/__prueba/entrar?como=duenio|supervisor|operaciones
 // pone la cookie de una sesión de PRUEBA abierta antes con `node equipo/scripts/sesion-local.mjs <rol>`.
@@ -64,11 +65,25 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: "dist",
+    outDir: "../web/equipo",
+    // Fuera de sala/, Vite no vacía la carpeta si no se le dice: así no quedan archivos viejos con otro hash.
     emptyOutDir: true,
     target: "es2022",
     sourcemap: false,
     // Sin estilos ni scripts en línea: la CSP de /equipo es script-src 'self'; style-src 'self'.
     assetsInlineLimit: 0,
+    // Presupuesto de peso (bloque 8, ficha §8): si un archivo pasa de 250 KB, el build avisa. Cada grupo de
+    // secciones va aparte (App.tsx) y React y Base UI en los suyos, que casi no cambian entre versiones y queda en caché.
+    chunkSizeWarningLimit: 250,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: "base-ui", test: /node_modules[\\/](@base-ui|@floating-ui|reselect|use-sync-external-store|tabbable)[\\/]/ },
+          ],
+        },
+      },
+    },
   },
 });

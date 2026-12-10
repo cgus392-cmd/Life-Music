@@ -1,0 +1,1 @@
+var e=1e3;function t(e){return e.falta?[`Sin conectar`,`aviso`]:!e.ok||e.ms===null?[`No responde`,`error`]:e.ms>=1e3?[`Lento`,`aviso`]:[`Responde`,`ok`]}export{t as n,e as t};

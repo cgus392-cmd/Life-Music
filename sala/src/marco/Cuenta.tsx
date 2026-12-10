@@ -2,12 +2,19 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
 import { useEffect, useState } from "react";
 import { api, type Aparato, type Persona } from "../datos/api";
+import { cambiarApariencia, conAnimaciones, useApariencia, type Tema } from "../datos/apariencia";
 import { haceCuanto } from "../datos/fechas";
 import { mensajeDe } from "../datos/mensajes";
 import { Icono } from "../marca/Icono";
 
 // La cuenta: abajo en la barra lateral (escritorio) o la inicial arriba a la derecha (teléfono).
-// Abre un menú corto: tus aparatos, la política de datos y salir de este aparato.
+// Abre un menú corto: tus aparatos, la política de datos, la apariencia (tema y animaciones, 09-12) y salir.
+
+const TEMAS: [Tema, string][] = [
+  ["auto", "Como el aparato"],
+  ["claro", "Claro"],
+  ["oscuro", "Oscuro"],
+];
 
 export function cuentaDe(p: Persona): { inicial: string; nombre: string; rol: string } {
   if (p.rol === "duenio") return { inicial: "CG", nombre: "CG LABS", rol: "Dueño · Life Music" };
@@ -24,18 +31,24 @@ export function MenuCuenta({ persona, variante, abrirAparatos, salir }: { person
   const lateral = variante === "lateral";
   return (
     <Menu.Root>
+      {/* WCAG 2.5.3: el nombre accesible empieza con lo que se ve (el nombre y el cargo). En el teléfono solo se ve la
+          inicial, así que el nombre es la frase completa. */}
       <Menu.Trigger
         className={lateral ? "cuenta-pie" : "boton-icono cuenta-movil"}
-        aria-label={`Tu cuenta: ${cuenta.nombre}, ${cuenta.rol}`}
+        aria-label={lateral ? undefined : `Tu cuenta: ${cuenta.nombre}, ${cuenta.rol}`}
       >
         <span className="inicial" aria-hidden="true">
           {cuenta.inicial}
         </span>
         {lateral && (
           <>
-            <span className="cuenta-texto" aria-hidden="true">
+            <span className="cuenta-texto">
               <b>{cuenta.nombre}</b>
-              <span>{cuenta.rol}</span>
+              <span>
+                <span className="solo-lector">, </span>
+                {cuenta.rol}
+              </span>
+              <span className="solo-lector">. Tu cuenta</span>
             </span>
             <Icono id="selector" tam={16} />
           </>
@@ -58,6 +71,8 @@ export function MenuCuenta({ persona, variante, abrirAparatos, salir }: { person
               <Icono id="datos" tam={16} />
               Política de datos
             </Menu.LinkItem>
+            <Menu.Separator className="menu-sep" />
+            <AparienciaEnMenu />
             <Menu.Separator className="menu-sep" />
             <Menu.Item className="menu-item" onClick={salir}>
               <Icono id="salir" tam={16} />
@@ -193,5 +208,38 @@ export function Aparatos({ abierto, cambiar, aparatos, recargar }: { abierto: bo
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** Tema y animaciones. Los cambios se ven al momento y el menú no se cierra, para comparar. */
+function AparienciaEnMenu() {
+  const apariencia = useApariencia();
+  return (
+    <>
+      <Menu.Group>
+        <Menu.GroupLabel className="menu-grupo">Tema</Menu.GroupLabel>
+        <Menu.RadioGroup value={apariencia.tema} onValueChange={(tema: Tema) => cambiarApariencia({ tema })}>
+          {TEMAS.map(([valor, texto]) => (
+            <Menu.RadioItem key={valor} value={valor} className="menu-item menu-opcion" closeOnClick={false}>
+              <Menu.RadioItemIndicator className="menu-marca" keepMounted>
+                <Icono id="aprobar" tam={16} />
+              </Menu.RadioItemIndicator>
+              {texto}
+            </Menu.RadioItem>
+          ))}
+        </Menu.RadioGroup>
+      </Menu.Group>
+      <Menu.CheckboxItem
+        className="menu-item menu-opcion"
+        checked={conAnimaciones(apariencia)}
+        onCheckedChange={(animaciones) => cambiarApariencia({ animaciones })}
+        closeOnClick={false}
+      >
+        <Menu.CheckboxItemIndicator className="menu-marca" keepMounted>
+          <Icono id="aprobar" tam={16} />
+        </Menu.CheckboxItemIndicator>
+        Animaciones
+      </Menu.CheckboxItem>
+    </>
   );
 }

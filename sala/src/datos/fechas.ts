@@ -21,6 +21,9 @@ export function cuandoAbre(ms: number | null | undefined, ahora = Date.now()): s
   return `el ${diaMes.format(ms)} ${a}`;
 }
 
+// Cierra la frase con punto, salvo que ya termine en uno (las horas terminan en «a. m.» o «p. m.»).
+export const conPunto = (texto: string) => (texto.endsWith(".") ? texto : `${texto}.`);
+
 // «2026-12-09» → «9 de diciembre»
 export const fechaLarga = (iso: string) => diaMes.format(Date.parse(`${iso}T12:00:00-05:00`));
 
@@ -76,4 +79,15 @@ export function sumarDias(iso: string, n: number): string {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
+}
+
+// ms → «3:12 p. m.» (la hora sola, en la bitácora)
+export const horaDe = (ms: number) => hora.format(ms);
+
+// El título de cada día en la bitácora: «Hoy», «Ayer», «Lunes 7 de diciembre»
+export function tituloDelDia(ms: number, ahora = Date.now()): string {
+  const d = diasEntre(ms, ahora);
+  if (d === 0) return "Hoy";
+  if (d === 1) return "Ayer";
+  return mayuscula(`${diaSemana.format(ms)} ${diaMes.format(ms)}`);
 }

@@ -5,6 +5,7 @@ import { fechaCorta, fechaDe, fechaLarga, haceCuanto } from "../../datos/fechas"
 import { useDatos } from "../../datos/useDatos";
 import { Linea } from "../resumen/Graficos";
 import { CabeceraVista, Estado, Etiqueta } from "../comun";
+import { Borradores } from "./Borradores";
 
 // Versiones y descargas (bloque 3): la toma que está en prueba con el equipo, la curva de descargas que anota el
 // Cron cada hora (tabla serie) y todas las versiones de GitHub, estables y de prueba.
@@ -44,6 +45,8 @@ export function Versiones({ titulo }: { titulo: RefObject<HTMLHeadingElement | n
           )}
         </section>
       </div>
+
+      <Borradores alPublicar={() => void resumen.recargar()} />
 
       <section className="caja tarjeta" aria-labelledby="t-versiones">
         <div className="tarjeta-cab">

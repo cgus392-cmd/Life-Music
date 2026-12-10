@@ -11,6 +11,11 @@ import "./estilos/fuera.css";
 import "./estilos/puerta.css";
 import "./estilos/resumen.css";
 import "./estilos/vistas.css";
+import "./estilos/equipo.css";
+import "./estilos/sistema.css";
+import "./estilos/trabajo.css";
+import "./estilos/movimiento.css";
+import "./estilos/accesible.css";
 
 // Solo en desarrollo: ?tema=oscuro o ?tema=claro para revisar las capturas. En producción manda el aparato.
 if (import.meta.env.DEV) {

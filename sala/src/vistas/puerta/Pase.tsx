@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { api } from "../../datos/api";
+import { api, type Estado } from "../../datos/api";
+import { marcarLlegada } from "../../datos/llegada";
 import { mensajeDe } from "../../datos/mensajes";
-import { HojaFuera } from "../Fuera";
+import { Icono } from "../../marca/Icono";
+import { FranjaSaludo, MarcaSaludo, Partida, Pasos, TituloPuerta } from "./Partida";
 
 // La puerta: el código del pase (LM-XXXX-XXXX, una vez, 48 h) o el de 5 minutos para enlazar otro aparato.
 // El código del enlace llega después del # (nunca viaja al servidor): se lee una vez y se borra de la barra.
@@ -31,7 +33,7 @@ interface PaseVisto {
 
 const venceTexto = new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
 
-export function Pase({ entrar }: { entrar: () => void }) {
+export function Pase({ entrar, estado }: { entrar: () => void; estado: Estado }) {
   const [codigo, setCodigo] = useState(codigoDelEnlace ?? "");
   const [pase, setPase] = useState<PaseVisto | null>(null);
   const [error, setError] = useState("");
@@ -82,6 +84,8 @@ export function Pase({ entrar }: { entrar: () => void }) {
     try {
       await api.post(esAparato ? "/aparato/enlazar" : "/pase/validar", { codigo: limpio });
       codigoDelEnlace = null;
+      // Primera vez en la Sala: al terminar la puerta sale la bienvenida (no al enlazar otro aparato).
+      if (!esAparato) marcarLlegada();
       entrar();
     } catch (err) {
       setError(mensajeDe(err));
@@ -89,13 +93,21 @@ export function Pase({ entrar }: { entrar: () => void }) {
     }
   };
 
+  const titular = pase ? `Te esperábamos, ${primer}.` : "Sala de control";
   return (
-    <HojaFuera titulo={pase ? `Tu pase está listo, ${primer}` : "Entra a la Sala de control"}>
-      <p className="t2">
-        {pase
-          ? "Revisa que el pase esté a tu nombre y valídalo para seguir."
-          : "Aquí trabaja el equipo que hace Life Music. Escribe el código que te dio CG."}
-      </p>
+    <Partida
+      titulo={pase ? `Tu pase está listo, ${primer}` : "Entra a la Sala de control"}
+      marca={
+        <MarcaSaludo
+          titular={titular}
+          texto={pase ? `Tu pase es para ${pase.cargo}. Revísalo y valídalo.` : "Aquí trabaja el equipo de Life Music. Entra con el pase que te envió CG."}
+        />
+      }
+      franja={<FranjaSaludo titular={titular} />}
+    >
+      <Pasos actual={0} medio={estado.contratacion ? "Acta del cargo" : "Tus datos"} />
+      <TituloPuerta>{pase ? `Tu pase está listo, ${primer}` : "Entra a la Sala de control"}</TituloPuerta>
+      {pase && <p className="t2">Revisa que el pase esté a tu nombre y valídalo para seguir.</p>}
 
       <form className="formulario" onSubmit={enviar} noValidate>
         <div className="campo-form">
@@ -121,6 +133,13 @@ export function Pase({ entrar }: { entrar: () => void }) {
         </div>
 
         {pase && (
+          <p className="pase-encontrado" role="status">
+            <Icono id="aprobar" tam={16} />
+            Pase encontrado
+          </p>
+        )}
+
+        {pase && (
           <dl className="pase-datos" aria-label="Pase">
             <div>
               <dt>Nombre</dt>
@@ -143,7 +162,7 @@ export function Pase({ entrar }: { entrar: () => void }) {
           </p>
         )}
 
-        <button type="submit" className="btn prim grande" disabled={!listo || enviando}>
+        <button type="submit" className="btn prim grande ancho" disabled={!listo || enviando}>
           {esAparato ? "Enlazar este aparato" : pase ? `Soy ${primer}: validar pase` : "Validar pase"}
         </button>
         <p className="pie">
@@ -157,6 +176,6 @@ export function Pase({ entrar }: { entrar: () => void }) {
         Sistema privado de CG LABS. Solo pueden entrar las personas invitadas. Entrar sin autorización es un delito en
         Colombia (Ley 1273 de 2009, art. 269A).
       </p>
-    </HojaFuera>
+    </Partida>
   );
 }

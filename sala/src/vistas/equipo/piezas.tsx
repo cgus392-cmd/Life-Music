@@ -1,17 +1,42 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useEffect, useRef, useState } from "react";
 import { api, type ActaCompleta, type PaseImpreso, type PersonaEquipo } from "../../datos/api";
-import { diaLargoYHora } from "../../datos/fechas";
+import { conPunto, cuandoAbre, diaLargoYHora, fechaLarga } from "../../datos/fechas";
 import { mensajeDe } from "../../datos/mensajes";
 import { Icono } from "../../marca/Icono";
 import { DocumentoActa } from "../puerta/DocumentoActa";
 import { Firma, type ControlFirma } from "../puerta/Firma";
+import { CodigoQr } from "./CodigoQr";
 
 // Piezas del Equipo (bloque 5): el estado de cada persona, el pase recién impreso, el acta para leer y la
 // contrafirma de CG. Los textos son los de la Sala vieja; donde decía «cabina» ahora dice «Sala».
 
 export const numeroPase = (n: number | null) => (n === null ? "—" : String(n).padStart(4, "0"));
 export const primerNombre = (n: string) => n.trim().split(/\s+/)[0] ?? n;
+
+const DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes"];
+
+/** «1,2,3,4,5» → «lunes a viernes»; «1,3,5» → «lunes, miércoles y viernes». */
+export function diasDeTrabajo(dias: string | null): string {
+  const n = (dias ?? "")
+    .split(",")
+    .map(Number)
+    .filter((d) => d >= 1 && d <= 5)
+    .sort();
+  if (!n.length) return "—";
+  const seguidos = n.every((d, i) => i === 0 || d === n[i - 1]! + 1);
+  if (seguidos && n.length >= 3) return `${DIAS[n[0]! - 1]} a ${DIAS[n[n.length - 1]! - 1]}`;
+  const nombres = n.map((d) => DIAS[d - 1]!);
+  return nombres.length === 1 ? nombres[0]! : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+}
+
+/** «17:00» → «5:00 p. m.» (las horas de la jornada se guardan así, en la hora de Colombia). */
+export function horaDeJornada(hhmm: string | null): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm ?? "");
+  if (!m) return "—";
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "a. m." : "p. m."}`;
+}
 
 export const ESTADO_PERSONA: Record<string, [texto: string, tono: string]> = {
   invitada: ["Invitada", ""],
@@ -20,6 +45,31 @@ export const ESTADO_PERSONA: Record<string, [texto: string, tono: string]> = {
   pausa: ["En pausa", "aviso"],
   terminada: ["Terminada", ""],
 };
+
+/** Cierra una frase con punto, sin duplicarlo cuando termina en «p. m.». */
+export { conPunto };
+
+/** Dónde está la persona ahora mismo respecto a su jornada, dicho para CG. */
+export function jornadaDe(p: PersonaEquipo): [texto: string, tono: string] {
+  if (p.estado === "invitada") return ["Todavía no entra", ""];
+  if (p.estado === "terminada") return ["Cargo terminado", ""];
+  if (p.estado === "pausa") return ["En pausa", "aviso"];
+  const j = p.jornada;
+  if (j.abierta) return ["En su jornada", "ok"];
+  const vuelve = cuandoAbre(j.siguiente);
+  switch (j.motivo) {
+    case "antes-de-vigencia":
+      return [`Empieza el ${p.desde ? fechaLarga(p.desde) : "día acordado"}`, ""];
+    case "vigencia-terminada":
+      return [`Su cargo terminó${p.hasta ? ` el ${fechaLarga(p.hasta)}` : ""}`, ""];
+    case "festivo":
+      return [`Festivo${vuelve ? ` · vuelve ${vuelve}` : ""}`, ""];
+    case "dia-libre":
+      return [`Día libre${vuelve ? ` · vuelve ${vuelve}` : ""}`, ""];
+    default:
+      return [`Fuera de su jornada${vuelve ? ` · vuelve ${vuelve}` : ""}`, ""];
+  }
+}
 
 /** Cómo va el acta de una persona (o su pase, si todavía no ha entrado). */
 export function estadoActa(p: PersonaEquipo): [texto: string, tono: string] {
@@ -55,8 +105,9 @@ export function TarjetaPase({ pase, alListo }: { pase: PaseImpreso; alListo: () 
   const { aviso, copiar } = useCopiar();
   const primer = primerNombre(pase.nombre);
   const vence = diaLargoYHora(pase.venceEn);
-  const mensaje = `Hola ${primer}, este es tu pase para la Sala de Life Music: ${pase.enlace} . Sirve una sola vez y vence el ${vence}. Ábrelo cuando vayas a empezar.`;
+  const mensaje = `Hola ${primer}, este es tu pase para la Sala de Life Music: ${pase.enlace} . Sirve una sola vez y vence el ${conPunto(vence)} Ábrelo cuando vayas a empezar.`;
   const compartir = typeof navigator.share === "function";
+  const [verQr, setVerQr] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
   useEffect(() => {
     caja.current?.focus();
@@ -68,7 +119,7 @@ export function TarjetaPase({ pase, alListo }: { pase: PaseImpreso; alListo: () 
           Pase Nº {numeroPase(pase.numero)} para {pase.nombre} · un solo uso
         </span>
         <span className="pase-codigo mono">{pase.codigo}</span>
-        <span className="t3">Vence el {vence}.</span>
+        <span className="t3">Vence el {conPunto(vence)}</span>
       </div>
       <div className="campo-form">
         <span className="etiqueta-campo">Enlace para {primer}</span>
@@ -82,7 +133,16 @@ export function TarjetaPase({ pase, alListo }: { pase: PaseImpreso; alListo: () 
               Compartir…
             </button>
           )}
+          <button type="button" className="btn peq" aria-pressed={verQr} onClick={() => setVerQr((v) => !v)}>
+            {verQr ? "Ocultar QR" : "Mostrar QR"}
+          </button>
         </div>
+        {verQr && (
+          <div className="pase-qr">
+            <CodigoQr texto={pase.enlace} etiqueta={`Código QR del enlace del pase de ${pase.nombre}`} />
+            <span className="t3">Para que lo escanee con su teléfono si está contigo.</span>
+          </div>
+        )}
       </div>
       <div className="campo-form">
         <span className="etiqueta-campo">Mensaje listo para mandar</span>
@@ -107,23 +167,36 @@ export function TarjetaPase({ pase, alListo }: { pase: PaseImpreso; alListo: () 
   );
 }
 
-/** Lee un acta completa (las dos firmas, las huellas) y deja guardarla como PDF con la impresión del navegador. */
-export function VerActa({ id, abierto, cambiar }: { id: string | null; abierto: boolean; cambiar: (v: boolean) => void }) {
+/**
+ * Lee un acta completa (las dos firmas, las huellas) y deja guardarla como PDF con la impresión del navegador.
+ * CG la abre por su id; la persona del equipo abre la suya (`propia`), que el servidor da en GET /acta.
+ */
+export function VerActa({
+  id,
+  abierto,
+  cambiar,
+  propia = false,
+}: {
+  id: string | null;
+  abierto: boolean;
+  cambiar: (v: boolean) => void;
+  propia?: boolean;
+}) {
   const [acta, setActa] = useState<ActaCompleta | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    if (!abierto || !id) return;
+    if (!abierto || (!id && !propia)) return;
     let vivo = true;
     setActa(null);
     setError("");
     api
-      .get<{ acta: ActaCompleta }>(`/actas/${id}`)
+      .get<{ acta: ActaCompleta }>(propia ? "/acta" : `/actas/${id}`)
       .then((d) => vivo && setActa(d.acta))
       .catch((e) => vivo && setError(mensajeDe(e)));
     return () => {
       vivo = false;
     };
-  }, [abierto, id]);
+  }, [abierto, id, propia]);
   return (
     <Dialog.Root open={abierto} onOpenChange={cambiar}>
       <Dialog.Portal>
@@ -155,7 +228,7 @@ export function VerActa({ id, abierto, cambiar }: { id: string | null; abierto: 
                   </figcaption>
                 </figure>
                 <figure>
-                  {acta.contrafirma ? <FirmaHecha svg={acta.contrafirma} alt="Firma de CG" /> : <div className="firma-pendiente">Falta tu firma.</div>}
+                  {acta.contrafirma ? <FirmaHecha svg={acta.contrafirma} alt="Firma de CG" /> : <div className="firma-pendiente">{propia ? "Falta la firma de CG." : "Falta tu firma."}</div>}
                   <figcaption className="t3">
                     {acta.contrafirmadaEn ? `Firmó CG · ${diaLargoYHora(acta.contrafirmadaEn)}` : ""}
                     {acta.huellaFinal && (

@@ -66,11 +66,14 @@ export function PanelDetalle({
   titulo,
   alCerrar,
   children,
+  suelto = false,
 }: {
   etiqueta: string;
   titulo: string;
   alCerrar: () => void;
   children: ReactNode;
+  /** Fuera de una tabla con panel (en su propia columna, como en «Mi hoja de pruebas»): con su borde de tarjeta. */
+  suelto?: boolean;
 }) {
   const cab = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -84,7 +87,7 @@ export function PanelDetalle({
     return () => window.removeEventListener("keydown", tecla);
   }, [alCerrar]);
   return (
-    <aside className="panel-detalle caja" aria-labelledby="titulo-panel">
+    <aside className={suelto ? "panel-detalle caja suelto" : "panel-detalle caja"} aria-labelledby="titulo-panel">
       <div className="panel-cab">
         <div>
           <span className="t3 panel-etiqueta">{etiqueta}</span>
@@ -126,7 +129,17 @@ export function Chips<T extends string>({
 }
 
 /** Devuelve el foco a la fila que abrió el panel (para quien navega con teclado o lector de pantalla). */
-export const enfocarFila = (id: string) => window.requestAnimationFrame(() => document.getElementById(`fila-${id}`)?.focus());
+/** Al cerrar un panel, el foco vuelve a la fila que lo abrió. Se hace en el acto (la fila sigue en pantalla) y otra vez
+ *  en el cuadro siguiente por si la tabla se volvió a pintar: si la pestaña está en segundo plano el navegador pausa
+ *  los cuadros, y antes el foco caía al comienzo de la página (bloque 8). */
+export const enfocarFila = (id: string) => {
+  // Si la fila ya no está (un filtro la sacó, por ejemplo al cerrar una incidencia con «Abiertas»), va al título.
+  const enfocar = () => (document.getElementById(`fila-${id}`) ?? document.getElementById("titulo-seccion"))?.focus();
+  enfocar();
+  window.requestAnimationFrame(() => {
+    if (document.activeElement === document.body) enfocar();
+  });
+};
 
 /** El parámetro de la dirección que dice qué fila está abierta (?f=…), para poder enlazarla desde el Resumen. */
 export function leerElegida(): string | null {
@@ -214,6 +227,18 @@ export function Confirmar({
   );
 }
 
+/** Para el «initialFocus» de un diálogo con formulario: el foco va al primer campo del diálogo abierto (bloque 8: antes
+ *  caía en la X de cerrar). Con el dedo se deja el de siempre, para no sacar el teclado del teléfono sin que lo pidan. */
+export function primerCampo(tipo: string): HTMLElement | boolean {
+  if (tipo === "touch") return true;
+  const abiertos = document.querySelectorAll('[role="dialog"]');
+  const ultimo = abiertos[abiertos.length - 1];
+  return (
+    ultimo?.querySelector<HTMLElement>("form input:not([type=hidden]):not([disabled]), form textarea:not([disabled]), form select:not([disabled])") ??
+    true
+  );
+}
+
 /**
  * Un diálogo con formulario (descalificar con motivo, regalar luces, programar un pago…). `enviar` recibe lo escrito;
  * si devuelve un texto, es un error de la persona y se muestra sin llamar al servidor.
@@ -227,6 +252,7 @@ export function DialogoForm({
   peligro = false,
   enviar,
   children,
+  focoInicial,
 }: {
   abierto: boolean;
   cambiar: (v: boolean) => void;
@@ -236,6 +262,8 @@ export function DialogoForm({
   peligro?: boolean;
   enviar: (datos: FormData) => Promise<string | void>;
   children: ReactNode;
+  /** El campo que recibe el foco al abrir. Si no se dice, el primero del formulario (ver primerCampo). */
+  focoInicial?: RefObject<HTMLElement | null>;
 }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
@@ -264,7 +292,7 @@ export function DialogoForm({
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="velo" />
-        <Dialog.Popup className="dialogo">
+        <Dialog.Popup className="dialogo" initialFocus={focoInicial ?? primerCampo}>
           <div className="dialogo-cab">
             <Dialog.Title>{titulo}</Dialog.Title>
             <Dialog.Close className="boton-icono" aria-label="Cerrar">

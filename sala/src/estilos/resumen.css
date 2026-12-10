@@ -169,12 +169,8 @@
 
 .panel {
   padding: 18px 18px 14px;
-  transition: opacity 0.2s;
 }
-/* Mientras se vuelve a leer: lo anterior se queda, a media luz. */
-.panel.viejo {
-  opacity: 0.6;
-}
+
 .panel .caja-vacia {
   padding: 4px 0;
 }

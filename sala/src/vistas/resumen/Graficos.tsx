@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { cifra, escala } from "../../datos/cifras";
 
 // Los gráficos del Resumen, en SVG propio (sin librería). Reglas (skill de visualización + Pulso):
@@ -145,7 +145,8 @@ export function Barras({ barras, nombre, unidad }: { barras: Barra[]; nombre: st
             const rotulo = i === nueva || i === mayor;
             return (
               <g key={barra.clave}>
-                <path className={clase} d={barraRedonda(x, y(barra.valor), grueso, base)} />
+                {/* --i: el turno de la barra al crecer (movimiento.css). Va por el CSSOM, que la CSP sí deja. */}
+                <path className={clase} d={barraRedonda(x, y(barra.valor), grueso, base)} style={{ "--i": i } as CSSProperties} />
                 {rotulo && (
                   <text className={i === nueva ? "rotulo fuerte" : "rotulo"} x={centro(i)} y={y(barra.valor) - 8} textAnchor="middle">
                     {cifra(barra.valor)}
@@ -224,7 +225,7 @@ export function Linea({ puntos, nombre, unidad, referencia }: { puntos: Punto[];
             </g>
           )}
           {activa !== null && <line className="cruz" x1={x(activa)} x2={x(activa)} y1={ARRIBA} y2={base} />}
-          <path className="trazo" d={d} />
+          <path className="trazo" d={d} pathLength={1} />
           {/* La cabeza de la nota del logo, al final de la línea */}
           <ellipse className="cabeza" cx={x(ultimo)} cy={y(puntos[ultimo]!.valor)} rx={6} ry={4.4} transform={`rotate(-22 ${x(ultimo)} ${y(puntos[ultimo]!.valor)})`} />
           {activa !== null && activa !== ultimo && <circle className="punto" cx={x(activa)} cy={y(puntos[activa]!.valor)} r={4} />}

@@ -9,8 +9,8 @@ export interface DocActa {
   clausulas: [string, string][];
 }
 
-export function DocumentoActa({ doc, nivel = 1 }: { doc: DocActa; nivel?: 1 | 3 }) {
-  const Titulo = nivel === 1 ? "h1" : "h3";
+export function DocumentoActa({ doc, nivel = 1 }: { doc: DocActa; nivel?: 1 | 2 | 3 }) {
+  const Titulo = nivel === 1 ? "h1" : nivel === 2 ? "h2" : "h3";
   return (
     <>
       <header className="documento-cab">

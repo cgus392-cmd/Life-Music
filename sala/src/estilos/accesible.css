@@ -1,0 +1,43 @@
+/* Repaso de accesibilidad (bloque 8). Va de último para que gane sobre los tamaños de cada pieza sin subir la
+   especificidad. */
+/* Bloque 8 (ficha §8): en el teléfono, todo lo que se toca mide al menos 44 px de alto. En el escritorio basta con
+   los 24 px de WCAG 2.5.8, que ya se cumplen. */
+@media (max-width: 899px) {
+  .btn,
+  .btn.peq,
+  .chip,
+  .menu-item,
+  .saltar,
+  .subnav-movil a,
+  .control.buscar-en,
+  .control.peq,
+  .campo-linea .control,
+  .subir-luces .control,
+  .lista-decisiones .btn {
+    min-height: 44px;
+  }
+  .btn.peq {
+    min-width: 44px;
+  }
+  /* Los enlaces sueltos («Ver como tabla», «Ver los frentes»): el área de toque crece sin mover el texto. */
+  .enlace.pequeno {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  /* El interruptor se ve de 48 × 28, pero se toca en 64 × 44. */
+  .interruptor::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
+
+/* WCAG 2.4.11 (el foco no queda tapado): en el teléfono la cabecera (56 px) y la barra de abajo quedan fijas. Al
+   moverse con el teclado, el navegador deja libres esos altos antes de llegar al elemento enfocado. */
+@media (max-width: 899px) {
+  html {
+    scroll-padding-top: 68px;
+    scroll-padding-bottom: calc(var(--alto-barra-movil) + env(safe-area-inset-bottom) + 12px);
+  }
+}

@@ -12,6 +12,16 @@ export function Buscador({ abierto, cambiar, secciones }: { abierto: boolean; ca
   const [texto, setTexto] = useState("");
   const [marcada, setMarcada] = useState(0);
   const idLista = useId();
+  // Cada vez que se abre, empieza vacía, venga del botón o de Ctrl K (que cambia «abierto» sin pasar por
+  // onOpenChange). Antes, con Ctrl K, quedaba escrito lo de la vez anterior (bloque 8).
+  const [estabaAbierto, setEstabaAbierto] = useState(abierto);
+  if (abierto !== estabaAbierto) {
+    setEstabaAbierto(abierto);
+    if (abierto) {
+      setTexto("");
+      setMarcada(0);
+    }
+  }
 
   const resultados = useMemo<Seccion[]>(() => {
     const q = sinTildes(texto.trim());
@@ -41,13 +51,7 @@ export function Buscador({ abierto, cambiar, secciones }: { abierto: boolean; ca
   return (
     <Dialog.Root
       open={abierto}
-      onOpenChange={(v) => {
-        cambiar(v);
-        if (v) {
-          setTexto("");
-          setMarcada(0);
-        }
-      }}
+      onOpenChange={cambiar}
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="velo" />

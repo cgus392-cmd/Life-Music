@@ -5,7 +5,7 @@ import { fechaLarga, fechaDe, haceCuanto } from "../../datos/fechas";
 import { mensajeDe } from "../../datos/mensajes";
 import { useDatos } from "../../datos/useDatos";
 import { Icono } from "../../marca/Icono";
-import { CabeceraVista, Chips, Confirmar, enfocarFila, Estado, Etiqueta, guardarElegida, leerElegida, PanelDetalle } from "../comun";
+import { CabeceraVista, Chips, Confirmar, enfocarFila, Estado, Etiqueta, guardarElegida, leerElegida, PanelDetalle, primerCampo } from "../comun";
 
 // Ideas (bloque 3): el embudo de la Sala, de «Idea» a «Lanzada». Solo CG da luz verde (2 → 3) y lanza (5 → 6);
 // esas dos esperas salen en «Necesita tu decisión». El servidor decide quién mueve qué (puedeMoverIdea).
@@ -380,7 +380,7 @@ function NuevaIdea({ abierto, cambiar, hecha }: { abierto: boolean; cambiar: (v:
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="velo" />
-        <Dialog.Popup className="dialogo">
+        <Dialog.Popup className="dialogo" initialFocus={primerCampo}>
           <div className="dialogo-cab">
             <Dialog.Title>Nueva idea</Dialog.Title>
             <Dialog.Close className="boton-icono" aria-label="Cerrar">

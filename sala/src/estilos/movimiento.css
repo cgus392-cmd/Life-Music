@@ -1,0 +1,260 @@
+/* Movimiento de la Sala (09-12, pedido de CG): lo que aparece entra suave. Todo dura menos de un segundo, sin rebotes
+   ni nada que titile o se repita. Se apaga con «Animaciones» en el menú de la cuenta (data-movimiento="reducido") o, si
+   la persona no eligió, con «reducir movimiento» del aparato (base.css).
+
+   Reglas para no romper nada:
+   - Solo se animan opacity y las propiedades sueltas translate y scale. El diálogo y la paleta se centran con
+     transform y eso no se toca.
+   - Las entradas usan fill-mode «backwards»: al terminar no queda nada puesto. Así el panel de detalle, que en el
+     teléfono es fijo, no queda atrapado dentro de una tarjeta que se movió. */
+
+:root {
+  --mov-rapido: 140ms;
+  --mov-medio: 220ms;
+  --mov-entrada: 320ms;
+  --mov-grafico: 650ms;
+  --curva-salida: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --curva-entrada: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes mov-aparecer {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mov-subir {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes mov-entrar-lado {
+  from {
+    opacity: 0;
+    translate: 24px 0;
+  }
+}
+@keyframes mov-crecer-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes mov-crecer-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes mov-trazar {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* ── Menús: bajan si se abren hacia abajo y suben si se abren hacia arriba (la cuenta, abajo en la barra lateral) ── */
+.menu {
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--mov-rapido) var(--curva-salida),
+    translate var(--mov-rapido) var(--curva-salida),
+    scale var(--mov-rapido) var(--curva-salida);
+}
+.menu[data-starting-style],
+.menu[data-ending-style] {
+  opacity: 0;
+  scale: 0.97;
+}
+.menu[data-side="bottom"][data-starting-style],
+.menu[data-side="bottom"][data-ending-style] {
+  translate: 0 -6px;
+}
+.menu[data-side="top"][data-starting-style],
+.menu[data-side="top"][data-ending-style] {
+  translate: 0 6px;
+}
+.menu[data-ending-style] {
+  transition-duration: 100ms;
+  transition-timing-function: var(--curva-entrada);
+}
+
+/* ── Diálogos y Ctrl K: el velo se funde; el diálogo sube un poco y la paleta baja desde arriba ── */
+.velo {
+  transition: opacity var(--mov-medio) var(--curva-salida);
+}
+.velo[data-starting-style],
+.velo[data-ending-style] {
+  opacity: 0;
+}
+.dialogo,
+.paleta {
+  transition:
+    opacity var(--mov-medio) var(--curva-salida),
+    translate var(--mov-medio) var(--curva-salida),
+    scale var(--mov-medio) var(--curva-salida);
+}
+.dialogo[data-starting-style],
+.dialogo[data-ending-style] {
+  opacity: 0;
+  translate: 0 14px;
+  scale: 0.98;
+}
+.paleta[data-starting-style],
+.paleta[data-ending-style] {
+  opacity: 0;
+  translate: 0 -10px;
+  scale: 0.98;
+}
+.velo[data-ending-style],
+.dialogo[data-ending-style],
+.paleta[data-ending-style] {
+  transition-duration: var(--mov-rapido);
+  transition-timing-function: var(--curva-entrada);
+}
+
+/* ── Al abrir una sección: la página se funde y las tarjetas suben una tras otra ── */
+.vista {
+  animation: mov-aparecer var(--mov-medio) var(--curva-salida) backwards;
+}
+.vista .caja:not(.panel-detalle),
+.vista .tabla-marco {
+  animation: mov-subir var(--mov-entrada) var(--curva-salida) backwards;
+}
+.vista .caja:nth-child(2),
+.vista .tabla-marco:nth-child(2) {
+  animation-delay: 50ms;
+}
+.vista .caja:nth-child(3) {
+  animation-delay: 100ms;
+}
+.vista .caja:nth-child(4) {
+  animation-delay: 150ms;
+}
+.vista .caja:nth-child(n + 5) {
+  animation-delay: 200ms;
+}
+/* Una tarjeta dentro de otra no repite la subida: ya sube con la de afuera. */
+.vista .caja .caja {
+  animation: none;
+}
+
+/* El panel de detalle entra por la derecha, que es por donde sale en todos los tamaños. */
+.panel-detalle {
+  animation: mov-entrar-lado var(--mov-medio) var(--curva-salida) backwards;
+}
+
+/* Los avisos de «Listo», «Publicada»… aparecen en vez de saltar. */
+.estado-accion:not(:empty),
+.error-form {
+  animation: mov-aparecer var(--mov-medio) var(--curva-salida) backwards;
+}
+
+/* ── Gráficas: la línea se traza, las barras crecen desde la base ── */
+.grafico .trazo {
+  stroke-dasharray: 1; /* con pathLength="1" (Graficos.tsx): una sola raya del largo de la línea */
+  animation: mov-trazar var(--mov-grafico) var(--curva-salida) backwards;
+}
+.grafico .cabeza {
+  animation: mov-aparecer var(--mov-medio) var(--curva-salida) calc(var(--mov-grafico) - 120ms) backwards;
+}
+.barras .barra {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mov-crecer-y 460ms var(--curva-salida) backwards;
+  animation-delay: min(calc(var(--i, 0) * 18ms), 360ms);
+}
+.barras .rotulo {
+  animation: mov-aparecer var(--mov-medio) var(--curva-salida) 380ms backwards;
+}
+.barras-h-barra,
+.meta-barra span,
+.barra-avance span {
+  transform-origin: left center;
+  animation: mov-crecer-x var(--mov-grafico) var(--curva-salida) backwards;
+}
+.barras-h li:nth-child(2) .barras-h-barra {
+  animation-delay: 40ms;
+}
+.barras-h li:nth-child(3) .barras-h-barra {
+  animation-delay: 80ms;
+}
+.barras-h li:nth-child(4) .barras-h-barra {
+  animation-delay: 120ms;
+}
+.barras-h li:nth-child(n + 5) .barras-h-barra {
+  animation-delay: 160ms;
+}
+
+/* ── La puerta (bienvenida, propuesta C, aprobada por CG el 09-12; Brand/maquetas/2026-12-09-bienvenida) ──
+   La mitad gris se funde, el formulario entra de lado y sus partes suben una tras otra (40 ms). La nota del logo se
+   dibuja en 900 ms, la cabeza coral cae al final y el saludo sube después (puerta-c-claro.mp4). */
+@keyframes mov-cabeza-cae {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+.partida-marca {
+  animation: mov-aparecer var(--mov-entrada) var(--curva-salida) backwards;
+}
+.partida-form {
+  animation: mov-entrar-lado var(--mov-entrada) var(--curva-salida) backwards;
+}
+.partida-dentro > * {
+  animation: mov-subir var(--mov-entrada) var(--curva-salida) backwards;
+}
+.partida-dentro > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.partida-dentro > :nth-child(3) {
+  animation-delay: 80ms;
+}
+.partida-dentro > :nth-child(4) {
+  animation-delay: 120ms;
+}
+.partida-dentro > :nth-child(5) {
+  animation-delay: 160ms;
+}
+.partida-dentro > :nth-child(n + 6) {
+  animation-delay: 200ms;
+}
+.logo-trazo-linea {
+  animation: mov-trazar 900ms var(--curva-salida) 200ms backwards;
+}
+.logo-trazo-cabeza {
+  animation: mov-cabeza-cae var(--mov-entrada) var(--curva-salida) 1020ms backwards;
+}
+.marca-titular,
+.franja-titular {
+  animation: mov-subir var(--mov-entrada) var(--curva-salida) backwards;
+}
+.marca-texto,
+.marca-extra {
+  animation: mov-subir var(--mov-entrada) var(--curva-salida) 60ms backwards;
+}
+.al-dibujar .marca-titular,
+.al-dibujar .franja-titular {
+  animation-delay: 1200ms;
+}
+.al-dibujar .marca-texto,
+.al-dibujar .marca-extra {
+  animation-delay: 1260ms;
+}
+/* En el acta: la temporada sube por partes (el titular ya sube con su parte). */
+.marca-temporada .marca-titular {
+  animation: none;
+}
+.marca-sube {
+  animation: mov-subir var(--mov-entrada) var(--curva-salida) 120ms backwards;
+}
+.marca-sube + .marca-sube {
+  animation-delay: 180ms;
+}
+.marca-sube + .marca-sube + .marca-sube {
+  animation-delay: 240ms;
+}
+
+/* ── Cambio de tema: un fundido corto de toda la pantalla (View Transitions, src/datos/apariencia.ts) ── */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--curva-salida);
+}

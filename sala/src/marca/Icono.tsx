@@ -13,6 +13,24 @@ const TRAZOS = {
     </>
   ),
   resenas: <path d="M4 5h16v11H9l-5 4z" />,
+  senal: (
+    <>
+      <rect x="8" y="3" width="8" height="18" rx="2" />
+      <path d="M4.5 8.5a6 6 0 0 0 0 7M19.5 8.5a6 6 0 0 1 0 7" />
+    </>
+  ),
+  fallas: (
+    <>
+      <path d="M12 4l9 16H3z" />
+      <path d="M12 10v4M12 17v.5" />
+    </>
+  ),
+  avisos: (
+    <>
+      <path d="M4 10v4h3l7 4V6l-7 4z" />
+      <path d="M17.5 9a4 4 0 0 1 0 6M7 14l1.5 5h2.5l-1.2-4.3" />
+    </>
+  ),
   personas: (
     <>
       <circle cx="9" cy="8" r="3.5" />
@@ -58,6 +76,12 @@ const TRAZOS = {
   ),
   selector: <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />,
   salir: <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h10" />,
+  reloj: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
   candado: (
     <>
       <rect x="5" y="11" width="14" height="10" rx="2" />
