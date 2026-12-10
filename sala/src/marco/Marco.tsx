@@ -42,7 +42,7 @@ function Lateral({
       <div className="marca">
         <Logo alto={20} />
       </div>
-      <button type="button" className="buscador" onClick={abrirBuscador} aria-keyshortcuts="Control+K">
+      <button type="button" className="buscador" onClick={abrirBuscador} aria-keyshortcuts="Control+K" data-recorrido="buscador">
         <Icono id="buscar" tam={14} />
         <span>Buscar o ir a…</span>
         <span className="kbd" aria-hidden="true">
@@ -64,7 +64,7 @@ function Lateral({
                   const n = pendientes[s.id] ?? 0;
                   return (
                     <li key={s.id}>
-                      <Enlace a={href(s)} className="item" aria-current={s.id === actual.id ? "page" : undefined}>
+                      <Enlace a={href(s)} className="item" aria-current={s.id === actual.id ? "page" : undefined} data-recorrido={s.id}>
                         <Icono id={s.icono} />
                         {s.titulo}
                         {n > 0 && (
@@ -118,7 +118,7 @@ function CabeceraMovil({ persona, abrirBuscador, cuenta }: { persona: Persona; a
     <header className="cabecera-movil">
       <Logo alto={22} />
       <div className="acciones">
-        <button type="button" className="boton-icono" onClick={abrirBuscador} aria-label="Buscar o ir a una sección">
+        <button type="button" className="boton-icono" onClick={abrirBuscador} aria-label="Buscar o ir a una sección" data-recorrido="buscador">
           <Icono id="buscar" tam={20} />
         </button>
         <MenuCuenta persona={persona} variante="movil" {...cuenta} />
@@ -145,7 +145,12 @@ function BarraMovil({ rol, actual }: { rol: Rol; actual: Seccion }) {
   return (
     <nav className="barra-movil" aria-label="Secciones">
       {pestanasPara(rol).map((p) => (
-        <Enlace key={p.id} a={href(p.secciones[0]!)} aria-current={p.secciones.some((s) => s.id === actual.id) ? "page" : undefined}>
+        <Enlace
+          key={p.id}
+          a={href(p.secciones[0]!)}
+          aria-current={p.secciones.some((s) => s.id === actual.id) ? "page" : undefined}
+          data-recorrido={p.secciones.map((s) => s.id).join(" ")}
+        >
           <Icono id={p.icono} />
           {p.titulo}
         </Enlace>

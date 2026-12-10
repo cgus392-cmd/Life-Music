@@ -24,9 +24,11 @@ export function cuentaDe(p: Persona): { inicial: string; nombre: string; rol: st
 export interface AccionesCuenta {
   abrirAparatos: () => void;
   salir: () => void;
+  /** El recorrido guiado otra vez (10-12). No lo tiene CG: el recorrido es para el equipo. */
+  verRecorrido?: (() => void) | undefined;
 }
 
-export function MenuCuenta({ persona, variante, abrirAparatos, salir }: { persona: Persona; variante: "lateral" | "movil" } & AccionesCuenta) {
+export function MenuCuenta({ persona, variante, abrirAparatos, salir, verRecorrido }: { persona: Persona; variante: "lateral" | "movil" } & AccionesCuenta) {
   const cuenta = cuentaDe(persona);
   const lateral = variante === "lateral";
   return (
@@ -35,6 +37,7 @@ export function MenuCuenta({ persona, variante, abrirAparatos, salir }: { person
           inicial, así que el nombre es la frase completa. */}
       <Menu.Trigger
         className={lateral ? "cuenta-pie" : "boton-icono cuenta-movil"}
+        data-recorrido="cuenta"
         aria-label={lateral ? undefined : `Tu cuenta: ${cuenta.nombre}, ${cuenta.rol}`}
       >
         <span className="inicial" aria-hidden="true">
@@ -71,6 +74,12 @@ export function MenuCuenta({ persona, variante, abrirAparatos, salir }: { person
               <Icono id="datos" tam={16} />
               Política de datos
             </Menu.LinkItem>
+            {verRecorrido && (
+              <Menu.Item className="menu-item" onClick={verRecorrido}>
+                <Icono id="senal" tam={16} />
+                Ver el recorrido otra vez
+              </Menu.Item>
+            )}
             <Menu.Separator className="menu-sep" />
             <AparienciaEnMenu />
             <Menu.Separator className="menu-sep" />

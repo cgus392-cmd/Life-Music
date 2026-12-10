@@ -15,6 +15,7 @@ import "./estilos/equipo.css";
 import "./estilos/sistema.css";
 import "./estilos/trabajo.css";
 import "./estilos/movimiento.css";
+import "./estilos/recorrido.css";
 import "./estilos/accesible.css";
 
 // Solo en desarrollo: ?tema=oscuro o ?tema=claro para revisar las capturas. En producción manda el aparato.

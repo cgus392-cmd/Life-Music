@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Yo } from "../datos/api";
 import { cerrarBienvenida } from "../datos/llegada";
+import { iniciarRecorrido, paradasSala } from "../datos/recorrido";
 import { Icono } from "../marca/Icono";
 import { href, navegar, seccionPorRuta } from "../rutas";
 import { CalendarioTemporada, temporadaDe } from "./puerta/Temporada";
@@ -56,6 +57,12 @@ export function Bienvenida({ yo }: { yo: Yo }) {
     requestAnimationFrame(buscar);
   };
 
+  // El recorrido guiado (10-12, propuesta B · El foco): la Sala, parada por parada, antes de empezar.
+  const recorrer = () => {
+    cerrarBienvenida();
+    iniciarRecorrido("sala", paradasSala(p.rol), { conCierre: true });
+  };
+
   return (
     <div className="vista">
       <section className="caja bienvenida" aria-labelledby="titulo-bienvenida">
@@ -96,7 +103,11 @@ export function Bienvenida({ yo }: { yo: Yo }) {
             <button type="button" className="btn grande" onClick={() => ir(null)}>
               Ver la Sala
             </button>
+            <button type="button" className="enlace bienvenida-recorrido" onClick={recorrer}>
+              Muéstrame la Sala primero
+            </button>
           </div>
+          <p className="t3 bienvenida-nota">Si no lo ves ahora, queda en tu cuenta: «Ver el recorrido otra vez».</p>
         </div>
       </section>
     </div>

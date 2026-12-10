@@ -49,6 +49,7 @@
   --info-f: #e8edf6;
   --neutro-f: #ecece8;
   --sombra: 0 1px 2px rgba(17, 17, 17, 0.06), 0 8px 24px rgba(17, 17, 17, 0.06);
+  --velo: rgba(245, 245, 243, 0.84); /* el velo del recorrido guiado (10-12) */
 
   --letra: "Geist", system-ui, sans-serif;
   --letra-mono: "Geist Mono", ui-monospace, monospace;
@@ -88,6 +89,7 @@
     --info-f: #18213a;
     --neutro-f: #232321;
     --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
+    --velo: rgba(14, 14, 14, 0.82);
   }
 }
 
@@ -119,6 +121,7 @@
   --info-f: #18213a;
   --neutro-f: #232321;
   --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
+  --velo: rgba(14, 14, 14, 0.82);
 }
 
 /* Piezas que cambian con el tema (el lockup de CG LABS): la misma regla que los colores. */

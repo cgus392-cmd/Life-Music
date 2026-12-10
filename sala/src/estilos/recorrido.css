@@ -1,0 +1,153 @@
+/* Recorrido guiado · propuesta B «El foco» (Diseño, 10-12; elegida por CG). Ver marco/Recorrido.tsx.
+   El velo es la sombra del hueco: una sombra enorme del color del fondo (--velo), y el hueco queda nítido con el anillo
+   coral del foco. Sin animaciones (base.css / movimiento.css) todo aparece quieto en su sitio. */
+
+.recorrido {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  animation: mov-aparecer var(--mov-medio) var(--curva-salida) backwards;
+}
+
+.recorrido-hueco {
+  position: fixed;
+  border-radius: 10px;
+  box-shadow: 0 0 0 200vmax var(--velo);
+  outline: 2px solid var(--foco);
+  outline-offset: 0;
+  pointer-events: none;
+  transition:
+    left var(--mov-entrada) var(--curva-salida),
+    top var(--mov-entrada) var(--curva-salida),
+    width var(--mov-entrada) var(--curva-salida),
+    height var(--mov-entrada) var(--curva-salida);
+}
+/* El cierre (y mientras busca lo señalado): el velo cubre todo. */
+.recorrido-hueco.lleno {
+  outline-color: transparent;
+}
+
+.recorrido-globo {
+  position: fixed;
+  width: min(340px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 18px 20px 14px;
+  border-radius: 14px;
+  background: var(--primario);
+  color: var(--sobre-primario);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+  animation: mov-subir var(--mov-entrada) var(--curva-salida) 120ms backwards;
+}
+.recorrido-globo.cierre {
+  width: min(440px, calc(100vw - 32px));
+}
+.recorrido-globo h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.recorrido-globo.cierre h2 {
+  font-size: 21px;
+}
+.recorrido-globo p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--sobre-primario) 86%, var(--primario));
+}
+.recorrido-globo .recorrido-cab {
+  font: 500 12px var(--letra-mono);
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--sobre-primario) 64%, var(--primario));
+}
+
+.recorrido-pico {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  rotate: 45deg;
+  border-radius: 2px;
+  background: inherit;
+}
+
+.recorrido-pie {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.recorrido-espacio {
+  flex: 1;
+}
+.recorrido-globo .btn {
+  background: transparent;
+  color: var(--sobre-primario);
+  border-color: color-mix(in srgb, var(--sobre-primario) 32%, var(--primario));
+}
+.recorrido-globo .btn:not([disabled]):hover {
+  background: color-mix(in srgb, var(--sobre-primario) 10%, var(--primario));
+}
+.recorrido-globo .btn.prim {
+  background: var(--sobre-primario);
+  color: var(--primario);
+  border-color: var(--sobre-primario);
+}
+.recorrido-globo .btn.prim:not([disabled]):hover {
+  background: color-mix(in srgb, var(--sobre-primario) 88%, var(--primario));
+}
+.recorrido-globo .btn[disabled] {
+  opacity: 0.45;
+}
+.recorrido-saltar {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: color-mix(in srgb, var(--sobre-primario) 78%, var(--primario));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.recorrido-saltar:hover {
+  color: var(--sobre-primario);
+}
+/* Dentro del globito invertido, el anillo del foco es de su tinta: el coral sobre el globito claro (en oscuro) no
+   llega a 3:1. */
+.recorrido-globo :focus-visible {
+  outline-color: var(--sobre-primario);
+  outline-offset: 2px;
+}
+
+.recorrido-lista {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+  margin: 6px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+.recorrido-lista li {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  border-top: 1px solid color-mix(in srgb, var(--sobre-primario) 18%, var(--primario));
+  font-size: 14px;
+}
+
+@media (max-width: 899px) {
+  .recorrido-globo {
+    width: min(358px, calc(100vw - 32px));
+  }
+  .recorrido-globo .btn.peq {
+    min-height: 44px;
+  }
+  .recorrido-saltar {
+    min-height: 44px;
+  }
+}

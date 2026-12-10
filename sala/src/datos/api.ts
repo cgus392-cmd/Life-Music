@@ -152,6 +152,15 @@ export interface Yo {
   aparatos: Aparato[];
   hoy: string;
   semana: string;
+  /** Recorrido guiado (10-12): lo que ya vio. null para CG o si el servidor aún no lo guarda (falta la migración). */
+  recorrido?: EstadoRecorrido | null;
+}
+
+export interface EstadoRecorrido {
+  vistas: string[];
+  /** Dónde iba si cerró a la mitad (solo hasta que retome una vez). */
+  pausa: string | null;
+  retomado: boolean;
 }
 
 // ── Bloque 2: el Resumen del dueño ────────────────────────────────────────────

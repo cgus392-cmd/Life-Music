@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { api, ErrorApi, type Hoja as DatosHoja, type Marca, type PuntoHoja, type Telefono, type TomaHoja, type Yo } from "../../datos/api";
 import { diaLargoYHora, haceCuanto } from "../../datos/fechas";
 import { mensajeDe } from "../../datos/mensajes";
+import { useParadaActual } from "../../datos/recorrido";
 import { useDatos } from "../../datos/useDatos";
 import { CabeceraVista, DialogoForm, enfocarFila, Estado, Etiqueta, guardarElegida, leerElegida, PanelDetalle } from "../comun";
 import { NotasDeCG } from "./NotasDeCG";
@@ -27,6 +28,16 @@ export function Hoja({ titulo, yo }: { titulo: RefObject<HTMLHeadingElement | nu
   const [aviso, setAviso] = useState("");
   const pausa = yo.yo.estado === "pausa";
   const hoja = lectura.datos;
+
+  // Recorrido guiado: «Un punto» señala el primero de la tabla; para «Marcar» se abre ese punto (si no hay otro abierto).
+  const primerPunto = hoja?.toma ? ORDEN_GRUPOS.flatMap((g) => hoja.pruebas.filter((p) => p.grupo === g))[0]?.id ?? null : null;
+  const parada = useParadaActual();
+  useEffect(() => {
+    if (parada === "hoja:marcar" && primerPunto && !elegida) {
+      setElegida(primerPunto);
+      guardarElegida(primerPunto);
+    }
+  }, [parada, primerPunto, elegida]);
 
   const abrir = (id: string) => {
     setElegida(id);
@@ -139,6 +150,7 @@ export function Hoja({ titulo, yo }: { titulo: RefObject<HTMLHeadingElement | nu
                                   type="button"
                                   id={`fila-${p.id}`}
                                   className="fila-boton"
+                                  data-recorrido={p.id === primerPunto ? "hoja:punto" : undefined}
                                   aria-expanded={sel}
                                   onClick={(e) => {
                                     e.stopPropagation();
@@ -301,7 +313,7 @@ function TarjetaToma({ toma, trae }: { toma: TomaHoja; trae: DatosHoja["trae"] }
   // La toma privada se baja de la API de la Sala, con la sesión; si no, es una versión de prueba en GitHub.
   const privada = !!toma.enlace && toma.enlace.startsWith("/equipo/api/");
   return (
-    <section className="caja" aria-labelledby="t-toma">
+    <section className="caja" aria-labelledby="t-toma" data-recorrido="hoja:toma">
       <div className="tarjeta-cab apilada">
         <h2 id="t-toma">Toma {nombreToma(toma.numero)}</h2>
         <span className="t3 sub">
@@ -489,7 +501,7 @@ function DetallePunto({
       {pausa ? (
         <p className="t3">Tu cargo está en pausa: puedes leer el punto, pero no marcarlo.</p>
       ) : (
-        <div className="botones-marca" role="group" aria-label="¿Qué pasó?">
+        <div className="botones-marca" role="group" aria-label="¿Qué pasó?" data-recorrido="hoja:marcar">
           {(Object.keys(MARCA) as Marca[]).map((m) => (
             <button key={m} type="button" className={`btn grande marca-${m}`} disabled={ocupado !== null} onClick={() => void marcar(m)}>
               {ocupado === m ? "Guardando…" : MARCA[m][0]}

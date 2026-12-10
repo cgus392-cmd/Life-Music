@@ -611,6 +611,16 @@
 }
 .bienvenida .fila-botones {
   margin-top: 12px;
+  align-items: center;
+}
+/* El recorrido guiado (10-12): la entrada en texto, al lado de los botones, y su nota. */
+.bienvenida-recorrido {
+  min-height: 44px;
+  margin-left: 4px;
+}
+.bienvenida-nota {
+  margin: 2px 0 0;
+  font-size: 13px;
 }
 
 /* La franja del teléfono. */

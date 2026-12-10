@@ -10,6 +10,8 @@ import { href, seccionPorRuta, seccionesPara, useRuta } from "./rutas";
 import { api } from "./datos/api";
 import { Cargando, Cerrada, SinRed } from "./vistas/Fuera";
 import { Bienvenida } from "./vistas/Bienvenida";
+import { Recorrido } from "./marco/Recorrido";
+import { iniciarRecorrido, paradasSala } from "./datos/recorrido";
 import { useRecienLlegada } from "./datos/llegada";
 
 // Bloque 8: cada grupo de secciones es un archivo aparte que se baja la primera vez que se abre. Así la persona del
@@ -248,7 +250,16 @@ function Consola({ yo, salir, recargar }: { yo: Yo; salir: () => void; recargar:
         pendientes={pendientes}
         acciones={actual.id === "resumen" ? <span className="t3 fecha-hoy">{hoyLargo()}</span> : undefined}
         abrirBuscador={() => setBuscando(true)}
-        cuenta={{ abrirAparatos: () => setViendoAparatos(true), salir }}
+        cuenta={{
+          abrirAparatos: () => setViendoAparatos(true),
+          salir,
+          // El menú se cierra y devuelve el foco a la cuenta; después arranca (y al terminar, el foco vuelve ahí).
+          verRecorrido: duenio
+            ? undefined
+            : () => {
+                window.setTimeout(() => iniciarRecorrido("sala", paradasSala(persona.rol), { conCierre: true }), 200);
+              },
+        }}
       >
         {/* La primera vez, justo después de la puerta: la bienvenida en vez de la sección (una sola vez). */}
         {llegada && !duenio ? (
@@ -264,6 +275,7 @@ function Consola({ yo, salir, recargar }: { yo: Yo; salir: () => void; recargar:
 
       <Buscador abierto={buscando} cambiar={setBuscando} secciones={secciones} />
       <Aparatos abierto={viendoAparatos} cambiar={setViendoAparatos} aparatos={yo.aparatos} recargar={recargar} />
+      {!duenio && <Recorrido yo={yo} actual={actual} llegada={llegada} />}
     </>
   );
 }
