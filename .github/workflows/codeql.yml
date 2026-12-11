@@ -46,6 +46,9 @@ jobs:
         mkdir -p ~/.android
         keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android           -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000           -dname "CN=Android Debug,O=Android,C=US"
 
+    - name: Motor de la voz HD (sherpa-onnx, fuera de Git)
+      run: bash scripts/descargar-sherpa-onnx.sh
+
     - name: Build project
       run: |
         chmod +x gradlew

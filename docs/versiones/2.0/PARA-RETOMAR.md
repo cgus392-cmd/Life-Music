@@ -85,6 +85,8 @@ nada.** Actualizada el 2026-10-15.
   Su sha256 es `b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471`.
 - **Antes de publicar hay que decidir con CG** si el AAR se sube a Git o si el CI (`.github/workflows/android-build.yml`)
   lo baja solo. Si no, el CI falla.
+  - **11-12:** por ahora el CI lo baja solo con `scripts/descargar-sherpa-onnx.sh`, que comprueba el sha256.
+    En un PC nuevo, el mismo script lo deja en `app/libs/`.
 - **Las voces** no van en el APK: cada persona baja la suya desde las publicaciones `tts-models` de sherpa-onnx.
   - Catálogo y licencias: `nova/NovaVocesHD.kt`.
   - Motor: `nova/NovaVozHD.kt`.

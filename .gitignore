@@ -50,3 +50,7 @@ keystore.properties
 # Workers de Cloudflare: estado local y secretos de desarrollo
 .wrangler/
 .dev.vars
+
+# AAR de sherpa-onnx (voz HD): fuera de Git por su peso. Lo baja
+# scripts/descargar-sherpa-onnx.sh
+app/libs/sherpa-onnx-*.aar

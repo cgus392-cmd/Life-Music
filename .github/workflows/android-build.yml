@@ -43,6 +43,11 @@ jobs:
           mkdir -p ~/.android
           keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android             -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000             -dname "CN=Android Debug,O=Android,C=US"
 
+      - name: Motor de la voz HD (sherpa-onnx, fuera de Git)
+        # El AAR no esta en el repositorio por su peso. Sin el, Gradle falla con
+        # "sherpa-onnx-static-link-onnxruntime-1.13.8.aar (No such file or directory)".
+        run: bash scripts/descargar-sherpa-onnx.sh
+
       - name: Pruebas del motor de reproduccion
         run: |
           chmod +x gradlew
