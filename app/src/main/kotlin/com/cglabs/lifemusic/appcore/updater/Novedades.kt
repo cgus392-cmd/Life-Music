@@ -13,7 +13,7 @@ import org.json.JSONObject
  * renovado; ver docs/versiones/1.3.1/actualizador.md).
  *
  * La version que aun no esta en el telefono no puede venir dentro de la app:
- * se publica en lifemusic.pages.dev/novedades/<version>.json junto a su imagen.
+ * se publica en lifemusic.app/novedades/<version>.json junto a su imagen.
  * Si ese archivo no esta, el actualizador sigue con el texto de la publicacion
  * de GitHub, como antes. Las versiones ya instaladas salen de Boletines.
  */
@@ -35,7 +35,7 @@ data class NovedadesDeVersion(
 data class ApkAdjunto(val nombre: String, val url: String, val bytes: Long)
 
 object Novedades {
-    private const val BASE = "https://lifemusic.pages.dev/novedades/"
+    private const val BASE = "https://lifemusic.app/novedades/"
 
     fun url(version: String): String = BASE + version.removePrefix("v") + ".json"
 

@@ -872,7 +872,7 @@ suspend fun checkForUpdate(
                 var description: String? = null
                 var imageUrl: String? = null
                 // 1.3.1: primero las novedades publicadas en la web, con su imagen y
-                // sus funciones (lifemusic.pages.dev/novedades/<version>.json). Si no
+                // sus funciones (lifemusic.app/novedades/<version>.json). Si no
                 // estan, el changelog.json de la publicacion y, si tampoco, su texto.
                 val novedades = runCatching {
                     Novedades.leer(leerJsonDeGitHub(Novedades.url(targetTagName)), java.util.Locale.getDefault().language)

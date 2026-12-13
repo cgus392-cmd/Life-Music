@@ -23,7 +23,7 @@ class NovedadesTest {
     fun leeLasNovedadesPublicadasDeLa131EnLosDosIdiomas() {
         val es = Novedades.leer(publicado("1.3.1"), "es")!!
         assertEquals("1.3.1", es.version)
-        assertEquals("https://lifemusic.pages.dev/novedades/1.3.1.webp", es.imagen)
+        assertEquals("https://lifemusic.app/novedades/1.3.1.webp", es.imagen)
         assertTrue(es.funciones.size in 3..6) // la regla de la marca es de 3 a 5; la 1.3.1 lleva 6 por excepcion de CG
         assertEquals("Temas PRO del TV", es.funciones.first().titulo)
 
@@ -39,7 +39,7 @@ class NovedadesTest {
             val anterior = Novedades.leer(publicado("1.3.1"), idioma)!!
             val nueva = Novedades.leer(publicado("1.3.2"), idioma)!!
             assertEquals("1.3.2", nueva.version)
-            assertEquals("https://lifemusic.pages.dev/novedades/1.3.2.webp", nueva.imagen)
+            assertEquals("https://lifemusic.app/novedades/1.3.2.webp", nueva.imagen)
             assertEquals(anterior.funciones.map { it.titulo }, nueva.funciones.map { it.titulo })
             assertTrue(nueva.arreglos.size >= 3)
         }

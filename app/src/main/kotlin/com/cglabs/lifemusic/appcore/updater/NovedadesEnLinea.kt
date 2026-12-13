@@ -14,12 +14,12 @@ import java.util.Locale
  * 2.1.0 · Las novedades de cada version, en linea. Antes el historial y «Novedades de esta version»
  * salian solo de los boletines escritos en el codigo (Boletines.todos): la 2.0.1 y la 2.0.2 nunca
  * se escribieron y la app se quedo mostrando la 2.0 (lo vio CG en un A04s el 07-11). Ahora salen de
- * las mismas fichas que ya se publican con cada version (lifemusic.pages.dev/novedades/<v>.json) y
+ * las mismas fichas que ya se publican con cada version (lifemusic.app/novedades/<v>.json) y
  * de su indice (indice.json). Se guardan en el telefono para verlas sin internet. Publicar la ficha
  * y sumarla al indice basta: no hay que tocar codigo.
  */
 object NovedadesEnLinea {
-    private const val INDICE = "https://lifemusic.pages.dev/novedades/indice.json"
+    private const val INDICE = "https://lifemusic.app/novedades/indice.json"
 
     private fun carpeta(context: Context) = File(context.filesDir, "novedades").apply { mkdirs() }
 
