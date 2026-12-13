@@ -15,6 +15,32 @@ esa base**; para la historia anterior, consulte el repositorio de origen.
 
 ---
 
+## [2.2.0] — 2026-12-13
+
+### Añadido
+
+- **Avisos desde la Sala.** Una tarjeta arriba en Inicio y, si la app está
+  cerrada, una notificación. La app solo lee el aviso.
+- **Reporte de fallas, estadísticas de uso y nombre.** Tres interruptores que
+  vienen prendidos y se apagan en Ajustes → Privacidad. Cloudflare solo guarda.
+  El nombre lo ve solo CG. Las fallas y los días de uso se borran a los 90 días;
+  el registro, si el teléfono no abre la app en 12 meses.
+- **La app se aligera.** Con red lenta la canción arranca antes, y en un
+  teléfono justo el cristal pesa menos.
+
+### Cambiado
+
+- **Privacidad.** La política deja de decir «sin analítica». El detalle está
+  en `PRIVACY_POLICY.md`.
+
+### Corregido
+
+- La búsqueda se abre al primer toque.
+- Las sugerencias ya no desaparecen con la sesión iniciada.
+- La canción de estudio sale primero.
+- La tarjeta del artista ya no muestra la duración como si fuera el artista.
+- El teclado se queda abierto mientras se escribe.
+
 ## [1.3.2] — 2026-10-08
 
 La versión oficial de esta tanda. Trae todo lo de la 1.3.1, que casi nadie
@@ -957,6 +983,7 @@ atribuirse un servicio ajeno.
 Los avisos de copyright de terceros presentes en el código se conservan intactos,
 tal como exige la GPL-3.0 en sus secciones 4 y 5.
 
+[2.2.0]: https://github.com/cgus392-cmd/Life-Music/releases/tag/v2.2.0
 [1.1.5]: https://github.com/cgus392-cmd/Life-Music/releases/tag/v1.1.5
 [1.1.4]: https://github.com/cgus392-cmd/Life-Music/releases/tag/v1.1.4
 [1.1.3]: https://github.com/cgus392-cmd/Life-Music/releases/tag/v1.1.3

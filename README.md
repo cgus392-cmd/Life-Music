@@ -128,8 +128,9 @@ Tocadiscos, Escenario que salta con los golpes reales de la canción, Liviano…
 [lifemusic.app/tv](https://lifemusic.app/tv) en su navegador y se enlaza con un código que vence a los 5 minutos.
 
 ### Comunidad y privacidad
-**Sin telemetría, sin publicidad y sin venta de datos.** Calificar la app con estrellas o entrar a una banda no pide
-cuenta: solo sale algo cuando se toca el botón, va a servidores propios en Cloudflare y en público solo se ven contadores.
+**Sin publicidad y sin venta de datos.** Desde la 2.2.0 la app puede enviar a CG LABS fallas y estadísticas de uso,
+y el nombre si la persona lo permite. Se apaga en Ajustes → Privacidad. No va a terceros. Calificar la app con
+estrellas o entrar a una banda no pide cuenta: va a servidores propios en Cloudflare y en público solo se ven contadores.
 Los detalles están en la [política de privacidad](PRIVACY_POLICY.md).
 
 ## Lo nuevo en la 2.0.2 (mantenimiento)

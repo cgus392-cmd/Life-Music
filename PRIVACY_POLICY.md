@@ -1,16 +1,18 @@
 # Política de privacidad
 
-**Life Music no recoge datos personales por su cuenta.** No hay analítica, ni
-informes de fallos, ni publicidad, ni cuenta con nosotros. A un servidor de CG
-LABS solo llega algo **cuando usted lo pide con un botón**: calificar la app o
-prerregistrarse en un concurso (ver «Comunidad», más abajo).
+**Desde la versión 2.2.0, Life Music puede contarle a CG LABS cómo funciona la
+app en su teléfono:** si se cierra sola, si va lenta y qué partes se usan.
+Solo datos de la app. Nunca su cuenta, sus canciones, sus búsquedas ni dónde
+está. No hay publicidad ni datos a terceros. El detalle está en «Datos de la
+app», más abajo. Calificar la app o entrar a un concurso sigue siendo aparte, y
+solo cuando usted toca el botón.
 
-> **In English** — Life Music collects nothing on its own: no analytics, no crash
-> reporting, no advertising and no account with us. Everything the app stores
-> lives on your device. Something reaches a CG LABS server only when you ask for
-> it with a button: rating the app or pre-registering for a contest (see
-> «Comunidad» below). Sections below also list the third-party services the app
-> talks to and why.
+> **In English** — From version 2.2.0, Life Music can tell CG LABS how the app
+> works on your phone: if it closes by itself, if it runs slow, and which parts
+> are used. Only app data. Never your account, your songs, your searches, or
+> where you are. No advertising and no data to third parties. See «Datos de la
+> app» below. Rating the app or joining a contest stays separate, and only when
+> you tap the button.
 
 Esta no es una declaración de intenciones: es una consecuencia de cómo está
 construida la aplicación, y se puede comprobar en el código fuente.
@@ -27,8 +29,44 @@ Todo. En concreto:
 | Ajustes y preferencias | DataStore local |
 | Sesión de YouTube, si inicia sesión | almacenamiento de la aplicación |
 
-Desinstalar la aplicación borra todo eso. No queda copia en ninguna parte, porque
-nunca salió del teléfono.
+Desinstalar la aplicación borra todo eso del teléfono. Su música, sus listas y
+su historial no se copian a CG LABS.
+
+## Datos de la app (desde la 2.2.0)
+
+En la pantalla de permiso, la app dice, con estas palabras: «Life Music le
+puede contar a CG LABS cómo funciona la app en tu teléfono: si se cierra sola,
+si va lenta y qué partes se usan. Solo datos de la app: nunca tu cuenta, tus
+canciones, tus búsquedas ni dónde estás.»
+
+Eso sale con tres interruptores. Vienen prendidos y se apagan con un toque, en
+esa pantalla y en Ajustes → Privacidad:
+
+- **Fallas.** Si la app se cierra sola, llega qué pasó y en qué teléfono. Sin
+  su cuenta ni su música.
+- **Estadísticas de uso.** Cuánto se usa y qué partes. Sin canciones ni
+  búsquedas.
+- **Nombre.** Si usted lo deja, en el registro de CG LABS aparece con ese
+  nombre. Si participó en el Aguinaldo, aparece su apodo, no su nombre. Si dice
+  ser menor de edad, sale como anónimo. Sin el nombre, sale como «Anónimo» y un
+  código, y solo si las estadísticas están prendidas.
+
+**Quién responde.** CG LABS, en cgus392@gmail.com. El nombre lo ve solo CG,
+para saber quién usa la app y mejorarla. Nadie más del equipo lo ve.
+
+**Dónde se guarda.** En un servidor de CG LABS alojado en Cloudflare. Cloudflare
+solo guarda: no usa esos datos ni los comparte. No van a Firebase, ni a
+publicidad, ni a ninguna otra empresa.
+
+**Cuánto duran.** Las fallas y los días de uso se borran a los 90 días. Si el
+teléfono no abre la app en 12 meses, se borra su registro.
+
+**Cómo corregir o borrar.** En Ajustes → Privacidad: «Ver qué se envía»,
+cambiar o quitar el nombre, y «Borrar mis datos». También puede escribir al
+correo de arriba.
+
+Los avisos que CG publica, la tarjeta de Inicio, la app solo los lee. Para eso
+no hace falta permiso.
 
 ## Lo que se eliminó del proyecto de origen
 
@@ -39,7 +77,8 @@ Life Music parte de Echo Music, que **sí** enviaba datos:
   trazas de fallo iban a infraestructura de terceros. **Se retiró.** Sin ese
   fichero, Gradle ni siquiera aplica los complementos.
 
-Esa decisión es lo que permite escribir esta política en una línea.
+Esa decisión se mantiene: las fallas y el uso no van a Firebase ni a ninguna
+empresa de analítica. Desde la 2.2.0 van al servidor de CG LABS descrito arriba.
 
 ## Con quién habla la aplicación
 
@@ -188,4 +227,4 @@ Si esta política cambia, quedará reflejado en el
 
 ---
 
-*Última revisión: 22 de octubre de 2026 · también en <https://lifemusic.app/privacidad/>*
+*Última revisión: 13 de diciembre de 2026 (2.2.0, datos de la app) · también en <https://lifemusic.app/privacidad/>*
