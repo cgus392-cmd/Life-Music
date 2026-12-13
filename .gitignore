@@ -50,3 +50,7 @@ keystore.properties
 # Workers de Cloudflare: estado local y secretos de desarrollo
 .wrangler/
 .dev.vars
+
+# Manuales de agentes: se quedan en el PC. Nunca en GitHub.
+GEMINI.md
+GROK.md
