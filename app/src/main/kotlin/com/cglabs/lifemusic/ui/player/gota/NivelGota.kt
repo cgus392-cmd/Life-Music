@@ -8,7 +8,8 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import com.cglabs.lifemusic.nova.NovaCapacidad
-import com.cglabs.lifemusic.utils.ModoLigero
+import com.cglabs.lifemusic.ui.component.MedidaTelefono
+import com.cglabs.lifemusic.ui.component.NivelTelefono
 
 /**
  * Gota se ajusta sola al telefono, sin que la persona toque nada: se mide una vez con la misma escala de gama que usan
@@ -42,9 +43,13 @@ enum class NivelGota {
                 else -> null
             }
             if (forzado != null) return forzado
-            if (ModoLigero.esGamaBaja(contexto)) return LIGERO
-            // Gama alta con memoria de sobra (S25: 0,78); la gama alta justa (0,66) y la media (0,52) van en medio.
-            return if (NovaCapacidad.aguante(NovaCapacidad.telefono(contexto)) >= 0.7f) COMPLETO else MEDIO
+            // 2.2.0: la misma medida que el resto de la app (MedidaTelefono), para no calcularla dos veces.
+            // Gama alta con memoria de sobra (S25: 0,78) completo; gama alta justa (0,66) y media (0,52) en medio.
+            return when (MedidaTelefono.base(contexto)) {
+                NivelTelefono.COMPLETO -> COMPLETO
+                NivelTelefono.MEDIO -> MEDIO
+                NivelTelefono.LIGERO -> LIGERO
+            }
         }
     }
 }

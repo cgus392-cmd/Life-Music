@@ -113,7 +113,20 @@ class App : Application(), SingletonImageLoader.Factory {
             com.cglabs.lifemusic.appcore.updater.ComprobadorDeActualizaciones.programar(this)
         }
 
-        
+        // 2.2.0 · Avisos del equipo: lectura de fondo cada 6 horas, aparte de las actualizaciones (que se pueden apagar),
+        // y lo ultimo guardado en memoria desde el arranque, para los textos remotos aun sin red. Solo lee.
+        if (!BuildConfig.ES_CARRO) {
+            com.cglabs.lifemusic.comunidad.LectorDeAvisos.programar(this)
+            applicationScope.launch(Dispatchers.IO) {
+                runCatching { com.cglabs.lifemusic.comunidad.AvisosApp.cargarGuardado(this@App) }
+            }
+            // 2.2.0 · Numero de instalacion, los tres permisos en memoria (los lee el CrashHandler) y las fallas que
+            // quedaron sin mandar. Nada sale hasta que la persona ve la pantalla de permiso.
+            com.cglabs.lifemusic.comunidad.DatosApp.iniciar(this, applicationScope)
+            // Estadisticas y registro: la señal de vida, calladita (solo con el permiso).
+            com.cglabs.lifemusic.comunidad.SenalDeVida.iniciar(this, applicationScope)
+        }
+
         CrashHandler.install(this)
 
         
@@ -135,6 +148,10 @@ class App : Application(), SingletonImageLoader.Factory {
                 }
             })
         }
+
+        // 2.2.0 · Optimizacion: el nivel del telefono para toda la app (el cristal se dosifica con el),
+        // en vivo con el ahorro de bateria y la temperatura.
+        com.cglabs.lifemusic.ui.component.MedidaTelefono.iniciar(this)
 
         applicationScope.launch(Dispatchers.IO) {
             cachedCoilCacheSize = dataStore.data.map { (try { it[MaxImageCacheSizeKey] } catch(e: Exception) { null }) ?: 512 }.first()

@@ -815,3 +815,17 @@
 .tabla-personas .fila-boton {
   white-space: nowrap;
 }
+
+/* ── Premios del Aguinaldo (11-12): el link de cada ganador y sus datos de entrega ── */
+.premios-lista { list-style: none; margin: 0; padding: 0 18px; display: flex; flex-direction: column; }
+#t-premios ~ .nota-vista, .premios-vacio { padding: 0 18px 16px; margin: 0; }
+.premios-lista + .nota-vista { padding: 0 18px 16px; margin: 0; }
+.premio-fila { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--linea); }
+.premio-fila:last-child { border-bottom: 0; }
+.premio-cab { display: flex; align-items: center; gap: 12px; }
+.premio-puesto { font-size: 18px; font-weight: 600; color: var(--pulso); min-width: 2.2em; }
+.premio-quien { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.premio-quien .t3 { font-size: 13px; }
+.premio-link { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--radio-control); background: var(--hundido); }
+.premio-link .control { flex: 1; min-width: 0; font: 400 12.5px/1.4 var(--letra-mono); text-transform: none; letter-spacing: 0; }
+.premios-vacio { padding-top: 12px; }

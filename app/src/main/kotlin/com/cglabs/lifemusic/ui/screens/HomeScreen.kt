@@ -986,6 +986,13 @@ fun HomeScreen(
                 state = lazylistState,
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
             ) {
+                // 2.2.0 · El aviso del equipo (lo escribe CG en la Sala), hasta que la persona lo cierre.
+                item(key = "aviso_del_equipo") {
+                    com.cglabs.lifemusic.comunidad.TarjetaDeAviso(
+                        navController, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+
                 // 2.0 · Bandas: sin push, Inicio avisa que tu banda esta en vivo (solo con Bandas prendida).
                 item(key = "banda_en_vivo") {
                     com.cglabs.lifemusic.ui.screens.bandas.TarjetaBandaEnVivo(

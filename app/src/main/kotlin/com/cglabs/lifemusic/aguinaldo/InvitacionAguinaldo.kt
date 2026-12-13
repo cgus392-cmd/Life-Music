@@ -100,6 +100,8 @@ fun InvitacionAguinaldo() {
                                 "no-nuevo", "ya-participa" -> "Este teléfono ya tenía Life Music: no puede prender una luz nueva."
                                 "cerrado" -> "El Aguinaldo no está en curso."
                                 "red" -> "No hay conexión. Inténtalo de nuevo."
+                                // 2.2.0 · El tope de amigos de la ronda: CG pone la frase desde la Sala (Textos de la app).
+                                "tope" -> com.cglabs.lifemusic.comunidad.AvisosApp.texto("aguinaldo-tope-amigos", "No se pudo. Inténtalo de nuevo.")
                                 else -> "No se pudo. Inténtalo de nuevo."
                             }
                         }

@@ -19,6 +19,14 @@ lo más importante a lo menos, y fija cómo se trabaja de aquí en adelante.
 
 ## 2. Dónde estamos
 
+> **27-10, EN PAUSA por decisión de CG:** «dejemos de desarrollar por ahora para Apple», para concentrarse en la
+> Android 2.0. Queda la 0.4.0 en producción (lifemusic-web.pages.dev, commit local 2aabb5f2, sin push). Al retomar:
+> - el 4.1 y el 4.1b, que siguen sin cerrar;
+> - la prueba de 5 minutos con la pantalla bloqueada (`segundo-plano.md`);
+> - la 0.5 basada en Meulify (`meulify.md`), que no se planeó.
+>
+> El JAM y las rachas se le explicaron a General para Android (bloque D de `docs/versiones/2.0/plan-bloques.md`).
+
 - **En producción:** la 0.3.0 (Automix, bienvenida con instalar y beta, mini con la línea recta, vidrio).
 - **En local, sin publicar:**
   - «Ahora suena» rehecho con las piezas del reproductor Apple Music de Android;
@@ -326,3 +334,5 @@ Aquí se anota lo que salga mientras se trabaja un bloque. Se revisa al cerrar c
 - el orden de los bloques;
 - la fila de abajo con Compartir y Cola en las puntas;
 - cuando Android y Apple no coincidan, manda Apple.
+
+**27-10:** el iPhone queda en pausa; CG se concentra en la Android 2.0.

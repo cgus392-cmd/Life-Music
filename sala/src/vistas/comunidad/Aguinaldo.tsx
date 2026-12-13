@@ -4,6 +4,7 @@ import { api, type Aguinaldo as DatosAguinaldo, type Invitacion, type Participan
 import { cifra } from "../../datos/cifras";
 import { diaYHora, elDia, haceCuanto } from "../../datos/fechas";
 import { useDatos } from "../../datos/useDatos";
+import { Premios } from "./Premios";
 import {
   CabeceraVista,
   Chips,
@@ -53,6 +54,7 @@ export function Aguinaldo({ titulo, duenio }: { titulo: RefObject<HTMLHeadingEle
             <CajaLuces a={a} duenio={duenio} recargar={lectura.recargar} />
             <CajaEtapas a={a} />
           </div>
+          {duenio && a.actual === null && !a.ensayo && <Premios />}
           {duenio ? (
             <Tabs.Root defaultValue="gente" className="caja tarjeta">
               <Tabs.List className="pestanas" aria-label="Qué mirar del concurso">

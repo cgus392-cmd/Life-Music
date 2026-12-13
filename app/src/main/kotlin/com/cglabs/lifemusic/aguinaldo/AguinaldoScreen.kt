@@ -410,7 +410,7 @@ private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit, onPlaylist: (Strin
     }
     Tarjeta {
         Text("Misiones de la ronda", style = MaterialTheme.typography.titleMedium)
-        Text("Escuchar también suma: 1 luz cada 10 minutos, hasta 30 al día.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(com.cglabs.lifemusic.comunidad.AvisosApp.textoRemoto("aguinaldo-escucha", "Escuchar también suma: 1 luz cada 10 minutos, hasta 30 al día."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         MISIONES.chunked(2).forEachIndexed { fila, par ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
@@ -456,7 +456,8 @@ private fun MiAguinaldoCard(m: MiAguinaldo, onQr: () -> Unit, onPlaylist: (Strin
 
 private fun textoSaldo(m: MiAguinaldo): String {
     val faltan = Aguinaldo.SALDO_MINIMO_AMIGOS - m.activos
-    return if (faltan <= 0) "¡Ya lo cobras! Te lo entregamos al terminar el concurso, llegues o no a la final. Sigue sumando hasta 200.000."
+    // 2.2.0 · Texto remoto: CG lo cambia desde la Sala (Avisos → Textos de la app); si no hay, el de siempre.
+    return if (faltan <= 0) com.cglabs.lifemusic.comunidad.AvisosApp.texto("aguinaldo-ya-cobras", "¡Ya lo cobras! Te lo entregamos al terminar el concurso, llegues o no a la final. Sigue sumando hasta 200.000.")
     else "Te " + (if (faltan == 1) "falta 1 amigo" else "faltan $faltan amigos") +
         " para cobrarlo. Desde 5 amigos lo cobras al terminar, llegues o no a la final."
 }
@@ -517,7 +518,10 @@ private fun Premios() {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "Y aparte, tu saldo: 6.000 por cada amigo que prende su luz, hasta 200.000. Lo cobra todo el que junte 5 amigos o más.",
+            com.cglabs.lifemusic.comunidad.AvisosApp.textoRemoto(
+                "aguinaldo-saldo",
+                "Y aparte, tu saldo: 6.000 por cada amigo que prende su luz, hasta 200.000. Lo cobra todo el que junte 5 amigos o más.",
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -45,8 +45,10 @@ async function descifrar(env, bytes) {
 }
 const aBase64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); };
 const deBase64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
-async function cifrarJson(env, o) { return aBase64(await cifrar(env, new TextEncoder().encode(JSON.stringify(o)))); }
-async function descifrarJson(env, t) { return JSON.parse(new TextDecoder().decode(await descifrar(env, deBase64(t)))); }
+// También los usa premios.js (los datos de entrega de los ganadores del Aguinaldo, 11-12).
+export async function cifrarJson(env, o) { return aBase64(await cifrar(env, new TextEncoder().encode(JSON.stringify(o)))); }
+export async function descifrarJson(env, t) { return JSON.parse(new TextDecoder().decode(await descifrar(env, deBase64(t)))); }
+export { TIPOS_ID, TIPOS_LLAVE, TIPOS_CUENTA };
 
 /** Borra lo que ya cumplio su tiempo: los datos, el certificado y el nombre en los pagos. */
 async function limpiar(env, ahora) {

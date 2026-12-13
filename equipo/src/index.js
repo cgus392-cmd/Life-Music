@@ -22,6 +22,7 @@ import {
   leerRecorrido, estadoRecorrido,
 } from "./logica.js";
 import { rutasDePagos } from "./pagos.js";
+import { paginaDelPremio, rutasDePremios } from "./premios.js";
 import { avisosDeLaApp, rutasDeAvisos } from "./avisos.js";
 import { limpiarFallas, recibirFalla, rutasDeFallas } from "./fallas.js";
 import { rutasDePublicar } from "./publicar.js";
@@ -462,6 +463,9 @@ async function enrutar(ctx) {
     return respuesta(ctx, { ok: true });
   }
 
+  // 11-12 · La página del premio de cada ganador del Aguinaldo (lifemusic.app/premio): sin sesión, con su link (premios.js).
+  if (r0 === "premio") return paginaDelPremio(ctx, r1, { respuesta, error, leerCuerpo, texto, huella, revisarIntentos, fallo, anotar });
+
   // ── De aqui en adelante, con sesion ──
   const s = await sesion(ctx);
   if (!s) return error(ctx, "sin-sesion", 401);
@@ -683,6 +687,12 @@ async function enrutar(ctx) {
       yo, duenio, m, r0, r1, r2, r3, conActa,
       H: { respuesta, error, leerCuerpo, anotar, texto, nuevoId, ID },
     });
+    if (rp) return rp;
+  }
+
+  // ── 11-12 · Los premios del Aguinaldo: los links de los ganadores y sus datos de entrega (solo CG): ver premios.js ──
+  if (r0 === "premios") {
+    const rp = await rutasDePremios(ctx, { yo, duenio, m, r1, r2, H: { respuesta, error, leerCuerpo, texto, huella, anotar, nuevoId, tokenAlAzar } });
     if (rp) return rp;
   }
 

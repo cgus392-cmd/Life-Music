@@ -262,6 +262,9 @@ class MainActivity : ComponentActivity() {
         const val ACTION_UPDATE = "com.cglabs.lifemusic.action.UPDATE"
         /** Abre el Reto de la semana (la usa el recordatorio diario). */
         const val ACTION_RETO = "com.cglabs.lifemusic.action.RETO"
+        /** 2.2.0 · La notificacion de un aviso del equipo: abre la app y, si el aviso trae enlace, va ahi. */
+        const val ACTION_AVISO = "com.cglabs.lifemusic.action.AVISO"
+        const val EXTRA_ENLACE_AVISO = "enlace_aviso"
 
         /** Abren Me gusta y Descargas (los usa el widget «Tu musica»). */
         const val ACTION_ME_GUSTA = "com.cglabs.lifemusic.action.LIKED"
@@ -300,6 +303,9 @@ class MainActivity : ComponentActivity() {
      * savedInstanceState ya no es null y no se vuelve a abrir.
      */
     private var rutaAlArrancar: String? = null
+
+    /** Igual, para la notificacion de un aviso con enlace (ver [abrirEnlaceDeAviso]). */
+    private var avisoAlArrancar: String? = null
 
     private var playerConnection by mutableStateOf<PlayerConnection?>(null)
 
@@ -413,6 +419,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         rutaAlArrancar = if (savedInstanceState == null) rutaDeAccion(intent?.action) else null
+        avisoAlArrancar = if (savedInstanceState == null && intent?.action == ACTION_AVISO) intent.getStringExtra(EXTRA_ENLACE_AVISO) else null
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
@@ -812,6 +819,21 @@ class MainActivity : ComponentActivity() {
                         .collect { gotaALaVista.value = it }
                 }
 
+                // 2.2.0 · La parte de la app que se esta usando: va en el reporte de una falla y en la señal de vida.
+                LaunchedEffect(navBackStackEntry, playerBottomSheetState) {
+                    val ruta = navBackStackEntry?.destination?.route
+                    snapshotFlow { playerBottomSheetState.isExpanded to gotaALaVista.value }
+                        .collect { (abierto, gota) ->
+                            com.cglabs.lifemusic.comunidad.SenalDeVida.enPantalla(
+                                when {
+                                    gota -> "gota"
+                                    abierto -> "reproductor"
+                                    else -> com.cglabs.lifemusic.comunidad.SenalDeVida.pantallaDe(ruta)
+                                }
+                            )
+                        }
+                }
+
                 val onShuffleClick: (() -> Unit)? = remember(playerConnection, playerBottomSheetState) {
                     playerConnection?.let { connection ->
                         {
@@ -1040,6 +1062,10 @@ class MainActivity : ComponentActivity() {
                         val ruta = rutaAlArrancar!!
                         rutaAlArrancar = null
                         navController.navigate(ruta) { launchSingleTop = true }
+                    } else if (avisoAlArrancar != null) {
+                        val enlace = avisoAlArrancar!!
+                        avisoAlArrancar = null
+                        abrirEnlaceDeAviso(enlace, navController)
                     }
                 }
 
@@ -1741,6 +1767,12 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // 2.2.0 · El permiso de datos (fallas, estadisticas, nombre): una vez, cuando ya pasaron la bienvenida,
+                    // el recorrido y las novedades de esta version, y sin otra hoja ni el saludo encima.
+                    if (!BuildConfig.ES_CARRO && lastOpenedVersionCode == BuildConfig.VERSION_CODE && !mostrarSaludo && !mostrarCalificacion) {
+                        com.cglabs.lifemusic.comunidad.PermisoDatosSiFalta()
+                    }
+
                     if (mostrarCalificacion) {
                         val alcance = rememberCoroutineScope()
                         com.cglabs.lifemusic.comunidad.HojaDeCalificacion(onCerrar = { ahoraNo ->
@@ -1934,8 +1966,28 @@ class MainActivity : ComponentActivity() {
         intent: Intent,
         navController: NavHostController,
     ) {
+        // 2.2.0 · Aviso: solo por aqui (onNewIntent o el intent pendiente), no por el oyente de intents nuevos, que
+        // tambien recibe cada intent; si no, un enlace web se abriria dos veces.
+        if (intent.action == ACTION_AVISO) {
+            intent.getStringExtra(EXTRA_ENLACE_AVISO)?.let { abrirEnlaceDeAviso(it, navController) }
+            return
+        }
         val ruta = rutaDeAccion(intent.action) ?: return
         navController.navigate(ruta) { launchSingleTop = true }
+    }
+
+    /**
+     * El enlace de un aviso: una pantalla de la app o una pagina de lifemusic.app. Se vuelve a revisar, porque esta
+     * actividad la puede abrir cualquier app con ACTION_AVISO: nada de llevar a otra web.
+     */
+    private fun abrirEnlaceDeAviso(enlace: String, navController: NavHostController) {
+        val seguro = com.cglabs.lifemusic.comunidad.AvisosApp.enlaceSeguro(enlace) ?: return
+        if (seguro.startsWith("https://")) {
+            com.cglabs.lifemusic.comunidad.AvisosApp.abrirWeb(this, seguro)
+            return
+        }
+        com.cglabs.lifemusic.comunidad.AvisosApp.rutaDePantalla(seguro, playerConnection?.isPlaying?.value == true)
+            ?.let { navController.navigate(it) { launchSingleTop = true } }
     }
 
     private fun handleAssistantSearchIntent(

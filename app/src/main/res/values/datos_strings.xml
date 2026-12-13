@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.2.0 · Datos de la app: fallas, estadisticas y registro (docs/versiones/2.2.0/ficha-tecnica.md §2, §4–§6). -->
+<resources>
+    <string name="falla_explicacion">You can send this report to CG LABS so we can fix it. It only says what failed and on which phone: nothing from your account or your music.</string>
+    <string name="falla_enviar">Send to CG LABS</string>
+    <string name="falla_enviando">Sending the report to CG LABS…</string>
+    <string name="falla_enviada">Done: CG LABS got the report. Thank you.</string>
+    <string name="falla_no_salio">It couldn\'t be sent right now. Try again in a moment.</string>
+    <string name="permiso_titulo">Help us improve Life Music</string>
+    <string name="permiso_sub">Life Music can tell CG LABS how the app works on your phone: if it closes by itself, if it runs slow and which parts are used. Only app data: never your account, your songs, your searches or where you are.</string>
+    <string name="permiso_fallas">Send crashes automatically</string>
+    <string name="permiso_fallas_sub">If the app closes by itself, we get what happened and on which phone.</string>
+    <string name="permiso_estadisticas">Usage statistics</string>
+    <string name="permiso_estadisticas_sub">How much the app is used and which parts. No songs or searches.</string>
+    <string name="permiso_nombre">Show my name</string>
+    <string name="permiso_nombre_sub">In the CG LABS registry you appear with this name, not as anonymous.</string>
+    <string name="permiso_nombre_campo">Your name</string>
+    <string name="permiso_donde_cambiar">You can change it anytime in Settings → Privacy.</string>
+    <string name="permiso_listo">Done</string>
+    <string name="permiso_con_apodo">You appear with your Aguinaldo nickname: “%1$s”.</string>
+    <string name="privacidad_datos_titulo">Data for CG LABS</string>
+    <string name="privacidad_tu_nombre">You appear as “%1$s”. Tap to change it.</string>
+    <string name="privacidad_sin_nombre">No name: you appear as anonymous. Tap to write it.</string>
+    <string name="privacidad_ver_que_se_envia">See what is sent</string>
+    <string name="privacidad_ver_que_se_envia_sub">The statistics package, exactly as it leaves the phone.</string>
+    <string name="privacidad_paquete_nota">This is what the app sends every 15 minutes while you use it:</string>
+    <string name="privacidad_paquete_apagado">Statistics are off: this is not being sent.</string>
+    <string name="privacidad_borrar">Delete my data</string>
+    <string name="privacidad_borrar_sub">Deletes your statistics, registry entry and crashes at CG LABS.</string>
+    <string name="privacidad_borrar_confirmar">Everything CG LABS has from this phone is deleted: statistics, registry and crashes. This can\'t be undone.</string>
+    <string name="privacidad_borrar_boton">Delete</string>
+    <string name="privacidad_borrado">Done: everything was deleted. From now on the app uses a new number.</string>
+    <string name="privacidad_borrar_sin_red">It couldn\'t be deleted: check your connection and try again.</string>
+</resources>

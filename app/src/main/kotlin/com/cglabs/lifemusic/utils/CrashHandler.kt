@@ -43,10 +43,13 @@ class CrashHandler private constructor(
         try {
             val crashLog = buildCrashLog(throwable)
             Timber.e(throwable, "App crashed")
-            
-            
+            // 2.2.0 · El reporte para CG LABS, limpio y en un archivo: la pantalla de la falla lo manda (sola o con
+            // su boton) y, si no sale, se manda al abrir la app otra vez (comunidad/ReporteDeFallas.kt).
+            val reporte = if (BuildConfig.ES_CARRO) null else com.cglabs.lifemusic.comunidad.ReporteDeFallas.guardar(applicationContext, throwable)
+
             val intent = Intent(applicationContext, CrashActivity::class.java).apply {
                 putExtra(EXTRA_CRASH_LOG, crashLog)
+                reporte?.let { putExtra(EXTRA_REPORTE, it.absolutePath) }
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
             applicationContext.startActivity(intent)
@@ -85,6 +88,7 @@ class CrashHandler private constructor(
 
     companion object {
         const val EXTRA_CRASH_LOG = "crash_log"
+        const val EXTRA_REPORTE = "reporte_falla"
 
         fun install(context: Context) {
             val handler = CrashHandler(context.applicationContext)

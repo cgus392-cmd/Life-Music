@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.2.0 · Datos de la app: fallas, estadisticas y registro (docs/versiones/2.2.0/ficha-tecnica.md §2, §4–§6). -->
+<resources>
+    <string name="falla_explicacion">Puedes mandarle este reporte a CG LABS para que lo arreglemos. Solo dice qué falló y en qué teléfono: nada de tu cuenta ni de tu música.</string>
+    <string name="falla_enviar">Enviar a CG LABS</string>
+    <string name="falla_enviando">Enviando el reporte a CG LABS…</string>
+    <string name="falla_enviada">Listo: el reporte ya le llegó a CG LABS. Gracias.</string>
+    <string name="falla_no_salio">No se pudo enviar ahora. Prueba otra vez en un rato.</string>
+    <string name="permiso_titulo">Ayúdanos a mejorar Life Music</string>
+    <string name="permiso_sub">Life Music le puede contar a CG LABS cómo funciona la app en tu teléfono: si se cierra sola, si va lenta y qué partes se usan. Solo datos de la app: nunca tu cuenta, tus canciones, tus búsquedas ni dónde estás.</string>
+    <string name="permiso_fallas">Enviar fallas solas</string>
+    <string name="permiso_fallas_sub">Si la app se cierra sola, nos llega qué pasó y en qué teléfono.</string>
+    <string name="permiso_estadisticas">Estadísticas de uso</string>
+    <string name="permiso_estadisticas_sub">Cuánto se usa la app y qué partes. Sin canciones ni búsquedas.</string>
+    <string name="permiso_nombre">Aparecer con mi nombre</string>
+    <string name="permiso_nombre_sub">En el registro de CG LABS sales con este nombre, no como anónimo.</string>
+    <string name="permiso_nombre_campo">Tu nombre</string>
+    <string name="permiso_donde_cambiar">Lo puedes cambiar cuando quieras en Ajustes → Privacidad.</string>
+    <string name="permiso_listo">Listo</string>
+    <string name="permiso_con_apodo">Apareces con tu apodo del Aguinaldo: «%1$s».</string>
+    <string name="privacidad_datos_titulo">Datos para CG LABS</string>
+    <string name="privacidad_tu_nombre">Apareces como «%1$s». Toca para cambiarlo.</string>
+    <string name="privacidad_sin_nombre">Sin nombre: apareces como anónimo. Toca para escribirlo.</string>
+    <string name="privacidad_ver_que_se_envia">Ver qué se envía</string>
+    <string name="privacidad_ver_que_se_envia_sub">El paquete de estadísticas, tal cual sale del teléfono.</string>
+    <string name="privacidad_paquete_nota">Esto es lo que manda la app cada 15 minutos mientras la usas:</string>
+    <string name="privacidad_paquete_apagado">Las estadísticas están apagadas: esto no se está mandando.</string>
+    <string name="privacidad_borrar">Borrar mis datos</string>
+    <string name="privacidad_borrar_sub">Borra en CG LABS tus estadísticas, tu registro y tus fallas.</string>
+    <string name="privacidad_borrar_confirmar">Se borra todo lo que CG LABS tiene de este teléfono: estadísticas, registro y fallas. No se puede deshacer.</string>
+    <string name="privacidad_borrar_boton">Borrar</string>
+    <string name="privacidad_borrado">Listo: se borró todo. Desde ahora la app usa un número nuevo.</string>
+    <string name="privacidad_borrar_sin_red">No se pudo borrar: revisa tu conexión e inténtalo otra vez.</string>
+</resources>

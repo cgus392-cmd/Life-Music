@@ -3209,6 +3209,8 @@ class MusicService :
         player: Player,
         events: Player.Events,
     ) {
+        // 2.2.0 · Para la señal de vida: si algo esta sonando (minutos de escucha del dia).
+        if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) com.cglabs.lifemusic.comunidad.SenalDeVida.sonando = player.isPlaying
         if (events.containsAny(
                 Player.EVENT_PLAYBACK_STATE_CHANGED,
                 Player.EVENT_PLAY_WHEN_READY_CHANGED,
@@ -3795,6 +3797,35 @@ class MusicService :
         }
     }
 
+    /**
+     * El cliente que baja el sonido. Uno solo para el reproductor y para la precarga
+     * del sonido ([precargarInicio]): asi comparten las conexiones abiertas con el
+     * servidor del audio y la cancion siguiente no tiene que abrir una nueva.
+     */
+    private val clienteDeSonido: OkHttpClient by lazy {
+        OkHttpClient
+            .Builder()
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    val addresses = Dns.SYSTEM.lookup(hostname)
+                    return when (this@MusicService.ipVersion) {
+                        IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
+                        IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
+                        IpVersion.AUTO -> addresses
+                    }
+                }
+            })
+            .proxy(YouTube.proxy)
+            .proxyAuthenticator { _, response ->
+                YouTube.proxyAuth?.let { auth ->
+                    response.request.newBuilder()
+                        .header("Proxy-Authorization", auth)
+                        .build()
+                } ?: response.request
+            }
+            .build()
+    }
+
     private fun createCacheDataSource(): CacheDataSource.Factory =
         CacheDataSource
             .Factory()
@@ -3803,33 +3834,51 @@ class MusicService :
                 CacheDataSource
                     .Factory()
                     .setCache(playerCache)
-                    .setUpstreamDataSourceFactory(
-                        OkHttpDataSource.Factory(
-                            OkHttpClient
-                                    .Builder()
-                                    .dns(object : Dns {
-                                        override fun lookup(hostname: String): List<InetAddress> {
-                                            val addresses = Dns.SYSTEM.lookup(hostname)
-                                            return when (this@MusicService.ipVersion) {
-                                                IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
-                                                IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
-                                                IpVersion.AUTO -> addresses
-                                            }
-                                        }
-                                    })
-                                    .proxy(YouTube.proxy)
-                                    .proxyAuthenticator { _, response ->
-                                        YouTube.proxyAuth?.let { auth ->
-                                            response.request.newBuilder()
-                                                .header("Proxy-Authorization", auth)
-                                                .build()
-                                        } ?: response.request
-                                    }
-                                    .build()
-                            )
-                    )
+                    .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(clienteDeSonido))
             ).setCacheWriteDataSinkFactory(null)
             .setFlags(FLAG_IGNORE_CACHE_ON_ERROR)
+
+    /**
+     * Precarga del sonido (2.2.0, optimizacion): baja los primeros segundos de la
+     * cancion siguiente a la cache del reproductor, con la misma clave (el id) que usa
+     * el reproductor. Antes solo se dejaba lista la direccion y el sonido empezaba de
+     * cero al llegar a ella: con red lenta, eso era lo que tardaba.
+     *
+     * Es seguro por lo mismo que la cache normal: si la direccion guardada se pierde
+     * o vence, el reproductor borra este pedazo («ghost cache») y vuelve a pedir.
+     */
+    private suspend fun precargarInicio(mediaId: String, streamUrl: String) {
+        val bytes = if (runCatching { connectivityManager.isActiveNetworkMetered }.getOrDefault(true)) {
+            PRECARGA_SONIDO_DATOS
+        } else {
+            PRECARGA_SONIDO_WIFI
+        }
+        // Si ya hay algo de esta cancion en la cache (de antes, quiza con otra calidad), no se
+        // toca: mezclar pedazos de dos formatos dañaria el sonido. Eso lo maneja el reproductor.
+        if (playerCache.getCachedSpans(mediaId).isNotEmpty()) return
+        val fuente = CacheDataSource.Factory()
+            .setCache(playerCache)
+            .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(clienteDeSonido))
+            .createDataSource()
+        val pedazo = DataSpec.Builder()
+            .setUri(streamUrl.toUri())
+            .setKey(mediaId)
+            .setPosition(0)
+            .setLength(bytes)
+            .build()
+        val escritor = androidx.media3.datasource.cache.CacheWriter(fuente, pedazo, null, null)
+        val trabajo = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        val alCancelar = trabajo?.invokeOnCompletion { escritor.cancel() }
+        try {
+            escritor.cache()
+            Timber.tag(TAG).d("Precargados %d KB de sonido de %s", bytes / 1024, mediaId)
+        } catch (e: Exception) {
+            // Precargar es un extra: si falla, la cancion se baja como siempre al llegar.
+            Timber.tag(TAG).d("Sin precarga de sonido para %s: %s", mediaId, e.javaClass.simpleName)
+        } finally {
+            alCancelar?.dispose()
+        }
+    }
 
     
     private var isSilenceSkipping = false
@@ -5854,6 +5903,13 @@ class MusicService :
         const val NOTIFICATION_ID = 888
         const val ERROR_CODE_NO_STREAM = 1000001
         const val CHUNK_LENGTH = 512 * 1024L
+
+        /** Sonido que se precarga de la cancion siguiente: ~25 s con Wi-Fi, ~12 s con datos. */
+        const val PRECARGA_SONIDO_WIFI = CHUNK_LENGTH
+        const val PRECARGA_SONIDO_DATOS = CHUNK_LENGTH / 2
+
+        /** Cuanto espera la precarga a que suene la cancion actual antes de seguir sin el sonido. */
+        const val ESPERA_PARA_PRECARGAR_MS = 30_000L
         const val PERSISTENT_QUEUE_FILE = "persistent_queue.data"
         const val PERSISTENT_AUTOMIX_FILE = "persistent_automix.data"
         const val TRANSICIONES_FILE = "automix_transiciones.txt"
@@ -5894,20 +5950,18 @@ class MusicService :
         val preloadLimit = cachedPreloadLimit
         val preloadLyrics = cachedPreloadLyrics
 
-        val currentIndex = player.currentMediaItemIndex
-        if (currentIndex == androidx.media3.common.C.INDEX_UNSET) return
-
-        val limit = kotlin.math.min(preloadLimit, player.mediaItemCount - currentIndex - 1)
-        if (limit <= 0) return
-
-        val upcomingMediaIds = mutableListOf<String>()
-        for (i in 1..limit) {
-            upcomingMediaIds.add(player.getMediaItemAt(currentIndex + i).mediaId)
-        }
+        if (proximasIds(preloadLimit).isEmpty()) return
 
         preloadJob?.cancel()
         preloadJob = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            // 2.2.0: primero que suene la que toca. Con red lenta, precargar la siguiente al
+            // mismo tiempo le quitaba ancho de banda a la que se acababa de tocar. Y las
+            // siguientes se miran despues de esperar: al tocar una lista, la cola se arma en
+            // dos pasos y al principio la «siguiente» era la misma que iba a sonar.
+            val sonando = esperarQueSuene()
+            val upcomingMediaIds = withContext(Dispatchers.Main) { proximasIds(preloadLimit) }
             for (mediaId in upcomingMediaIds) {
+                if (mediaId == sonando) continue
 
                 val isFullyDownloaded = downloadCache.getCachedSpans(mediaId).isNotEmpty()
                 if (!mediaId.isLocalMediaId() && !songUrlCache.containsKey("${mediaId}_${audioQuality.name}") && !isFullyDownloaded) {
@@ -5925,6 +5979,8 @@ class MusicService :
                         playbackData.getOrNull()?.streamUrl?.let { streamUrl ->
                             songUrlCache["${mediaId}_${audioQuality.name}"] = Pair(streamUrl, System.currentTimeMillis() + 1000 * 60 * 60)
                             Timber.tag(TAG).d("Preloaded stream for $mediaId")
+                            // El sonido solo si la musica esta andando: en pausa no hace falta gastar datos.
+                            if (sonando != null) precargarInicio(mediaId, streamUrl)
                         }
                     }
                 }
@@ -5955,6 +6011,30 @@ class MusicService :
             }
         }
     }
+
+    /** Los ids de las [limite] canciones que siguen a la actual en la cola (hilo principal). */
+    private fun proximasIds(limite: Int): List<String> {
+        val actual = player.currentMediaItemIndex
+        if (actual == androidx.media3.common.C.INDEX_UNSET) return emptyList()
+        val cuantas = kotlin.math.min(limite, player.mediaItemCount - actual - 1)
+        return (1..cuantas).map { player.getMediaItemAt(actual + it).mediaId }
+    }
+
+    /**
+     * Espera (hasta [ESPERA_PARA_PRECARGAR_MS]) a que la cancion actual este sonando y
+     * devuelve su id; null si no llego a sonar (en pausa, o la red no da).
+     */
+    private suspend fun esperarQueSuene(): String? =
+        kotlinx.coroutines.withTimeoutOrNull(ESPERA_PARA_PRECARGAR_MS) {
+            var id: String? = null
+            while (id == null) {
+                id = withContext(Dispatchers.Main) {
+                    if (player.isPlaying) player.currentMediaItem?.mediaId else null
+                }
+                if (id == null) delay(500)
+            }
+            id
+        }
 
     private fun checkAndSubmitListenBrainzFinished() {
         listenBrainzCurrentMediaId?.let { mediaId ->

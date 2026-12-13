@@ -156,6 +156,12 @@ highlightKey: String? = null) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // 2.2.0 · Los datos que la app manda a CG LABS (fallas, estadisticas, registro): comunidad/PrivacidadDatos.kt.
+        if (!com.cglabs.lifemusic.BuildConfig.ES_CARRO) {
+            com.cglabs.lifemusic.comunidad.SeccionDatosCGLabs(scrollState)
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         Material3SettingsGroup(scrollState = scrollState, 
             title = stringResource(R.string.listen_history),
             items = listOf(

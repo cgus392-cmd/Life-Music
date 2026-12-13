@@ -209,5 +209,5 @@ internal fun Modifier.cristal(shape: CornerBasedShape = RoundedCornerShape(perce
     val propio = remember(config) {
         if (config.surfaceTintColor.isSpecified) config else config.copy(surfaceTintColor = Color.White, surfaceOpacity = 0.10f)
     }
-    return liquidGlass(config = propio, shape = shape)
+    return liquidGlass(config = propio, shape = shape, fondoSuave = true)
 }

@@ -29,7 +29,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import com.cglabs.lifemusic.comunidad.ReporteDeFallas
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -47,24 +54,47 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** 2.2.0 · Como va el reporte para CG LABS (comunidad/ReporteDeFallas.kt). */
+enum class EnvioFalla { NINGUNO, LISTO, ENVIANDO, ENVIADO, FALLO }
+
 class CrashActivity : ComponentActivity() {
-    
+
+    private var envio by mutableStateOf(EnvioFalla.NINGUNO)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         
         val crashLog = intent.getStringExtra(CrashHandler.EXTRA_CRASH_LOG) ?: getString(R.string.crash_no_log)
-        
+
+        // El reporte limpio que dejo el CrashHandler. Si «Enviar fallos solos» estaba prendido, sale solo; si no,
+        // con el boton. Una sola vez: al girar la pantalla no se vuelve a mandar.
+        val reporte = intent.getStringExtra(CrashHandler.EXTRA_REPORTE)?.let(::File)?.takeIf { it.exists() }
+        if (reporte != null && savedInstanceState == null) {
+            if (ReporteDeFallas.saleSolo(reporte)) enviar(reporte, automatico = true) else envio = EnvioFalla.LISTO
+        } else if (reporte != null) {
+            envio = EnvioFalla.LISTO
+        }
+
         setContent {
             val darkTheme = isSystemInDarkTheme()
             LifeMusicTheme(darkTheme = darkTheme) {
                 CrashScreen(
                     crashLog = crashLog,
+                    envio = envio,
+                    onEnviar = { reporte?.let { enviar(it, automatico = false) } },
                     onClose = { finishAffinity() },
                     onShare = { shareCrashLog(crashLog) },
                     onCopy = { copyToClipboard(crashLog) }
                 )
             }
+        }
+    }
+
+    private fun enviar(reporte: File, automatico: Boolean) {
+        envio = EnvioFalla.ENVIANDO
+        lifecycleScope.launch {
+            envio = if (ReporteDeFallas.enviar(reporte, automatico)) EnvioFalla.ENVIADO else EnvioFalla.FALLO
         }
     }
 
@@ -115,6 +145,8 @@ class CrashActivity : ComponentActivity() {
 @Composable
 fun CrashScreen(
     crashLog: String,
+    envio: EnvioFalla = EnvioFalla.NINGUNO,
+    onEnviar: () -> Unit = {},
     onClose: () -> Unit,
     onShare: () -> Unit,
     onCopy: () -> Unit
@@ -179,8 +211,38 @@ fun CrashScreen(
             )
             
             Spacer(modifier = Modifier.height(16.dp))
-            
-            
+
+            // 2.2.0 · El reporte para CG LABS.
+            if (envio != EnvioFalla.NINGUNO) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = stringResource(
+                            when (envio) {
+                                EnvioFalla.ENVIANDO -> R.string.falla_enviando
+                                EnvioFalla.ENVIADO -> R.string.falla_enviada
+                                EnvioFalla.FALLO -> R.string.falla_no_salio
+                                else -> R.string.falla_explicacion
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    if (envio == EnvioFalla.LISTO || envio == EnvioFalla.FALLO) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(onClick = onEnviar) {
+                            Text(stringResource(R.string.falla_enviar))
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

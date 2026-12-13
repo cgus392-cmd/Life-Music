@@ -12,6 +12,7 @@ de datos y lo que dice en público lifemusic.app/privacidad.
 | 2 | **Reporte de fallas** | Cuando la app se cierra sola, el reporte llega a la Sala: con botón y también automático (si la persona lo permite) | Probadores 24-11; CG 04-12 |
 | 3 | **Estadísticas de uso** | Tiempo de uso, teléfonos, versiones de Android y qué funciones se usan, para mejorar | CG 04-12 (encuesta en redes: 79 % de acuerdo) |
 | 4 | **Registro en línea** | Quién usa la app, quién está en línea ahora y cómo la usa, con el nombre que cada persona escribió (si dice que sí) | CG 07-12 |
+| 5 | **Optimización completa** | La gente reporta la app lenta: medir dónde (abrir, que suene, moverse entre pantallas) y arreglar con datos | CG 10-12 |
 
 Las cuatro comparten la misma tubería (la app ↔ el servidor de la comunidad), la misma pantalla de permiso y un
 solo cambio de política. Por eso van juntas.
@@ -21,7 +22,10 @@ solo cambio de política. Por eso van juntas.
 1. **Nada de terceros.** Ni Firebase, ni Crashlytics, ni Google Analytics. Todo va a nuestro servidor en
    Cloudflare. Cloudflare se nombra en la política como el proveedor que guarda, no como quien usa los datos.
 2. **Permiso antes de enviar (Ley 1581).** Hay una pantalla, una sola vez tras actualizar, con dos interruptores
-   **apagados de entrada**: «Enviar fallos solos» y «Estadísticas de uso». La encuesta no reemplaza el sí de cada
+   **prendidos de entrada** (decisión de CG, 10-12: son datos de la app, sin datos personales, y la gente ya lo sabe
+   por el comunicado): «Enviar fallos solos» y «Estadísticas de uso». Se apagan con un toque, ahí y en Ajustes →
+   Privacidad. El del nombre (§6) también sale **prendido** (decisión de CG, 10-12: sirve para ver si alguien está
+   vulnerando o alterando el uso de la app). La encuesta no reemplaza el sí de cada
    persona. El canal de avisos no necesita permiso, porque la app solo *lee*.
 3. **Datos personales, solo con su propio sí.** De entrada no se manda nombre, correo, cuenta, canciones, búsquedas
    ni ubicación: la app se identifica con un número al azar de instalación, que la persona puede borrar. El nombre
@@ -123,12 +127,12 @@ uno nuevo.
 
 CG quiere ver quién usa la app, quién está en línea y cómo la usa, con el nombre que cada persona escribió.
 
-**Se puede, con una condición.** El nombre y la actividad de una persona son datos personales (Ley 1581). Entran al
-registro solo si esa persona dice que sí, con un interruptor propio, apagado de entrada.
+**Se puede, con una condición.** El nombre y la actividad de una persona son datos personales (Ley 1581). Van con un
+interruptor propio que sale **prendido de entrada** (decisión de CG, 10-12) y se apaga con un toque.
 
 **En la app.** La pantalla de permiso trae un tercer interruptor: «Aparecer con mi nombre en el registro de CG LABS».
-- Debajo va el nombre que la persona ya escribió (el apodo del Aguinaldo, o el nombre de Bandas o del
-  prerregistro). Lo puede cambiar.
+- **Decisión de CG (10-12):** quien se inscribió en el Aguinaldo aparece con su **apodo** (no con su nombre), sin
+  preguntarle. A quien nunca participó, la pantalla de permiso le pregunta el nombre.
 - Sin ese sí, la persona sale como «Anónimo · 4F2A» si prendió Estadísticas, y si no, no sale.
 - **Menores de edad:** el nombre de un menor requiere la autorización de su representante. En la primera versión,
   quien diga ser menor sale anónimo.
@@ -220,6 +224,8 @@ El orden pone primero los avisos: son lo más útil y no necesitan cambiar la po
 salir solos como una **2.1.3** si CG quiere el canal antes.
 
 ## 10. Lo que tiene que decidir CG
+
+**Decidido por CG el 10-12:** los tres interruptores (fallas, estadísticas y nombre) salen **prendidos** de entrada. Todo va en la 2.2.0 (no hay 2.1.3): avisos, fallas, estadísticas, registro en línea y, nuevo, la optimización completa de la app. El canal de avisos ya se probó en el emulador (la tarjeta sale en Inicio).
 
 1. **¿Las cuatro funciones juntas en la 2.2.0**, o primero el canal de avisos solo, en una 2.1.3, y después fallas,
    estadísticas y registro? *Recomendación: avisos primero (2.1.3), porque no toca la política y sirve ya.*

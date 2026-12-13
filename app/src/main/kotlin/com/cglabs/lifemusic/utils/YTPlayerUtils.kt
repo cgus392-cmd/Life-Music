@@ -28,7 +28,9 @@ import com.cglabs.lifemusic.utils.reportException
 import com.cglabs.lifemusic.constants.AudioQuality
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import com.cglabs.lifemusic.utils.cipher.CipherDeobfuscator
@@ -61,6 +63,18 @@ object YTPlayerUtils {
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
+        .build()
+
+    /**
+     * Para la prueba de la direccion (un HEAD de un byte): esperas cortas. Si no
+     * contesta a tiempo se acepta igual y se deja intentar al reproductor (ver
+     * [validateStatus]), asi que esperar 20 s solo retrasaba el sonido con red lenta.
+     * Comparte las conexiones con [httpClient].
+     */
+    private val clienteDePrueba = httpClient.newBuilder()
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(6, TimeUnit.SECONDS)
         .build()
 
     private val poTokenGenerator = PoTokenGenerator()
@@ -274,6 +288,16 @@ object YTPlayerUtils {
             ),
         )
 
+        // Camino rapido: VISIONOS primero, WEB_REMIX en paralelo (ver caminoRapido).
+        // 2.2.0: va ANTES de la firma (sts). VISIONOS trae direcciones directas, sin cifrar,
+        // asi que no la necesita; y la primera firma de cada apertura baja el reproductor JS
+        // de YouTube (medido con red lenta en el emulador: 7,6 s antes de pedir la cancion).
+        // Si ya se conoce, se manda igual que antes.
+        if (!isUploadedTrack) {
+            caminoRapido(videoId, playlistId, audioQuality, connectivityManager, preferirAac, stsConocido, fx)
+                ?.let { return@runCatching it }
+        }
+
         // Get signature timestamp (same as before for normal content)
         val signatureTimestamp = getSignatureTimestampOrNull(videoId)
         Timber.tag(logTag).d("Signature timestamp: ${signatureTimestamp.timestamp}")
@@ -281,12 +305,6 @@ object YTPlayerUtils {
             fx, "resolve.sts",
             Fix403.kv("sts" to signatureTimestamp.timestamp, "source" to "NewPipeExtractor"),
         )
-
-        // Camino rapido: VISIONOS primero, WEB_REMIX en paralelo (ver caminoRapido).
-        if (!isUploadedTrack) {
-            caminoRapido(videoId, playlistId, audioQuality, connectivityManager, preferirAac, signatureTimestamp.timestamp, fx)
-                ?.let { return@runCatching it }
-        }
 
         // Generate PoToken
         var poToken: PoTokenResult? = null
@@ -799,6 +817,17 @@ object YTPlayerUtils {
     /** Cuanto se espera, como mucho, a que llegue WEB_REMIX una vez que VISIONOS ya dio el audio. */
     private const val ESPERA_METADATOS_MS = 800L
 
+    /**
+     * Pedido con relevo (2.2.0, optimizacion). Si VISIONOS no contesta en este tiempo,
+     * sale un segundo pedido igual en paralelo y gana el primero que llegue. Con red
+     * lenta, un pedido pegado esperaba antes los 60 s del cliente, tres veces
+     * (withRetry): mas de un minuto sin sonido.
+     */
+    private const val ESPERA_RELEVO_MS = 2_500L
+
+    /** Tope de todo el pedido con relevo; pasado esto se sigue por el camino completo. */
+    private const val TOPE_PEDIDO_MS = 12_000L
+
     /** Topes de bitrate (bit/s, el `bitrate` que anuncia YouTube, que es el pico). 250 anda por 70-90k; 249 por 50-65k. */
     private const val TOPE_NORMAL = 110_000
     private const val TOPE_BAJA = 72_000
@@ -881,6 +910,31 @@ object YTPlayerUtils {
      * cosa rara: estado distinto de OK, pista privada, sin formato, sin direccion
      * directa o prueba fallida.
      */
+    /**
+     * Hace [pedir]; si en [ESPERA_RELEVO_MS] no contesto, lanza un segundo pedido igual
+     * y se queda con la primera respuesta que llegue (la otra se cancela). Si el primero
+     * falla rapido (null), no se repite: eso no es red lenta, es otra cosa, y lo resuelve
+     * el camino completo. Todo con tope [TOPE_PEDIDO_MS].
+     */
+    private suspend fun <T : Any> conRelevo(fx: String, pedir: suspend () -> T?): T? =
+        withTimeoutOrNull(TOPE_PEDIDO_MS) {
+            coroutineScope {
+                val primero = async(Dispatchers.IO) { runCatching { pedir() }.getOrNull() }
+                val rapido = withTimeoutOrNull(ESPERA_RELEVO_MS) { primero.await() }
+                if (rapido != null || primero.isCompleted) return@coroutineScope rapido
+
+                Fix403.i(fx, "rapido.relevo", Fix403.kv("esperaMs" to ESPERA_RELEVO_MS))
+                val segundo = async(Dispatchers.IO) { runCatching { pedir() }.getOrNull() }
+                val ganador = select<T?> {
+                    primero.onAwait { it }
+                    segundo.onAwait { it }
+                } ?: awaitAll(primero, segundo).firstOrNull { it != null }
+                primero.cancel()
+                segundo.cancel()
+                ganador
+            }
+        }
+
     private suspend fun caminoRapido(
         videoId: String,
         playlistId: String?,
@@ -900,7 +954,7 @@ object YTPlayerUtils {
         }
 
         val respuesta = Fix403.timed(fx, "rapido.visionos") {
-            YouTube.player(videoId, playlistId, VISIONOS, sts, null).getOrNull()
+            conRelevo(fx) { YouTube.player(videoId, playlistId, VISIONOS, sts, null).getOrNull() }
         } ?: return@coroutineScope abandonar("sinRespuesta")
         if (respuesta.playabilityStatus.status != "OK") return@coroutineScope abandonar("estado=${respuesta.playabilityStatus.status}")
         if (respuesta.videoDetails?.musicVideoType == "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK") return@coroutineScope abandonar("privada")
@@ -1030,7 +1084,7 @@ object YTPlayerUtils {
                 requestBuilder.addHeader("Cookie", cookie)
             }
 
-            val response = httpClient.newCall(requestBuilder.build()).execute()
+            val response = clienteDePrueba.newCall(requestBuilder.build()).execute()
             response.close()
             val code = response.code
             val accepted = response.isSuccessful || code == 405
@@ -1059,11 +1113,16 @@ object YTPlayerUtils {
         val isAgeRestricted: Boolean
     )
 
+    /** La ultima firma conseguida (2.2.0): el camino rapido la usa si ya esta, sin esperarla. */
+    @Volatile
+    private var stsConocido: Int? = null
+
     private fun getSignatureTimestampOrNull(videoId: String): SignatureTimestampResult {
         Timber.tag(logTag).d("Getting signature timestamp for videoId: $videoId")
         val result = NewPipeExtractor.getSignatureTimestamp(videoId)
         return result.fold(
             onSuccess = { timestamp ->
+                stsConocido = timestamp
                 Timber.tag(logTag).d("Signature timestamp obtained: $timestamp")
                 SignatureTimestampResult(timestamp, isAgeRestricted = false)
             },

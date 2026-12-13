@@ -1179,6 +1179,30 @@ val AguinaldoNuevoKey = booleanPreferencesKey("aguinaldoNuevo")
 val AguinaldoInvitacionKey = stringPreferencesKey("aguinaldoInvitacion")
 val AguinaldoUltimoEnvioKey = longPreferencesKey("aguinaldoUltimoEnvio")
 
+// 2.2.0 · Canal de avisos (ficha docs/versiones/2.2.0/ficha-tecnica.md §3): la app solo lee, no manda nada de nadie.
+/** El ultimo paquete que dio el servidor (avisos vigentes y textos remotos), tal cual, para mostrarlo sin red. */
+val AvisosPaqueteKey = stringPreferencesKey("avisosPaquete")
+val AvisosUltimaLecturaKey = longPreferencesKey("avisosUltimaLectura")
+/** Avisos cerrados con la X, como «id|hasta»: no vuelven, y se olvidan cuando el aviso vence. */
+val AvisosCerradosKey = stringSetPreferencesKey("avisosCerrados")
+/** Avisos ya notificados o ya vistos en Inicio, como «id|hasta»: una sola notificacion por aviso. */
+val AvisosNotificadosKey = stringSetPreferencesKey("avisosNotificados")
+
+// 2.2.0 · Datos de la app (ficha docs/versiones/2.2.0/ficha-tecnica.md §2, §4–§6): fallas, estadisticas y registro.
+/** Numero al azar de esta instalacion (UUID). No es la cuenta ni el telefono; «Borrar mis datos» lo cambia. */
+val InstalacionIdKey = stringPreferencesKey("instalacionId")
+/** Version de la pantalla de permiso que la persona ya vio (0 = nunca). Hasta verla, la app no manda nada. */
+val PermisoDatosVersionKey = intPreferencesKey("permisoDatosVersion")
+val PermisoDatosEnKey = longPreferencesKey("permisoDatosEn")
+/** Los tres interruptores. Prendidos de entrada (decision de CG, 10-12); se apagan con un toque. */
+val PermisoFallasKey = booleanPreferencesKey("permisoFallas")
+val PermisoEstadisticasKey = booleanPreferencesKey("permisoEstadisticas")
+val PermisoNombreKey = booleanPreferencesKey("permisoNombre")
+/** El nombre con que la persona aparece en el registro (de entrada, el apodo del Aguinaldo o el nombre de Bandas). */
+val NombreRegistroKey = stringPreferencesKey("nombreRegistro")
+/** Los totales del dia para la señal de vida (minutos, partes usadas), en JSON, para no perderlos al cerrar la app. */
+val UsoDelDiaKey = stringPreferencesKey("usoDelDia")
+
 /** El estilo de Nova: «calida» (de fabrica), «energica», «breve» o «curiosa». */
 val NovaEstiloKey = stringPreferencesKey("novaEstilo")
 

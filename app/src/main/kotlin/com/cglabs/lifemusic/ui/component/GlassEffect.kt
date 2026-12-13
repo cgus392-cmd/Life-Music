@@ -6,11 +6,16 @@
 package com.cglabs.lifemusic.ui.component
 
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -147,8 +152,18 @@ fun Modifier.liquidGlass(
     shape: CornerBasedShape = RoundedCornerShape(0.dp),
     applyEdgeEffects: Boolean = true,
     blurRadiusDp: Float = config.blurRadius,
+    /**
+     * 2.2.0 · El fondo de detras ya es borroso (Gota): en el nivel ligero el tinte se deja como viene, sin
+     * cubrir mas, porque ahi el desenfoque no aporta nada.
+     */
+    fondoSuave: Boolean = false,
 ): Modifier {
     if (!isGlassSupported()) return this
+    // 2.2.0 · Optimizacion: el cristal se dosifica segun el telefono (ver NivelTelefono). Lo mas caro es la
+    // lente (un shader AGSL en cada cuadro) y luego el desenfoque; las dos cosas sobre lo que hay detras.
+    val nivel by MedidaTelefono.nivel.collectAsState()
+    if (nivel == NivelTelefono.LIGERO) return cristalLigero(config, shape, applyEdgeEffects, fondoSuave)
+    val conLente = nivel == NivelTelefono.COMPLETO
     val backdrop = LocalAppBackdrop.current
     val density = LocalDensity.current
     val resolutionScale = glassResolutionScale(blurRadiusDp)
@@ -178,7 +193,7 @@ fun Modifier.liquidGlass(
             if (blurPx > 0f) {
                 blur(blurPx)
             }
-            if (applyEdgeEffects &&
+            if (applyEdgeEffects && conLente &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 (lensHeightPx > 0f || lensAmountPx > 0f)
             ) {
@@ -202,4 +217,38 @@ fun Modifier.liquidGlass(
         },
         backdropScale = resolutionScale,
     )
+}
+
+/**
+ * Cuanto cubre el tinte en el nivel ligero: sin desenfoque, lo de detras se ve nitido y hay que tapar mas.
+ * Con 0,74 (probado en el emulador el 10-12) el texto de las tarjetas de detras se leia encima de «Inicio».
+ */
+private const val OPACIDAD_LIGERO = 0.88f
+
+/**
+ * El cristal del nivel ligero: no graba ni procesa lo de detras (nada de desenfoque, lente ni sombra
+ * difuminada). Queda el mismo tinte, mas cubierto para que el texto se lea, y un borde fino de luz que
+ * hace las veces del brillo del cristal. Cuesta lo mismo que un fondo normal.
+ */
+@Composable
+private fun Modifier.cristalLigero(
+    config: GlassEffectConfig,
+    shape: CornerBasedShape,
+    applyEdgeEffects: Boolean,
+    fondoSuave: Boolean,
+): Modifier {
+    val claro = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val tinte = when {
+        config.surfaceTintColor.isSpecified -> config.surfaceTintColor
+        claro -> Color(0xFFFAFAFA)
+        else -> Color(0xFF121212)
+    }
+    val cubierto = if (fondoSuave) config.surfaceOpacity else maxOf(config.surfaceOpacity, OPACIDAD_LIGERO)
+    val conTinte = clip(shape).background(tinte.copy(alpha = cubierto), shape)
+    return if (applyEdgeEffects) {
+        // El brillo del borde: luz blanca en oscuro; en claro, una linea apenas marcada para que no se pierda.
+        conTinte.border(0.75.dp, if (claro) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.22f), shape)
+    } else {
+        conTinte
+    }
 }

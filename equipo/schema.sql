@@ -158,6 +158,26 @@ create table if not exists recorrido (
   primary key (persona_id, parada)
 );
 
+-- Premios del Aguinaldo (11-12): el link de cada ganador y sus datos de entrega, cifrados (migraciones/2026-12-11-premios.sql).
+create table if not exists premios (
+  id text primary key,
+  puesto integer not null unique,
+  participante_id text not null,
+  apodo text not null,
+  luces integer not null,
+  premio text not null,
+  tipo text not null,
+  token_hash text not null unique,
+  cifrado text,
+  finales text,
+  estado text not null default 'esperando',
+  motivo text,
+  creado_en integer not null,
+  enviado_en integer,
+  entregado_en integer,
+  borrar_en integer
+);
+
 create table if not exists config (
   clave text primary key,
   valor text not null

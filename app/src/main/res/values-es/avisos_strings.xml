@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.2.0 · Canal de avisos (docs/versiones/2.2.0/ficha-tecnica.md §3). -->
+<resources>
+    <string name="avisos_canal">Avisos de Life Music</string>
+    <string name="avisos_canal_descripcion">Novedades, eventos y mensajes del concurso, del equipo de Life Music</string>
+    <string name="avisos_cerrar">Cerrar aviso</string>
+    <string name="avisos_tipo_novedad">Novedad</string>
+    <string name="avisos_tipo_evento">Evento</string>
+    <string name="avisos_tipo_concurso">Concurso</string>
+    <string name="avisos_tipo_actualizacion">Actualización</string>
+</resources>

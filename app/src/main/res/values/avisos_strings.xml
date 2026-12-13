@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.2.0 · Canal de avisos (docs/versiones/2.2.0/ficha-tecnica.md §3). El aviso mismo llega en el idioma en que CG lo escribe. -->
+<resources>
+    <string name="avisos_canal">Life Music announcements</string>
+    <string name="avisos_canal_descripcion">News, events and contest messages from the Life Music team</string>
+    <string name="avisos_cerrar">Close announcement</string>
+    <string name="avisos_tipo_novedad">News</string>
+    <string name="avisos_tipo_evento">Event</string>
+    <string name="avisos_tipo_concurso">Contest</string>
+    <string name="avisos_tipo_actualizacion">Update</string>
+</resources>

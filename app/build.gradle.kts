@@ -38,8 +38,8 @@ android {
         // dia: Android no permite instalar un versionCode menor que el ya
         // instalado, asi que un 152 publicado como primera version dejaria sin
         // camino a cualquier version posterior que empezara a contar desde 1.
-        versionCode = 37
-        versionName = "2.1.2"
+        versionCode = 42
+        versionName = "2.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -82,6 +82,10 @@ android {
 
         // Life Music for Car (variante «car») lo pone a true.
         buildConfigField("Boolean", "ES_CARRO", "false")
+
+        // 2.2.0 · Canal de avisos: el paquete publico (cache de 5 min en el borde). Solo una compilacion debug puede
+        // apuntar a otro lado (-PAVISOS_URL=http://10.0.2.2:8787/equipo/api/app/avisos, el servidor local).
+        buildConfigField("String", "AVISOS_URL", "\"https://lifemusic.app/equipo/api/app/avisos\"")
     }
 
 
@@ -123,11 +127,15 @@ android {
             buildConfigField("Boolean", "CAST_AVAILABLE", "true")
         }
 
+        // 2.2.0 (13-12): se publican solo dos APK, :app:assembleArm64FossRelease
+        // y :app:assembleUniversalFossRelease. No se arman armeabi, x86 ni x86_64.
+        // Esos sabores se quedan porque el carro usa armeabi y x86.
         create("universal") {
             dimension = "abi"
             buildConfigField("String", "ARCHITECTURE", "\"universal\"")
             // 2.0.2: solo los teléfonos (ARM). Las librerías x86 eran ~46 MB que solo usan los
-            // emuladores; los x86 tienen su propio sabor abajo.
+            // emuladores; los x86 tienen su propio sabor abajo. El universal sigue
+            // llevando arm64-v8a y armeabi-v7a en un solo archivo.
             ndk { abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a")) }
         }
         create("arm64") {
@@ -216,6 +224,7 @@ android {
             isDebuggable = true
             signingConfig = signingConfigs.getByName("debug")
             buildConfigField("String", "ARCHITECTURE", "\"debug\"")
+            project.findProperty("AVISOS_URL")?.toString()?.let { buildConfigField("String", "AVISOS_URL", "\"$it\"") }
         }
     }
 
