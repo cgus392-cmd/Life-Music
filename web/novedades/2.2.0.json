@@ -1,0 +1,88 @@
+{
+ "version": "2.2.0",
+ "imagen": "https://lifemusic.pages.dev/novedades/2.2.0.webp",
+ "es": {
+  "resumen": "Avisos desde la Sala, una app más ligera y la búsqueda arreglada. Fallas, estadísticas y tu nombre van con tres interruptores prendidos: se apagan en Ajustes → Privacidad. Cloudflare solo guarda, y el nombre lo ve solo CG.",
+  "funciones": [
+   {
+    "icono": "star",
+    "titulo": "Avisos desde la Sala",
+    "texto": "CG publica un aviso en la Sala y te sale una tarjeta arriba en Inicio. Si la app está cerrada, también una notificación, en un canal que puedes silenciar. La app solo lee el aviso: para eso no hace falta permiso."
+   },
+   {
+    "icono": "tune",
+    "titulo": "Si se cierra, CG se entera",
+    "texto": "El interruptor «Enviar fallas solas» viene prendido. Si la app se cierra sola, llega qué pasó y en qué teléfono, sin tu cuenta ni tu música. Se apaga en Ajustes → Privacidad. Esas fallas se borran a los 90 días."
+   },
+   {
+    "icono": "graphic_eq",
+    "titulo": "Estadísticas de uso",
+    "texto": "El interruptor «Estadísticas de uso» viene prendido. Cuenta cuánto se usa la app y qué partes. Nunca tus canciones, tus búsquedas ni dónde estás. Se apaga en Ajustes → Privacidad y esos días se borran a los 90 días."
+   },
+   {
+    "icono": "link",
+    "titulo": "Aparecer con mi nombre",
+    "texto": "El interruptor viene prendido. Si lo dejas, en el registro de CG LABS apareces con ese nombre. Quien estuvo en el Aguinaldo aparece con su apodo. Si dices ser menor, sales como anónimo. El nombre lo ve solo CG. Si el teléfono no abre la app en 12 meses, se borra el registro. En Privacidad puedes cambiar el nombre o borrar tus datos."
+   },
+   {
+    "icono": "speed",
+    "titulo": "Suena antes y pesa menos",
+    "texto": "Con red lenta la canción arranca antes y la siguiente ya trae un tramo de sonido. Si el teléfono va justo, con calor o en ahorro de batería, el cristal se aligera solo."
+   }
+  ],
+  "arreglos": [
+   "La búsqueda se abre al primer toque.",
+   "Las sugerencias ya no desaparecen cuando hay sesión iniciada.",
+   "La canción de estudio sale primero.",
+   "La tarjeta del artista ya no muestra la duración como si fuera el artista.",
+   "El teclado se queda abierto mientras escribes."
+  ]
+ },
+ "en": {
+  "resumen": "Notices from the Sala, a lighter app, and search fixed. Crashes, usage, and your name use three switches that start on: turn them off in Settings → Privacy. Cloudflare only stores the data, and only CG sees the name.",
+  "funciones": [
+   {
+    "icono": "star",
+    "titulo": "Notices from the Sala",
+    "texto": "When CG publishes a notice in the Sala, a card appears at the top of Home. If the app is closed, you also get a notification, on a channel you can silence. The app only reads the notice: that needs no permission."
+   },
+   {
+    "icono": "tune",
+    "titulo": "If it closes, CG hears about it",
+    "texto": "The “Send crashes on their own” switch starts on. If the app closes by itself, CG LABS receives what happened and which phone, without your account or your music. Turn it off in Settings → Privacy. Those crashes are deleted after 90 days."
+   },
+   {
+    "icono": "graphic_eq",
+    "titulo": "Usage statistics",
+    "texto": "The “Usage statistics” switch starts on. It counts how much the app is used and which parts. Never your songs, your searches, or where you are. Turn it off in Settings → Privacy. Those days are deleted after 90 days."
+   },
+   {
+    "icono": "link",
+    "titulo": "Appear with my name",
+    "texto": "The switch starts on. If you leave it on, the CG LABS register shows that name. If you joined the Aguinaldo, your nickname is shown instead. If you say you are a minor, you appear as anonymous. Only CG sees the name. If the phone does not open the app for 12 months, the register row is deleted. In Privacy you can change the name or delete your data."
+   },
+   {
+    "icono": "speed",
+    "titulo": "Starts sooner and weighs less",
+    "texto": "On a slow connection the song starts sooner, and the next one already has a stretch of sound ready. If the phone is struggling, hot, or in battery saver, the glass lightens on its own."
+   }
+  ],
+  "arreglos": [
+   "Search opens on the first tap.",
+   "Suggestions no longer disappear when you are signed in.",
+   "The studio track comes first.",
+   "The artist card no longer shows the duration as if it were the artist.",
+   "The keyboard stays open while you type."
+  ]
+ },
+ "apk": {
+  "lifemusic-arm64.apk": {
+   "bytes": 55401547,
+   "sha256": "ecccf5b5c634a988b79083d19090088974e237a62e9815e48f25e23ed5651384"
+  },
+  "lifemusic.apk": {
+   "bytes": 78698759,
+   "sha256": "32add86d5173b3a8fa0b8cae8f73df026fac4b1031e84115ecaed07814270c5a"
+  }
+ }
+}
