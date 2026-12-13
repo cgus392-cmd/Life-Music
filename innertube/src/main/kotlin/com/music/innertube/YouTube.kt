@@ -64,8 +64,11 @@ import com.music.innertube.pages.SearchResult
 import com.music.innertube.pages.SearchSuggestionPage
 import com.music.innertube.pages.SearchSummary
 import com.music.innertube.pages.SearchSummaryPage
+import com.music.innertube.utils.OrdenDeBusqueda
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -134,34 +137,99 @@ object YouTube {
         dataSyncId = null
     }
 
+    // 2.2.0 · Búsqueda: recorrer todas las secciones válidas de sugerencias (no asumir [0] y [1])
+    // y caer en respaldo limpio sin visitorData si la sesión trae un experimento vacío o incompatible (13-12).
     suspend fun searchSuggestions(query: String): Result<SearchSuggestions> = runCatching {
-        val response = innerTube.getSearchSuggestions(WEB_REMIX, query).body<GetSearchSuggestionsResponse>()
-        SearchSuggestions(
-            queries = response.contents?.getOrNull(0)?.searchSuggestionsSectionRenderer?.contents?.mapNotNull { content ->
-                content.searchSuggestionRenderer?.suggestion?.runs?.joinToString(separator = "") { it.text }
-            }.orEmpty(),
-            recommendedItems = response.contents?.getOrNull(1)?.searchSuggestionsSectionRenderer?.contents?.mapNotNull {
-                it.musicResponsiveListItemRenderer?.let { renderer ->
-                    SearchSuggestionPage.fromMusicResponsiveListItemRenderer(renderer)
-                }
-            }.orEmpty()
+        val primario = runCatching { fetchSearchSuggestions(query, includeVisitorId = true) }.getOrNull()
+        if (primario != null && (primario.queries.isNotEmpty() || primario.recommendedItems.isNotEmpty())) {
+            primario
+        } else if (innerTube.visitorData != null) {
+            fetchSearchSuggestions(query, includeVisitorId = false)
+        } else {
+            primario ?: fetchSearchSuggestions(query, includeVisitorId = false)
+        }
+    }
+
+    private suspend fun fetchSearchSuggestions(
+        query: String,
+        includeVisitorId: Boolean,
+    ): SearchSuggestions {
+        val response = innerTube
+            .getSearchSuggestions(WEB_REMIX, query, includeVisitorId = includeVisitorId)
+            .body<GetSearchSuggestionsResponse>()
+        val allItems = response.contents
+            .orEmpty()
+            .mapNotNull { it.searchSuggestionsSectionRenderer }
+            .flatMap { it.contents.orEmpty() }
+        return SearchSuggestions(
+            queries = allItems.mapNotNull { content ->
+                val renderer = content.searchSuggestionRenderer ?: content.historySuggestionRenderer
+                renderer?.suggestion?.runs
+                    ?.joinToString(separator = "") { it.text }
+                    ?.takeIf { it.isNotBlank() }
+            }.distinct(),
+            recommendedItems = OrdenDeBusqueda.ordenarCanciones(
+                query = query,
+                catalogo = allItems.mapNotNull { content ->
+                    content.musicResponsiveListItemRenderer?.let { renderer ->
+                        SearchSuggestionPage.fromMusicResponsiveListItemRenderer(renderer)
+                    }
+                }.distinctBy { it.id },
+            ),
         )
     }
 
+    // 2.2.0 · Búsqueda híbrida y prioridad de estudio (13-12):
+    // Consulta en paralelo el catálogo limpio (que nunca omite la canción buscada por culpa
+    // del algoritmo de gustos de la cuenta) y la sesión del usuario, y ordena con OrdenDeBusqueda
+    // para que la pista de estudio oficial encabece siempre el Top result y las canciones.
     suspend fun searchSummary(query: String): Result<SearchSummaryPage> = runCatching {
-        val response = innerTube.search(WEB_REMIX, query).body<SearchResponse>()
+        if (innerTube.hasActiveBrowseLogin) {
+            coroutineScope {
+                val catalogoDef = async { runCatching { fetchRawSearchSummary(query, setLogin = false) } }
+                val sesionDef = async { runCatching { fetchRawSearchSummary(query, setLogin = true) } }
+                val resCatalogo = catalogoDef.await()
+                val resSesion = sesionDef.await()
+                val catalogo = resCatalogo.getOrNull()
+                val sesion = resSesion.getOrNull()
+                when {
+                    catalogo != null -> OrdenDeBusqueda.ordenarResumen(query, catalogo, sesion)
+                    sesion != null -> OrdenDeBusqueda.ordenarResumen(query, sesion, null)
+                    else -> throw (resCatalogo.exceptionOrNull() ?: resSesion.exceptionOrNull() ?: IllegalStateException("searchSummary failed"))
+                }
+            }
+        } else {
+            val catalogo = fetchRawSearchSummary(query, setLogin = false)
+            OrdenDeBusqueda.ordenarResumen(query, catalogo, null)
+        }
+    }
+
+    private suspend fun fetchRawSearchSummary(
+        query: String,
+        setLogin: Boolean?,
+    ): SearchSummaryPage {
+        val response = innerTube.search(WEB_REMIX, query, setLogin = setLogin).body<SearchResponse>()
         val contents = response.contents?.tabbedSearchResultsRenderer?.tabs?.firstOrNull()
             ?.tabRenderer?.content?.sectionListRenderer?.contents.orEmpty()
 
         val shelfSummaries = contents.mapNotNull { it ->
             if (it.musicCardShelfRenderer != null) {
+                val mainCardItem = SearchSummaryPage.fromMusicCardShelfRenderer(it.musicCardShelfRenderer)
+                val cardFallbackArtists = when (mainCardItem) {
+                    is ArtistItem -> listOf(Artist(name = mainCardItem.title, id = mainCardItem.id))
+                    is AlbumItem -> mainCardItem.artists
+                    is SongItem -> mainCardItem.artists
+                    else -> null
+                }
                 SearchSummary(
                     title = it.musicCardShelfRenderer.header?.musicCardShelfHeaderBasicRenderer?.title?.runs?.firstOrNull()?.text ?: YouTubeConstants.DEFAULT_TOP_RESULT,
-                    items = listOfNotNull(SearchSummaryPage.fromMusicCardShelfRenderer(it.musicCardShelfRenderer))
+                    items = listOfNotNull(mainCardItem)
                         .plus(
                             it.musicCardShelfRenderer.contents
-                                ?.mapNotNull { it.musicResponsiveListItemRenderer }
-                                ?.mapNotNull(SearchSummaryPage.Companion::fromMusicResponsiveListItemRenderer)
+                                ?.mapNotNull { c -> c.musicResponsiveListItemRenderer }
+                                ?.mapNotNull { r ->
+                                    SearchSummaryPage.fromMusicResponsiveListItemRenderer(r, cardFallbackArtists)
+                                }
                                 .orEmpty()
                         )
                         .distinctBy { it.id }
@@ -215,18 +283,64 @@ object YouTube {
             groupedSummaries.add(SearchSummary(title = "Playlists", items = flatPlaylists))
         }
 
-        SearchSummaryPage(
+        return SearchSummaryPage(
             summaries = shelfSummaries + groupedSummaries
         )
     }
 
     suspend fun search(query: String, filter: SearchFilter): Result<SearchResult> = runCatching {
-        val response = innerTube.search(WEB_REMIX, query, filter.value).body<SearchResponse>()
+        val esFiltroCanciones = filter == SearchFilter.FILTER_SONG
+        if (innerTube.hasActiveBrowseLogin) {
+            coroutineScope {
+                val catalogoDef = async { runCatching { fetchRawSearchFilter(query, filter, setLogin = false) } }
+                val sesionDef = async { runCatching { fetchRawSearchFilter(query, filter, setLogin = true) } }
+                val resCatalogo = catalogoDef.await()
+                val resSesion = sesionDef.await()
+                val catalogo = resCatalogo.getOrNull()
+                val sesion = resSesion.getOrNull()
+                when {
+                    catalogo != null -> {
+                        val itemsOrdenados = if (esFiltroCanciones) {
+                            OrdenDeBusqueda.ordenarCanciones(query, catalogo.items, sesion?.items.orEmpty())
+                        } else {
+                            (OrdenDeBusqueda.enriquecerConTokensDeSesion(catalogo.items, sesion?.items.orEmpty()) +
+                                sesion?.items.orEmpty()).distinctBy { it.id }
+                        }
+                        SearchResult(items = itemsOrdenados, continuation = catalogo.continuation)
+                    }
+                    sesion != null -> {
+                        val items = if (esFiltroCanciones) {
+                            OrdenDeBusqueda.ordenarCanciones(query, sesion.items)
+                        } else {
+                            sesion.items
+                        }
+                        SearchResult(items = items, continuation = sesion.continuation)
+                    }
+                    else -> throw (resCatalogo.exceptionOrNull() ?: resSesion.exceptionOrNull() ?: IllegalStateException("search failed"))
+                }
+            }
+        } else {
+            val catalogo = fetchRawSearchFilter(query, filter, setLogin = false)
+            val items = if (esFiltroCanciones) {
+                OrdenDeBusqueda.ordenarCanciones(query, catalogo.items)
+            } else {
+                catalogo.items
+            }
+            SearchResult(items = items, continuation = catalogo.continuation)
+        }
+    }
+
+    private suspend fun fetchRawSearchFilter(
+        query: String,
+        filter: SearchFilter,
+        setLogin: Boolean?,
+    ): SearchResult {
+        val response = innerTube.search(WEB_REMIX, query, filter.value, setLogin = setLogin).body<SearchResponse>()
         val musicShelfRenderer = response.contents?.tabbedSearchResultsRenderer?.tabs?.firstOrNull()
             ?.tabRenderer?.content?.sectionListRenderer?.contents
             ?.mapNotNull { it.musicShelfRenderer }
             ?.firstOrNull()
-        SearchResult(
+        return SearchResult(
             items = musicShelfRenderer?.contents?.getItems()?.mapNotNull {
                 SearchPage.toYTItem(it)
             }.orEmpty(),
@@ -235,7 +349,7 @@ object YouTube {
     }
 
     suspend fun searchContinuation(continuation: String): Result<SearchResult> = runCatching {
-        val response = innerTube.search(WEB_REMIX, continuation = continuation).body<SearchResponse>()
+        val response = innerTube.search(WEB_REMIX, continuation = continuation, setLogin = false).body<SearchResponse>()
         val items = response.continuationContents?.musicShelfContinuation?.contents
             ?.mapNotNull {
                 SearchPage.toYTItem(it.musicResponsiveListItemRenderer)

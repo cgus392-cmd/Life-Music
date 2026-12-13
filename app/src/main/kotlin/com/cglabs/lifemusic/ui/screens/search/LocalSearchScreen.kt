@@ -30,10 +30,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -89,12 +93,16 @@ fun LocalSearchScreen(
 
     val lazyListState = rememberLazyListState()
 
-    LaunchedEffect(Unit) {
-        snapshotFlow { lazyListState.firstVisibleItemScrollOffset }
-            .drop(1)
-            .collect {
-                keyboardController?.hide()
+    // 2.2.0 · Búsqueda local: ocultar teclado solo con arrastre del dedo, no al repintar la lista (13-12).
+    val ocultarTecladoConDedo = remember(keyboardController) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && kotlin.math.abs(available.y) > 4f) {
+                    keyboardController?.hide()
+                }
+                return Offset.Zero
             }
+        }
     }
 
     LaunchedEffect(query) {
@@ -111,6 +119,7 @@ fun LocalSearchScreen(
             .asPaddingValues(),
         modifier = Modifier
             .fillMaxSize()
+            .nestedScroll(ocultarTecladoConDedo)
             .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.background)
             .let { base ->
                 if (isLandscape) {

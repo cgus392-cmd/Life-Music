@@ -207,7 +207,10 @@ data class SearchSummaryPage(
             }
         }
 
-        fun fromMusicResponsiveListItemRenderer(renderer: MusicResponsiveListItemRenderer): YTItem? {
+        fun fromMusicResponsiveListItemRenderer(
+            renderer: MusicResponsiveListItemRenderer,
+            fallbackArtists: List<Artist>? = null,
+        ): YTItem? {
             val secondaryLine =
                 renderer.flexColumns
                     .getOrNull(1)
@@ -230,6 +233,51 @@ data class SearchSummaryPage(
                     // Extract library tokens using the new method that properly handles multiple toggle items
                     val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
 
+                    // 2.2.0 · Búsqueda: separar primero la duración al final de secondaryLine para que nunca
+                    // se tome como nombre de artista («3:49 • 3:49»), y usar el artista dueño de la tarjeta
+                    // cuando las canciones de la tarjeta solo traen «Canción • 3:27» (13-12).
+                    val durationSeconds = secondaryLine.lastOrNull()?.firstOrNull()?.text?.parseTime()
+                    val secondaryWithoutDuration =
+                        if (durationSeconds != null && secondaryLine.lastOrNull()?.size == 1) {
+                            secondaryLine.dropLast(1)
+                        } else {
+                            secondaryLine
+                        }
+                    val firstGroup = secondaryWithoutDuration.firstOrNull()
+                    val firstHasArtistSignal =
+                        firstGroup?.firstOrNull()?.navigationEndpoint != null ||
+                            firstGroup?.any { it.navigationEndpoint?.browseEndpoint != null } == true ||
+                            firstGroup?.firstOrNull()?.text?.any { it == '&' || it == ',' } == true
+                    val metaGroups = when {
+                        secondaryWithoutDuration.isEmpty() -> emptyList()
+                        firstHasArtistSignal -> secondaryWithoutDuration
+                        secondaryWithoutDuration.size >= 2 -> secondaryWithoutDuration.drop(1)
+                        !fallbackArtists.isNullOrEmpty() -> emptyList()
+                        else -> secondaryWithoutDuration
+                    }
+                    val parsedArtists = metaGroups.firstOrNull()?.oddElements()
+                        ?.filter { it.text.parseTime() == null }
+                        ?.map {
+                            Artist(
+                                name = it.text,
+                                id = it.navigationEndpoint?.browseEndpoint?.browseId
+                            )
+                        }
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: fallbackArtists
+                        ?: return null
+                    val albumCandidateGroups =
+                        (if (metaGroups.isNotEmpty()) metaGroups.drop(1) else emptyList()) + thirdLine
+                    val parsedAlbum = albumCandidateGroups
+                        .firstNotNullOfOrNull { group ->
+                            group.firstOrNull()?.takeIf { it.navigationEndpoint?.browseEndpoint != null }
+                        }?.let {
+                            Album(
+                                name = it.text,
+                                id = it.navigationEndpoint?.browseEndpoint?.browseId!!
+                            )
+                        }
+
                     SongItem(
                         id = renderer.playlistItemData?.videoId ?: renderer.navigationEndpoint?.watchEndpoint?.videoId
                         ?: renderer.overlay?.musicItemThumbnailOverlayRenderer
@@ -248,24 +296,9 @@ data class SearchSummaryPage(
                                 ?.runs
                                 ?.firstOrNull()
                                 ?.text ?: return null,
-                        artists = listRun.getOrNull(0)?.oddElements()?.map {
-                            Artist(
-                                name = it.text,
-                                id = it.navigationEndpoint?.browseEndpoint?.browseId
-                            )
-                        } ?: return null,
-                        album = listRun.getOrNull(1)?.firstOrNull()?.takeIf { it.navigationEndpoint?.browseEndpoint != null }?.let {
-                            Album(
-                                name = it.text,
-                                id = it.navigationEndpoint?.browseEndpoint?.browseId!!
-                            )
-                        },
-                        duration =
-                            secondaryLine
-                                .lastOrNull()
-                                ?.firstOrNull()
-                                ?.text
-                                ?.parseTime(),
+                        artists = parsedArtists,
+                        album = parsedAlbum,
+                        duration = durationSeconds,
                         musicVideoType = renderer.musicVideoType,
                         thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
                         explicit =

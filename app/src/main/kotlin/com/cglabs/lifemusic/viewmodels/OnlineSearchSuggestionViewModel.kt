@@ -53,7 +53,16 @@ constructor(
                         val parsedUrl = YouTubeUrlParser.parse(query)
                         val parsedItem = if (parsedUrl != null) fetchParsedUrlItem(parsedUrl) else null
                         
-                        val result = if (parsedUrl != null) null else YouTube.searchSuggestions(query).getOrNull()
+                        val result = if (parsedUrl != null) null else YouTube.searchSuggestions(query)
+                            .onFailure { e ->
+                                // 2.2.0 · Búsqueda: registrar fallos de sugerencias sin escribir lo buscado (13-12).
+                                android.util.Log.e(
+                                    "LifeMusicBusqueda",
+                                    "searchSuggestions fallo: ${e.javaClass.name}: ${e.message}",
+                                    e
+                                )
+                            }
+                            .getOrNull()
                         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
                         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
 

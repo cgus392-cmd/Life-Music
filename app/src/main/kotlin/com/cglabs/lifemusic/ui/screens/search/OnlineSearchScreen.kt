@@ -32,14 +32,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -107,22 +111,33 @@ fun OnlineSearchScreen(
 
     val lazyListState = rememberLazyListState()
 
-    LaunchedEffect(Unit) {
-        snapshotFlow { lazyListState.firstVisibleItemScrollOffset }
-            .drop(1)
-            .collect {
-                keyboardController?.hide()
+    // 2.2.0 · Búsqueda: ocultar el teclado SOLO cuando la persona arrastra la lista con el dedo
+    // (UserInput), nunca cuando llegan resultados nuevos o Compose reacomoda la lista arriba (13-12).
+    val ocultarTecladoConDedo = remember(keyboardController) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && kotlin.math.abs(available.y) > 4f) {
+                    keyboardController?.hide()
+                }
+                return Offset.Zero
             }
+        }
     }
 
+    // Mantener «Mejor resultado» visible arriba cuando llegan los nuevos resultados sin cerrar el teclado.
+    LaunchedEffect(viewState.items.firstOrNull()?.id) {
+        if (viewState.items.isNotEmpty() && !lazyListState.isScrollInProgress) {
+            lazyListState.scrollToItem(0)
+        }
+    }
+
+    // 2.2.0 · Búsqueda: arreglo de debounce de Echo (c1791280), sin snapshotFlow innecesario (13-12).
     LaunchedEffect(query) {
-        snapshotFlow { query }.collectLatest {
-            if (YouTubeUrlParser.isYouTubeUrl(it)) {
-                viewModel.query.value = it
-            } else {
-                kotlinx.coroutines.delay(300L)
-                viewModel.query.value = it
-            }
+        if (YouTubeUrlParser.isYouTubeUrl(query)) {
+            viewModel.query.value = query
+        } else {
+            kotlinx.coroutines.delay(300L)
+            viewModel.query.value = query
         }
     }
 
@@ -131,83 +146,11 @@ fun OnlineSearchScreen(
         contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom).asPaddingValues(),
         modifier = Modifier
             .fillMaxSize()
+            .nestedScroll(ocultarTecladoConDedo)
             .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.background)
     ) {
-        if (viewState.history.isNotEmpty()) {
-            item(key = "history_header") {
-                Text(
-                    text = stringResource(R.string.search_history),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp).animateItem()
-                )
-            }
-        }
-
-        itemsIndexed(viewState.history, key = { _, it -> "history_${it.query}" }) { index, history ->
-            SuggestionItem(
-                query = history.query,
-                online = false,
-                shape = getGroupedShape(index, viewState.history.size),
-                onClick = {
-                    onSearch(history.query)
-                    onDismiss()
-                },
-                onDelete = {
-                    database.query {
-                        delete(history)
-                    }
-                },
-                onFillTextField = {
-                    onQueryChange(TextFieldValue(history.query, TextRange(history.query.length)))
-                },
-                modifier = Modifier.animateItem(),
-                pureBlack = pureBlack
-            )
-        }
-
-        if (viewState.history.isNotEmpty() && viewState.suggestions.isNotEmpty()) {
-            item(key = "history_suggestion_spacer") {
-                Spacer(modifier = Modifier.height(16.dp).animateItem())
-            }
-        }
-
-        if (viewState.suggestions.isNotEmpty()) {
-            item(key = "suggestions_header") {
-                Text(
-                    text = stringResource(R.string.suggestions),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp).animateItem()
-                )
-            }
-        }
-
-        itemsIndexed(viewState.suggestions, key = { _, it -> "suggestion_$it" }) { index, query ->
-            SuggestionItem(
-                query = query,
-                online = true,
-                shape = getGroupedShape(index, viewState.suggestions.size),
-                onClick = {
-                    onSearch(query)
-                    onDismiss()
-                },
-                onFillTextField = {
-                    onQueryChange(TextFieldValue(query, TextRange(query.length)))
-                },
-                modifier = Modifier.animateItem(),
-                pureBlack = pureBlack
-            )
-        }
-
-        if (viewState.suggestions.isNotEmpty()) {
-            item(key = "suggestions_bottom_spacer") {
-                Spacer(modifier = Modifier.height(16.dp).animateItem())
-            }
-        }
-
+        // 2.2.0 · Búsqueda: «Mejor resultado» arriba del todo al escribir para que quede visible
+        // sobre el teclado y a un toque de sonar; debajo van «Sugerencias» e «Historial» (pedido de CG, 13-12).
         if (viewState.items.isNotEmpty()) {
             item(key = "search_divider") {
                 Text(
@@ -215,11 +158,8 @@ fun OnlineSearchScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp).animateItem()
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp).animateItem()
                 )
-            }
-            item(key = "search_divider_spacer") {
-                Spacer(modifier = Modifier.height(8.dp))
             }
         }
 
@@ -349,6 +289,95 @@ fun OnlineSearchScreen(
                     .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
                     .animateItem()
             )
+        }
+
+        if (viewState.items.isNotEmpty() && (viewState.suggestions.isNotEmpty() || viewState.history.isNotEmpty())) {
+            item(key = "items_bottom_spacer") {
+                Spacer(modifier = Modifier.height(16.dp).animateItem())
+            }
+        }
+
+        if (viewState.suggestions.isNotEmpty()) {
+            item(key = "suggestions_header") {
+                Text(
+                    text = stringResource(R.string.suggestions),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        top = if (viewState.items.isEmpty()) 16.dp else 8.dp,
+                        bottom = 8.dp
+                    ).animateItem()
+                )
+            }
+        }
+
+        itemsIndexed(viewState.suggestions, key = { _, it -> "suggestion_$it" }) { index, query ->
+            SuggestionItem(
+                query = query,
+                online = true,
+                shape = getGroupedShape(index, viewState.suggestions.size),
+                onClick = {
+                    onSearch(query)
+                    onDismiss()
+                },
+                onFillTextField = {
+                    onQueryChange(TextFieldValue(query, TextRange(query.length)))
+                },
+                modifier = Modifier.animateItem(),
+                pureBlack = pureBlack
+            )
+        }
+
+        if (viewState.suggestions.isNotEmpty() && viewState.history.isNotEmpty()) {
+            item(key = "suggestions_history_spacer") {
+                Spacer(modifier = Modifier.height(16.dp).animateItem())
+            }
+        }
+
+        if (viewState.history.isNotEmpty()) {
+            item(key = "history_header") {
+                Text(
+                    text = stringResource(R.string.search_history),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        top = if (viewState.items.isEmpty() && viewState.suggestions.isEmpty()) 16.dp else 8.dp,
+                        bottom = 8.dp
+                    ).animateItem()
+                )
+            }
+        }
+
+        itemsIndexed(viewState.history, key = { _, it -> "history_${it.query}" }) { index, history ->
+            SuggestionItem(
+                query = history.query,
+                online = false,
+                shape = getGroupedShape(index, viewState.history.size),
+                onClick = {
+                    onSearch(history.query)
+                    onDismiss()
+                },
+                onDelete = {
+                    database.query {
+                        delete(history)
+                    }
+                },
+                onFillTextField = {
+                    onQueryChange(TextFieldValue(history.query, TextRange(history.query.length)))
+                },
+                modifier = Modifier.animateItem(),
+                pureBlack = pureBlack
+            )
+        }
+
+        if (viewState.items.isNotEmpty() || viewState.suggestions.isNotEmpty() || viewState.history.isNotEmpty()) {
+            item(key = "search_bottom_spacer") {
+                Spacer(modifier = Modifier.height(16.dp))
+            }
         }
     }
 }

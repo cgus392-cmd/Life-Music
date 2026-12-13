@@ -60,6 +60,8 @@ class InnerTube {
     var proxyAuth: String? = null
 
     var useLoginForBrowse: Boolean = false
+    val hasActiveBrowseLogin: Boolean
+        get() = useLoginForBrowse && !cookie.isNullOrEmpty()
     var ipVersion: com.music.innertube.models.IpVersion = com.music.innertube.models.IpVersion.AUTO
 
     @OptIn(ExperimentalSerializationApi::class)
@@ -143,7 +145,11 @@ class InnerTube {
         }
     }
 
-    private fun HttpRequestBuilder.ytClient(client: YouTubeClient, setLogin: Boolean = false) {
+    private fun HttpRequestBuilder.ytClient(
+        client: YouTubeClient,
+        setLogin: Boolean = false,
+        includeVisitorId: Boolean = true,
+    ) {
         contentType(ContentType.Application.Json)
         headers {
             append("X-Goog-Api-Format-Version", "1")
@@ -158,7 +164,9 @@ class InnerTube {
             // URL — *require* it. Without one they answer UNPLAYABLE / LOGIN_REQUIRED with zero
             // formats. `dataSyncId` is the genuinely account-scoped identifier and stays gated on
             // `loginSupported` in YouTubeClient.toContext (`onBehalfOfUser`).
-            visitorData?.let { append("X-Goog-Visitor-Id", it) }
+            if (includeVisitorId) {
+                visitorData?.let { append("X-Goog-Visitor-Id", it) }
+            }
             if (setLogin && client.loginSupported) {
                 cookie?.let { cookie ->
                     append("cookie", cookie)
@@ -353,12 +361,13 @@ class InnerTube {
     suspend fun getSearchSuggestions(
         client: YouTubeClient,
         input: String,
+        includeVisitorId: Boolean = true,
     ) = withRetry {
         httpClient.post("music/get_search_suggestions") {
-            ytClient(client)
+            ytClient(client, includeVisitorId = includeVisitorId)
             setBody(
                 GetSearchSuggestionsBody(
-                    context = client.toContext(locale, visitorData, null),
+                    context = client.toContext(locale, if (includeVisitorId) visitorData else null, null),
                     input = input
                 )
             )

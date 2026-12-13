@@ -192,3 +192,12 @@
 
 # 2.x · Karaoke propio: ONNX Runtime (separacion de voz) llama por JNI a sus clases Java.
 -keep class ai.onnxruntime.** { *; }
+
+# 2.2.0 · Búsqueda y modelos de InnerTube: proteger las clases @Serializable de R8 (13-12).
+-keep class com.music.innertube.models.** { *; }
+-keepclassmembers class com.music.innertube.models.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.music.innertube.models.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}

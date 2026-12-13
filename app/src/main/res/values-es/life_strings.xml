@@ -256,6 +256,7 @@
     <string name="lyrics_romanize_chinese">Romanizar letras chinas</string>
     <string name="logging_in">Iniciando sesión…</string>
     <string name="top_result">Mejor resultado</string>
+    <string name="suggestions">Sugerencias</string>
     <string name="other_results">Otro</string>
     <string name="download_playlist_desc">Descargar todas las canciones para reproducirlas sin conexión</string>
     <string name="remove_download_playlist_desc">Eliminar todas las canciones descargadas de esta lista de reproducción</string>
