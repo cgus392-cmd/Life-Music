@@ -1,0 +1,295 @@
+/* La página del premio (11-12-2026): los tokens de la Sala de control (sala/src/estilos/tokens.css, Pulso · Consola)
+   con la noche y los bombillos del Aguinaldo (Brand/maquetas/2026-11-14-aguinaldo/kit). Sigue el tema del aparato. */
+
+@font-face {
+  font-family: "Geist";
+  src: url("/equipo/fuentes/geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/equipo/fuentes/geist-mono.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --fondo: #f5f5f3;
+  --superficie: #ffffff;
+  --hundido: #ededea;
+  --linea: #e2e2dd;
+  --borde-control: #8c8c87;
+  --texto: #111111;
+  --texto-2: #4a4a47;
+  --texto-3: #696966;
+  --pulso: #e5532a;
+  --pulso-suave: rgba(229, 83, 42, 0.1);
+  --cabeza: #ff6b3d;
+  --primario: #111111;
+  --sobre-primario: #f5f5f3;
+  --ok: #1f6b43;
+  --ok-f: #e6f2ea;
+  --aviso: #8a5a00;
+  --aviso-f: #fbf0da;
+  --error: #b3261e;
+  --cable: #8a8f9f;
+  --ambar: #e8961a;
+  --rojo: #d63a44;
+  --verde: #2e9e6a;
+  --noche: radial-gradient(120% 60% at 50% 0%, #fff7ea 0%, var(--fondo) 60%);
+  --sombra: 0 1px 2px rgba(17, 17, 17, 0.06), 0 8px 24px rgba(17, 17, 17, 0.06);
+  --letra: "Geist", system-ui, sans-serif;
+  --letra-mono: "Geist Mono", ui-monospace, monospace;
+  --radio: 12px;
+  --radio-control: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --fondo: #0b0d14;
+    --superficie: #14161f;
+    --hundido: #1b1e29;
+    --linea: #262a37;
+    --borde-control: #6a6f80;
+    --texto: #f5f5f3;
+    --texto-2: #c9c9c4;
+    --texto-3: #9a9a95;
+    --pulso: #ff6b3d;
+    --pulso-suave: rgba(255, 107, 61, 0.14);
+    --primario: #f5f5f3;
+    --sobre-primario: #111111;
+    --ok: #7fd3a3;
+    --ok-f: rgba(127, 211, 163, 0.12);
+    --aviso: #f0c46a;
+    --aviso-f: rgba(240, 196, 106, 0.12);
+    --error: #ff8a80;
+    --cable: #5b6178;
+    --noche: radial-gradient(120% 60% at 50% 0%, #1a2140 0%, var(--fondo) 62%);
+    --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--noche), var(--fondo);
+  background-color: var(--fondo);
+  color: var(--texto);
+  font: 400 16px/1.55 var(--letra);
+}
+.t3 { color: var(--texto-3); }
+.oculto { display: none !important; }
+
+/* ── Barra ── */
+.barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+}
+.marca { color: var(--texto); display: inline-flex; }
+.logo .cabeza { fill: var(--cabeza); }
+.etq {
+  font: 500 12px/1 var(--letra-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--texto-2);
+  border: 1px solid var(--linea);
+  background: var(--superficie);
+  border-radius: 999px;
+  padding: 7px 10px;
+}
+
+/* ── Guirnalda: los bombillos se prenden uno por uno al llegar y se quedan prendidos ── */
+.guirnalda { max-width: 640px; width: 100%; margin: -4px auto 0; padding: 0 8px; height: 64px; }
+.guirnalda svg { width: 100%; height: 100%; overflow: visible; }
+.guirnalda .cable { fill: none; stroke: var(--cable); stroke-width: 1.4; }
+.guirnalda .casquillo { fill: var(--cable); }
+.guirnalda .vidrio { fill: var(--hundido); stroke: var(--linea); stroke-width: 1; transition: fill 0.5s ease; }
+.guirnalda .halo { opacity: 0; transition: opacity 0.6s ease; }
+.guirnalda .on .halo { opacity: 0.5; }
+.guirnalda .on.ambar .vidrio { fill: var(--ambar); }
+.guirnalda .on.rojo .vidrio { fill: var(--rojo); }
+.guirnalda .on.verde .vidrio { fill: var(--verde); }
+.guirnalda .on.coral .vidrio { fill: var(--cabeza); }
+.guirnalda .ambar .halo { fill: var(--ambar); }
+.guirnalda .rojo .halo { fill: var(--rojo); }
+.guirnalda .verde .halo { fill: var(--verde); }
+.guirnalda .coral .halo { fill: var(--cabeza); }
+@media (prefers-reduced-motion: reduce) {
+  .guirnalda .vidrio, .guirnalda .halo { transition: none; }
+}
+
+/* ── Contenido ── */
+.contenido {
+  flex: 1;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 20px 32px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.contenido:focus { outline: none; }
+.cargando { text-align: center; padding: 48px 0; }
+
+.tarjeta {
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  padding: 24px;
+}
+.ceja {
+  margin: 0 0 8px;
+  font: 500 12px/1.2 var(--letra-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pulso);
+}
+h1 { margin: 0 0 8px; font-size: clamp(28px, 7vw, 40px); line-height: 1.08; letter-spacing: -0.02em; font-weight: 700; }
+h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; }
+.lead { margin: 0; font-size: 17px; color: var(--texto-2); }
+.lead strong { color: var(--texto); }
+
+.podio { position: relative; overflow: hidden; }
+.podio::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--ambar), var(--rojo), var(--verde), var(--cabeza));
+}
+.caja-premio {
+  margin: 20px 0 0;
+  padding: 16px 18px;
+  border-radius: var(--radio-control);
+  background: var(--hundido);
+  display: grid;
+  gap: 4px;
+}
+.caja-etq { font: 500 12px/1 var(--letra-mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--texto-3); }
+.caja-valor { font-size: 24px; font-weight: 650; letter-spacing: -0.01em; }
+
+/* Los tres pasos, como el estado de una toma en la Sala */
+.pasos { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pasos li {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 3px solid var(--linea);
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--texto-3);
+}
+.pasos .num { font: 600 12px/1 var(--letra-mono); }
+.pasos li.hecho { border-top-color: var(--ok); color: var(--texto-2); }
+.pasos li.ahora { border-top-color: var(--pulso); color: var(--texto); font-weight: 600; }
+
+/* ── Avisos ── */
+.aviso {
+  border-radius: var(--radio);
+  padding: 18px 20px;
+  border: 1px solid var(--linea);
+  background: var(--superficie);
+}
+.aviso h2 { font-size: 17px; }
+.aviso p { margin: 0; color: var(--texto-2); }
+.aviso.ok { background: var(--ok-f); border-color: transparent; }
+.aviso.ok h2 { color: var(--ok); }
+.aviso.atencion { background: var(--aviso-f); border-color: transparent; }
+.aviso.atencion h2 { color: var(--aviso); }
+.aviso .btn { margin-top: 14px; }
+
+/* ── Formulario ── */
+form h2 { margin-bottom: 4px; }
+form > .t3 { margin: 0 0 8px; font-size: 14px; }
+.grupo { border: 0; margin: 20px 0 0; padding: 0; display: grid; gap: 12px; }
+.grupo legend {
+  padding: 0;
+  margin-bottom: 12px;
+  font: 500 12px/1 var(--letra-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--texto-3);
+}
+.campo { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+.campo em { font-style: normal; font-weight: 400; }
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 420px) { .dos { grid-template-columns: 1fr; } }
+.control {
+  width: 100%;
+  font: 400 16px/1.4 var(--letra);
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borde-control);
+  border-radius: var(--radio-control);
+  padding: 11px 12px;
+  min-height: 46px;
+}
+textarea.control { resize: vertical; min-height: 64px; }
+.control:focus-visible, .btn:focus-visible, .opcion input:focus-visible + span, .casilla input:focus-visible {
+  outline: 2px solid var(--pulso);
+  outline-offset: 2px;
+}
+.control[aria-invalid="true"] { border-color: var(--error); }
+
+.eleccion { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.opcion { position: relative; }
+.opcion input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.opcion span {
+  display: block;
+  text-align: center;
+  padding: 11px 8px;
+  border: 1px solid var(--borde-control);
+  border-radius: var(--radio-control);
+  font-size: 14px;
+  font-weight: 500;
+}
+.opcion input:checked + span { border-color: var(--pulso); background: var(--pulso-suave); color: var(--texto); }
+
+.casilla { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--texto-2); cursor: pointer; }
+.casilla input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--pulso); }
+.autoriza { margin-top: 22px; padding: 14px; border-radius: var(--radio-control); background: var(--hundido); }
+
+.error-form { margin: 14px 0 0; color: var(--error); font-size: 14px; min-height: 1px; }
+.error-form:empty { margin: 0; }
+
+.btn {
+  margin-top: 16px;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radio-control);
+  background: var(--primario);
+  color: var(--sobre-primario);
+  font: 600 16px/1 var(--letra);
+  cursor: pointer;
+}
+.btn:disabled { opacity: 0.6; cursor: progress; }
+.btn.secundario { background: transparent; color: var(--texto); border: 1px solid var(--borde-control); width: auto; padding: 0 16px; }
+
+/* ── Pie ── */
+.pie {
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 20px 20px 32px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--texto-2);
+  border-top: 1px solid var(--linea);
+}

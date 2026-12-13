@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>Tu premio del Aguinaldo · Life Music</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/premio/premio.css">
+  <script src="/premio/premio.js" defer></script>
+</head>
+<body>
+  <!-- 11-12-2026 · La página privada del premio de cada ganador del Aguinaldo (pedido de CG). Con el estilo de la Sala
+       de control y la guirnalda del concurso. El link trae su llave después del «#»: nunca viaja en la dirección al
+       servidor; la página la manda en el cuerpo (equipo/src/premios.js). No guarda nada en el navegador. -->
+  <header class="barra">
+    <a class="marca" href="/" aria-label="Life Music, ir al inicio">
+      <svg viewBox="-12 0 372 100" height="22" width="82" role="img" aria-label="Life Music" class="logo">
+        <path d="M28 31 Q28 22 21 18 Q13 14 12 8 V80 Q12 92 24 92 Q36 92 36 80 V58 Q36 42 49 42 Q62 42 62 58 V90 V58 Q62 42 75 42 Q88 42 88 58 V90" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="2.5" cy="85" rx="11.5" ry="8.5" transform="rotate(-22 2.5 85)" class="cabeza"/>
+        <text x="112" y="80" font-family="Geist, sans-serif" font-weight="650" font-size="54" letter-spacing="-1.5" fill="currentColor">Life Music</text>
+      </svg>
+    </a>
+    <span class="etq">El Aguinaldo · Premios</span>
+  </header>
+
+  <div class="guirnalda" id="guirnalda" aria-hidden="true"></div>
+
+  <main id="principal" class="contenido" tabindex="-1">
+    <p class="cargando t3" id="cargando">Abriendo tu premio…</p>
+
+    <!-- El link no sirve -->
+    <section class="tarjeta oculto" id="sin-link" aria-labelledby="t-sin-link">
+      <p class="ceja">Link privado</p>
+      <h1 id="t-sin-link">Este link no abre ningún premio</h1>
+      <p>Revisa que lo hayas abierto completo, tal como llegó en el correo. Si CG te mandó uno nuevo, el anterior deja de servir.</p>
+      <p class="t3" id="sin-link-detalle"></p>
+    </section>
+
+    <!-- El premio -->
+    <section class="tarjeta podio oculto" id="premio" aria-labelledby="t-premio">
+      <p class="ceja" id="ceja-puesto"></p>
+      <h1 id="t-premio"></h1>
+      <p class="lead" id="texto-luces"></p>
+      <div class="caja-premio">
+        <span class="caja-etq">Tu premio</span>
+        <span class="caja-valor" id="valor-premio"></span>
+      </div>
+      <ol class="pasos" id="pasos" aria-label="Cómo va la entrega">
+        <li data-paso="datos"><span class="num">1</span><span>Dejas tus datos</span></li>
+        <li data-paso="revision"><span class="num">2</span><span>CG los valida</span></li>
+        <li data-paso="entrega"><span class="num">3</span><span>Te llega el premio</span></li>
+      </ol>
+    </section>
+
+    <!-- Avisos de estado -->
+    <section class="aviso oculto" id="aviso" role="status" aria-live="polite">
+      <h2 id="aviso-titulo"></h2>
+      <p id="aviso-texto"></p>
+      <button type="button" class="btn secundario oculto" id="otra-vez">Volver a llenar mis datos</button>
+    </section>
+
+    <!-- El formulario -->
+    <form class="tarjeta oculto" id="formulario" novalidate aria-labelledby="t-form">
+      <h2 id="t-form">Tus datos para la entrega</h2>
+      <p class="t3">Solo los ve CG. Van cifrados y se borran solos 30 días después de la entrega.</p>
+
+      <fieldset class="grupo">
+        <legend>Quién recibe</legend>
+        <label class="campo"><span>Nombre completo</span>
+          <input class="control" name="nombre" autocomplete="name" maxlength="100" required></label>
+        <label class="campo"><span>Celular (con WhatsApp)</span>
+          <input class="control" name="celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="300 123 4567" required></label>
+      </fieldset>
+
+      <fieldset class="grupo oculto" data-para="fisico">
+        <legend>Dónde te lo llevamos</legend>
+        <label class="campo"><span>Dirección</span>
+          <input class="control" name="direccion" autocomplete="street-address" maxlength="150" placeholder="Calle, número, apartamento o casa"></label>
+        <div class="dos">
+          <label class="campo"><span>Ciudad o municipio</span>
+            <input class="control" name="ciudad" autocomplete="address-level2" maxlength="60"></label>
+          <label class="campo"><span>Departamento</span>
+            <input class="control" name="departamento" autocomplete="address-level1" maxlength="60"></label>
+        </div>
+        <label class="campo"><span>Indicaciones <em class="t3">(opcional)</em></span>
+          <textarea class="control" name="indicaciones" rows="2" maxlength="300" placeholder="Barrio, conjunto, punto de referencia, horario"></textarea></label>
+      </fieldset>
+
+      <fieldset class="grupo oculto" data-para="tarjeta">
+        <legend>Dónde recibes la tarjeta</legend>
+        <label class="campo"><span>Correo</span>
+          <input class="control" name="correo" type="email" autocomplete="email" maxlength="120"></label>
+      </fieldset>
+
+      <fieldset class="grupo" id="grupo-dinero">
+        <legend id="leyenda-dinero">Dónde recibes el dinero</legend>
+        <label class="casilla oculto" id="quiere-dinero">
+          <input type="checkbox" name="dinero">
+          <span>También quiero recibir mi saldo por amigos invitados</span>
+        </label>
+        <div id="campos-dinero">
+          <div class="dos">
+            <label class="campo"><span>Documento</span>
+              <select class="control" name="tipoId">
+                <option value="CC">Cédula de ciudadanía</option>
+                <option value="CE">Cédula de extranjería</option>
+                <option value="TI">Tarjeta de identidad</option>
+                <option value="PPT">PPT</option>
+                <option value="PA">Pasaporte</option>
+              </select></label>
+            <label class="campo"><span>Número</span>
+              <input class="control" name="numeroId" inputmode="numeric" maxlength="20" autocomplete="off"></label>
+          </div>
+          <label class="campo"><span>A nombre de (titular)</span>
+            <input class="control" name="titular" maxlength="100" autocomplete="off"></label>
+          <label class="campo"><span>Banco o billetera</span>
+            <input class="control" name="banco" maxlength="60" placeholder="Nequi, Daviplata, Bancolombia…" autocomplete="off"></label>
+          <div class="eleccion" role="radiogroup" aria-label="Cómo lo recibes">
+            <label class="opcion"><input type="radio" name="metodo" value="llave" checked><span>Llave Bre-B</span></label>
+            <label class="opcion"><input type="radio" name="metodo" value="cuenta"><span>Número de cuenta</span></label>
+          </div>
+          <div data-metodo="llave" class="dos">
+            <label class="campo"><span>Tipo de llave</span>
+              <select class="control" name="llaveTipo">
+                <option value="celular">Celular</option>
+                <option value="cedula">Cédula</option>
+                <option value="correo">Correo</option>
+                <option value="alfanumerica">Alfanumérica</option>
+              </select></label>
+            <label class="campo"><span>Llave</span>
+              <input class="control" name="llave" maxlength="80" autocomplete="off"></label>
+          </div>
+          <div data-metodo="cuenta" class="dos oculto">
+            <label class="campo"><span>Tipo de cuenta</span>
+              <select class="control" name="tipoCuenta">
+                <option value="ahorros">Ahorros</option>
+                <option value="corriente">Corriente</option>
+              </select></label>
+            <label class="campo"><span>Número de cuenta</span>
+              <input class="control" name="cuenta" inputmode="numeric" maxlength="30" autocomplete="off"></label>
+          </div>
+        </div>
+      </fieldset>
+
+      <label class="casilla autoriza">
+        <input type="checkbox" name="autoriza" required>
+        <span>Autorizo a CG LABS a usar estos datos <strong>solo para entregarme el premio</strong> (Ley 1581 de 2012). Van cifrados, solo los ve CG y se borran solos 30 días después de la entrega.</span>
+      </label>
+
+      <p class="error-form" id="error" role="alert"></p>
+      <button type="submit" class="btn" id="enviar">Enviar mis datos</button>
+    </form>
+  </main>
+
+  <footer class="pie">
+    <span>Life Music · un proyecto de CG LABS</span>
+    <span class="t3">¿Dudas? Responde el correo donde te llegó este link.</span>
+  </footer>
+</body>
+</html>
