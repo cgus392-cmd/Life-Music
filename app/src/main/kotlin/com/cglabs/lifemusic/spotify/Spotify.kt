@@ -183,9 +183,11 @@ object Spotify {
     private suspend fun graphqlPost(
         operationName: String,
         variables: JsonObject = buildJsonObject {},
+        // 14-12 · Para el Canvas sin cuenta: un permiso anónimo solo para esta llamada, sin tocar [accessToken].
+        tokenPropio: String? = null,
     ): JsonObject {
         val token =
-            accessToken ?: throw SpotifyException(401, "Not authenticated").also {
+            tokenPropio ?: accessToken ?: throw SpotifyException(401, "Not authenticated").also {
                 log("E", "GQL $operationName — no token")
             }
 
@@ -1093,6 +1095,7 @@ object Spotify {
         types: List<String> = listOf("track"),
         limit: Int = 20,
         offset: Int = 0,
+        tokenPropio: String? = null,
     ): Result<SpotifySearchResult> =
         runCatching {
             val vars =
@@ -1112,6 +1115,7 @@ object Spotify {
                 graphqlPost(
                     operationName = "searchDesktop",
                     variables = vars,
+                    tokenPropio = tokenPropio,
                 )
 
             val searchData =
@@ -1622,6 +1626,66 @@ object Spotify {
         runCatching {
             authenticatedGet("artists/$artistId/related-artists")
         }
+
+    // ── Canvas (port de Echo Music, 14-12) ──────────────────────────────
+
+    /** El Canvas (video corto en bucle) que Spotify tiene para una canción, si lo tiene. */
+    suspend fun getCanvas(trackId: String, tokenPropio: String? = null): String? =
+        runCatching {
+            val vars = buildJsonObject { put("trackUri", "spotify:track:$trackId") }
+            val response = graphqlPost("canvas", vars, tokenPropio = tokenPropio)
+            response.obj("data")?.obj("trackUnion")?.obj("canvas")?.str("url")
+        }.onFailure { e ->
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.i("LifeCanvas", "Spotify: la consulta canvas falló (${e.javaClass.simpleName}: ${e.message?.take(80)})")
+        }.getOrNull()
+
+    /**
+     * Busca la canción en Spotify por título y artista y trae su Canvas.
+     * Con cuenta usa la sesión, como Echo. Sin cuenta (14-12, idea de CG) prueba con el permiso anónimo del
+     * reproductor web, el mismo que ya sirve para leer listas públicas. Si Spotify no lo acepta, no hay Canvas
+     * de Spotify y siguen los demás proveedores (Apple Music, Tidal).
+     */
+    suspend fun getCanvasForSong(title: String, artist: String): String? =
+        runCatching {
+            val anonimo = if (isAuthenticated()) null else tokenAnonimoParaCanvas() ?: return@runCatching null
+            val resultado = search(
+                query = "$title $artist",
+                types = listOf("track"),
+                limit = 5,
+                tokenPropio = anonimo,
+            ).getOrNull()
+            val primera = resultado?.tracks?.items?.firstOrNull() ?: return@runCatching null
+            getCanvas(primera.id, tokenPropio = anonimo).also { url ->
+                android.util.Log.i(
+                    "LifeCanvas",
+                    "Spotify ${if (anonimo != null) "anónimo" else "con cuenta"} («${primera.name}»): " +
+                        if (url != null) "Canvas encontrado" else "sin Canvas",
+                )
+            }
+        }.onFailure { e ->
+            android.util.Log.i("LifeCanvas", "Spotify: falló la búsqueda del Canvas (${e.javaClass.simpleName})")
+        }.getOrNull()
+
+    @Volatile private var anonimoCanvas: String? = null
+    @Volatile private var anonimoCanvasVence: Long = 0L
+    @Volatile private var anonimoCanvasNoAntesDe: Long = 0L
+
+    /** Un permiso anónimo guardado en memoria (nunca en preferencias). Si falla, no se reintenta en 10 minutos. */
+    private suspend fun tokenAnonimoParaCanvas(): String? {
+        val ahora = System.currentTimeMillis()
+        anonimoCanvas?.takeIf { anonimoCanvasVence > ahora + 60_000 }?.let { return it }
+        if (ahora < anonimoCanvasNoAntesDe) return null
+        val token = SpotifyAuth.fetchAnonymousToken().getOrNull()
+        if (token == null) {
+            anonimoCanvasNoAntesDe = ahora + 10 * 60_000
+            android.util.Log.i("LifeCanvas", "Spotify: no se obtuvo el permiso anónimo")
+            return null
+        }
+        anonimoCanvas = token.accessToken
+        anonimoCanvasVence = token.accessTokenExpirationTimestampMs
+        return token.accessToken
+    }
 
     fun isAuthenticated(): Boolean = accessToken != null
 }

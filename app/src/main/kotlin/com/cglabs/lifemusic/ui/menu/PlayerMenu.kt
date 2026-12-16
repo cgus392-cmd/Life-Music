@@ -94,6 +94,13 @@ import com.cglabs.lifemusic.ui.component.Material3MenuItemData
 import com.cglabs.lifemusic.ui.component.NewAction
 import com.cglabs.lifemusic.ui.component.NewActionGrid
 import com.cglabs.lifemusic.ui.component.VolumeSlider
+import com.cglabs.lifemusic.constants.NoVaConmigoAlbumesKey
+import com.cglabs.lifemusic.constants.NoVaConmigoArtistasKey
+import com.cglabs.lifemusic.constants.NoVaConmigoCancionesKey
+import com.cglabs.lifemusic.contenido.NoVaConmigo
+import com.cglabs.lifemusic.ui.component.LocalBottomSheetPageState
+import com.cglabs.lifemusic.ui.screens.FichaDeCancionHoja
+import com.cglabs.lifemusic.ui.screens.FICHA_DE_CANCION_VISIBLE
 import com.cglabs.lifemusic.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -177,6 +184,11 @@ fun PlayerMenu(
     val isExported = remember(exportedSongIds, mediaMetadata.id) { exportedSongIds.split(",").contains(mediaMetadata.id) }
 
     // 2.x · Karaoke propio (beta): solo para canciones que ya estan en el telefono.
+    val bottomSheetPageState = LocalBottomSheetPageState.current
+    val (apartadasCanciones, setApartadasCanciones) = rememberPreference(NoVaConmigoCancionesKey, emptySet())
+    val (apartadosArtistas, setApartadosArtistas) = rememberPreference(NoVaConmigoArtistasKey, emptySet())
+    val (apartadosAlbumes, setApartadosAlbumes) = rememberPreference(NoVaConmigoAlbumesKey, emptySet())
+
     val karaoke = opcionesKaraoke(mediaMetadata.id, mediaMetadata.title, download?.state == Download.STATE_COMPLETED, onDismiss)
 
     var showListenTogetherDialog by rememberSaveable {
@@ -779,12 +791,96 @@ fun PlayerMenu(
                             }
                         )
                     )
+                    if (FICHA_DE_CANCION_VISIBLE) add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.ficha_cancion)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.info),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = {
+                                onDismiss()
+                                bottomSheetPageState.show {
+                                    FichaDeCancionHoja(
+                                        cancionId = mediaMetadata.id,
+                                        titulo = mediaMetadata.title,
+                                        artista = mediaMetadata.artists.firstOrNull()?.name,
+                                        artistaId = mediaMetadata.artists.firstOrNull()?.id,
+                                        album = mediaMetadata.album?.title,
+                                        portada = mediaMetadata.thumbnailUrl,
+                                        artistas = mediaMetadata.artists.map { it.name },
+                                        alVerArtista = { id ->
+                                            navController.navigate("artist/$id")
+                                            playerBottomSheetState.collapseSoft()
+                                        },
+                                    )
+                                }
+                            }
+                        )
+                    )
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.no_va_conmigo_cancion)) },
+                            description = { Text(text = stringResource(R.string.no_va_conmigo_desc)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.close),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = {
+                                setApartadasCanciones(NoVaConmigo.agregar(apartadasCanciones, mediaMetadata.id, mediaMetadata.title))
+                                onDismiss()
+                            }
+                        )
+                    )
+                    mediaMetadata.artists.firstOrNull { it.id != null }?.let { artista ->
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.no_va_conmigo_artista, artista.name)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.close),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                },
+                                onClick = {
+                                    setApartadosArtistas(NoVaConmigo.agregar(apartadosArtistas, artista.id!!, artista.name))
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+                    mediaMetadata.album?.let { album ->
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.no_va_conmigo_album)) },
+                                description = { Text(text = album.title) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.close),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                },
+                                onClick = {
+                                    setApartadosAlbumes(NoVaConmigo.agregar(apartadosAlbumes, album.id, album.title))
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
 
                     if (isQueueTrigger != true) {
                         add(
                             Material3MenuItemData(
-                                title = { Text(text = stringResource(R.string.equalizer)) },
-                                description = { Text(text = stringResource(R.string.equalizer_desc)) },
+                                title = { Text(text = stringResource(R.string.audio_lab)) },
+                                description = { Text(text = stringResource(R.string.audio_lab_desc)) },
                                 icon = {
                                     Icon(
                                         painter = painterResource(R.drawable.equalizer),
@@ -793,7 +889,8 @@ fun PlayerMenu(
                                     )
                                 },
                                 onClick = {
-                                    navController.navigate("equalizer")
+                                    navController.navigate("settings/audio_lab")
+                                    playerBottomSheetState.collapseSoft()
                                     onDismiss()
                                 }
                             )

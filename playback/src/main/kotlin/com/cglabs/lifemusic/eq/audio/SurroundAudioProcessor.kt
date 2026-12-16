@@ -9,25 +9,37 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
- * Sonido envolvente de Life Music: tres etapas propias, cada una con su
+ * Sonido envolvente de Life Music: cuatro etapas propias, cada una con su
  * control, dentro de la cadena de ExoPlayer para que ninguna capa de efectos
  * del fabricante la pise.
  *
  *  1. **Amplitud** (mid/side): ensancha la imagen estereo subiendo el «lado» y
  *     compensando la ganancia para que no recorte.
- *  2. **Crossfeed** de auriculares: cada oido recibe un poco del canal contrario,
+ *  2. **Orbita 8D** (2.3.0, Audio Lab): la musica da vueltas alrededor de la
+ *     cabeza. La idea es la de Echo; lo nuestro es que cuando pasa por detras
+ *     pierde brillo, que es como el oido sabe que algo esta atras. Sin eso solo
+ *     se mece de un lado al otro.
+ *  3. **Crossfeed** de auriculares: cada oido recibe un poco del canal contrario,
  *     retrasado unos 0,35 ms (la diferencia interaural real) y con los agudos
  *     recortados, como llegaria desde un altavoz al oido lejano. Quita la
  *     sensacion de «cabeza partida» y la fatiga en sesiones largas.
- *  3. **Sala**: seis reflexiones tempranas cruzadas y una cola corta de
+ *  4. **Sala**: seis reflexiones tempranas cruzadas y una cola corta de
  *     reverberacion Schroeder (cuatro peines con amortiguacion + dos pasa-todo
- *     por canal), con tres tamanos. Es lo que de verdad «envuelve»; las dos
+ *     por canal), con cinco espacios. Es lo que de verdad «envuelve»; las
  *     etapas anteriores solo colocan.
+ *
+ * Al final hay un freno de picos: si la suma se pasa, baja el volumen un momento
+ * en vez de recortar.
  *
  * Todo O(1) por muestra: sin FFT ni convolucion. No es Dolby ni pretende
  * serlo: es ingenieria de manual, medida en SurroundTest con tonos e impulsos.
@@ -38,22 +50,53 @@ import kotlin.math.pow
  */
 class SurroundAudioProcessor : BaseAudioProcessor() {
 
-    /** Tamano de la sala: cambia los tiempos de las reflexiones y la cola. */
-    enum class Sala(val rt60Segundos: Float, val escalaReflejos: Float) {
+    /**
+     * El espacio donde suena: cuanto dura la cola, cada cuanto llegan las
+     * reflexiones, cuanto brillo conserva al apagarse (0..1, mas es mas
+     * brillante), cuanto se oyen las paredes y cuanto la cola.
+     */
+    enum class Sala(
+        val rt60Segundos: Float,
+        val escalaReflejos: Float,
+        val brillo: Float = 0.35f,
+        val paredes: Float = 1f,
+        val cola: Float = 1f,
+    ) {
         PEQUENA(0.45f, 0.6f),
         MEDIA(0.9f, 1.0f),
         GRANDE(1.6f, 1.5f),
+        /** La placa de metal de los estudios viejos: densa, brillante y casi sin paredes. */
+        PLACA(1.2f, 0.3f, brillo = 0.75f, paredes = 0.35f, cola = 1f),
+        /** Cola larga y oscura, con las paredes lejos. */
+        CATEDRAL(3.0f, 2.2f, brillo = 0.28f, paredes = 0.8f, cola = 0.85f),
     }
 
     @Volatile private var targetWidth = 0f
     @Volatile private var targetCrossfeed = 0f
     @Volatile private var targetRoom = 0f
     @Volatile private var targetSala = Sala.MEDIA
+    @Volatile private var targetOrbita = 0f
+    @Volatile private var segundosPorVuelta = VUELTA_NORMAL_S
 
     private var currentWidth = 0f
     private var currentCrossfeed = 0f
     private var currentRoom = 0f
     private var currentSala = Sala.MEDIA
+    private var currentOrbita = 0f
+
+    // Orbita: en que punto de la vuelta va, las ganancias del bloque anterior y
+    // un pasa-bajos de un polo por canal para lo que pasa por detras.
+    private var fase = 0.0
+    private var orbGanL = 1f
+    private var orbGanR = 1f
+    private var orbAtras = 0f
+    private var orbLpL = 0f
+    private var orbLpR = 0f
+    private var orbLpCoef = 0f
+
+    // Freno de picos: baja de golpe y vuelve despacio.
+    private var freno = 1f
+    private var frenoSoltar = 0f
 
     private var sampleRate = 0
 
@@ -101,7 +144,16 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
         targetSala = sala
     }
 
-    fun off() = setParams(0f, 0f, 0f, targetSala)
+    /** La orbita 8D: [profundidad] 0..1 (cero la apaga) y cuanto tarda una vuelta completa. */
+    fun setOrbita(profundidad: Float, segundos: Float) {
+        targetOrbita = profundidad.coerceIn(0f, 1f)
+        segundosPorVuelta = segundos.coerceIn(VUELTA_MIN_S, VUELTA_MAX_S)
+    }
+
+    fun off() {
+        setParams(0f, 0f, 0f, targetSala)
+        setOrbita(0f, segundosPorVuelta)
+    }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount != 2) {
@@ -111,6 +163,7 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
         currentWidth = targetWidth
         currentCrossfeed = targetCrossfeed
         currentRoom = targetRoom
+        currentOrbita = targetOrbita
         // Antes de reservar: allocate() calcula los coeficientes con la sala actual.
         currentSala = targetSala
         allocate()
@@ -122,6 +175,7 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
         currentWidth = targetWidth
         currentCrossfeed = targetCrossfeed
         currentRoom = targetRoom
+        currentOrbita = targetOrbita
         if (currentSala != targetSala) {
             currentSala = targetSala
             if (sampleRate > 0) updateRoomCoefficients()
@@ -129,7 +183,7 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onReset() {
-        targetWidth = 0f; targetCrossfeed = 0f; targetRoom = 0f
+        targetWidth = 0f; targetCrossfeed = 0f; targetRoom = 0f; targetOrbita = 0f
         sampleRate = 0
     }
 
@@ -138,13 +192,14 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
         if (frameCount == 0) return
         val outputBuffer = replaceOutputBuffer(frameCount * BYTES_PER_FRAME)
 
-        val tw = targetWidth; val tc = targetCrossfeed; val tr = targetRoom
+        val tw = targetWidth; val tc = targetCrossfeed; val tr = targetRoom; val to = targetOrbita
         // Apagado y ya asentado: el buffer pasa tal cual, bit a bit. Es la rama
         // por la que sale quien no quiere el efecto: no cuesta nada.
-        val parked = tw == 0f && tc == 0f && tr == 0f &&
-            currentWidth < SETTLED && currentCrossfeed < SETTLED && currentRoom < SETTLED
+        val parked = tw == 0f && tc == 0f && tr == 0f && to == 0f &&
+            currentWidth < SETTLED && currentCrossfeed < SETTLED && currentRoom < SETTLED && currentOrbita < SETTLED
         if (parked) {
-            currentWidth = 0f; currentCrossfeed = 0f; currentRoom = 0f
+            currentWidth = 0f; currentCrossfeed = 0f; currentRoom = 0f; currentOrbita = 0f
+            freno = 1f
             outputBuffer.put(inputBuffer)
             outputBuffer.flip()
             return
@@ -164,14 +219,39 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
             currentWidth = glide(currentWidth, tw)
             currentCrossfeed = glide(currentCrossfeed, tc)
             currentRoom = glide(currentRoom, tr)
+            currentOrbita = glide(currentOrbita, to)
 
             val width = 1f + currentWidth * MAX_EXTRA_WIDTH
             val widthMakeup = 1f / (1f + currentWidth * WIDTH_MAKEUP)
             val cf = currentCrossfeed * MAX_CROSSFEED
             val cfMakeup = 1f / (1f + cf * 0.5f)
-            val early = currentRoom * MAX_EARLY
-            val tail = currentRoom * MAX_TAIL
+            val early = currentRoom * MAX_EARLY * currentSala.paredes
+            val tail = currentRoom * MAX_TAIL * currentSala.cola
+            val brillo = currentSala.brillo
             val dryMakeup = 1f - currentRoom * ROOM_HEADROOM
+
+            // La orbita se calcula una vez por bloque y se desliza muestra a
+            // muestra: el seno es caro y 5 ms no se oyen en una vuelta de segundos.
+            val orbita = currentOrbita
+            val orbitando = orbita > 0f
+            var ganL = orbGanL
+            var ganR = orbGanR
+            var atras = orbAtras
+            var pasoL = 0f
+            var pasoR = 0f
+            var pasoAtras = 0f
+            val ladoOrbita = 1f - orbita * ORBITA_LADO
+            if (orbitando) {
+                fase += 2.0 * PI * block / (segundosPorVuelta * sampleRate)
+                if (fase > 2.0 * PI) fase -= 2.0 * PI
+                val giro = sin(fase).toFloat() * orbita * ORBITA_PAN
+                val angulo = (giro + 1f) * (PI.toFloat() * 0.25f)
+                val compensa = 1f - orbita * ORBITA_MAKEUP
+                val detras = max(0f, -cos(fase).toFloat()) * orbita * ORBITA_SOMBRA
+                pasoL = (cos(angulo) * RAIZ2 * compensa - ganL) / block
+                pasoR = (sin(angulo) * RAIZ2 * compensa - ganR) / block
+                pasoAtras = (detras - atras) / block
+            }
 
             repeat(block) {
                 var l = inputBuffer.short.toFloat()
@@ -185,7 +265,22 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
                     r = (m - s) * widthMakeup
                 }
 
-                // 2. Crossfeed.
+                // 2. Orbita 8D.
+                if (orbitando) {
+                    ganL += pasoL
+                    ganR += pasoR
+                    atras += pasoAtras
+                    val m = (l + r) * 0.5f
+                    val s = (l - r) * 0.5f * ladoOrbita
+                    l = m * ganL + s
+                    r = m * ganR - s
+                    orbLpL += orbLpCoef * (l - orbLpL)
+                    orbLpR += orbLpCoef * (r - orbLpR)
+                    l += (orbLpL - l) * atras
+                    r += (orbLpR - r) * atras
+                }
+
+                // 3. Crossfeed.
                 if (currentCrossfeed > 0f) {
                     val fromR = cfDelayR[cfPos]
                     val fromL = cfDelayL[cfPos]
@@ -198,7 +293,7 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
                     r = (r + cfLpR * cf) * cfMakeup
                 }
 
-                // 3. Sala.
+                // 4. Sala.
                 if (currentRoom > 0f) {
                     erL[erPos] = l
                     erR[erPos] = r
@@ -213,15 +308,24 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
                     erPos = (erPos + 1) and erMask
 
                     val mono = (l + r) * 0.5f
-                    val tailL = reverb(mono, combL, combPos, combLen, combLpL, apL, apPosL)
-                    val tailR = reverb(mono, combR, combPosR, combLenR, combLpR, apR, apPosR)
+                    val tailL = reverb(mono, brillo, combL, combPos, combLen, combLpL, apL, apPosL)
+                    val tailR = reverb(mono, brillo, combR, combPosR, combLenR, combLpR, apR, apPosR)
 
                     l = l * dryMakeup + reflL * early + tailL * tail
                     r = r * dryMakeup + reflR * early + tailR * tail
                 }
 
-                outputBuffer.putShort(clampToShort(l))
-                outputBuffer.putShort(clampToShort(r))
+                // Freno de picos.
+                val pico = max(abs(l), abs(r))
+                freno += (1f - freno) * frenoSoltar
+                if (pico * freno > TECHO) freno = TECHO / pico
+                outputBuffer.putShort(clampToShort(l * freno))
+                outputBuffer.putShort(clampToShort(r * freno))
+            }
+            if (orbitando) {
+                orbGanL = ganL; orbGanR = ganR; orbAtras = atras
+            } else {
+                orbGanL = 1f; orbGanR = 1f; orbAtras = 0f
             }
             remaining -= block
         }
@@ -233,6 +337,7 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
     /** Cuatro peines en paralelo con amortiguacion, luego dos pasa-todo en serie. */
     private fun reverb(
         input: Float,
+        brillo: Float,
         combs: Array<FloatArray>,
         pos: IntArray,
         len: IntArray,
@@ -246,7 +351,7 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
             val out = buf[pos[i]]
             // Amortiguacion: los agudos mueren antes que los graves, como en
             // una sala de verdad.
-            lp[i] += DAMPING * (out - lp[i])
+            lp[i] += brillo * (out - lp[i])
             buf[pos[i]] = input + lp[i] * combGain[i]
             pos[i] = (pos[i] + 1) % len[i]
             acc += out
@@ -269,10 +374,12 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
         cfDelayL = FloatArray(cfLen)
         cfDelayR = FloatArray(cfLen)
         cfLpCoef = 1f - kotlin.math.exp(-2f * Math.PI.toFloat() * CROSSFEED_LP_HZ / sr)
+        orbLpCoef = 1f - kotlin.math.exp(-2f * Math.PI.toFloat() * ORBITA_LP_HZ / sr)
+        frenoSoltar = 1f - kotlin.math.exp(-1f / (FRENO_SOLTAR_S * sr))
 
         // Reflexiones: potencia de dos para poder enmascarar en vez de dividir.
         var erSize = 1
-        val erMax = (ER_MAX_MS * Sala.GRANDE.escalaReflejos * sr / 1000f).toInt() + 1
+        val erMax = (ER_MAX_MS * Sala.entries.maxOf { it.escalaReflejos } * sr / 1000f).toInt() + 1
         while (erSize < erMax) erSize = erSize shl 1
         erL = FloatArray(erSize)
         erR = FloatArray(erSize)
@@ -311,6 +418,8 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
     private fun clearState() {
         cfDelayL.fill(0f); cfDelayR.fill(0f); cfPos = 0; cfLpL = 0f; cfLpR = 0f
         erL.fill(0f); erR.fill(0f); erPos = 0
+        // La fase no se toca: al saltar en la cancion, la vuelta sigue por donde iba.
+        orbLpL = 0f; orbLpR = 0f; freno = 1f
         for (i in 0 until COMBS) {
             combL[i].fill(0f); combR[i].fill(0f); combPos[i] = 0; combPosR[i] = 0
             combLpL[i] = 0f; combLpR[i] = 0f
@@ -355,12 +464,26 @@ class SurroundAudioProcessor : BaseAudioProcessor() {
         private const val COMBS = 4
         private val COMB_MS = floatArrayOf(29.7f, 37.1f, 41.1f, 43.7f)
         private const val COMB_STEREO_OFFSET_MS = 0.6f
-        private const val DAMPING = 0.35f
         private const val ALLPASSES = 2
         private val ALLPASS_MS = floatArrayOf(5.0f, 1.7f)
         private const val ALLPASS_GAIN = 0.7f
         private const val MAX_TAIL = 0.28f
         /** Al meter sala, el directo baja un poco para que la suma no recorte. */
         private const val ROOM_HEADROOM = 0.15f
+
+        /** Orbita 8D. Una vuelta cada siete segundos es la de Echo (0,14 Hz). */
+        const val VUELTA_NORMAL_S = 7f
+        const val VUELTA_MIN_S = 2f
+        const val VUELTA_MAX_S = 25f
+        private val RAIZ2 = sqrt(2f)
+        private const val ORBITA_PAN = 0.95f
+        private const val ORBITA_LADO = 0.15f
+        private const val ORBITA_MAKEUP = 0.19f
+        /** Cuanto brillo se pierde justo atras, y desde que frecuencia. */
+        private const val ORBITA_SOMBRA = 0.55f
+        private const val ORBITA_LP_HZ = 2_500f
+
+        private const val TECHO = 32_767f
+        private const val FRENO_SOLTAR_S = 0.15f
     }
 }

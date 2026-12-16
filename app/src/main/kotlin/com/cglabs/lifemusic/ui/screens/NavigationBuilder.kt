@@ -12,6 +12,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.navigation.NavGraphBuilder
@@ -72,7 +73,13 @@ fun NavGraphBuilder.navigationBuilder(
     snackbarHostState: SnackbarHostState
 ) {
     composable(Screens.Home.route) {
-        HomeScreen(navController = navController, snackbarHostState = snackbarHostState)
+        // 15-12 · El mismo HomeViewModel de la actividad (el de la foto de la barra de arriba). Con uno propio, el
+        // Inicio se cargaba dos veces: YouTube, la radio del carrusel y todas las listas de la cuenta.
+        HomeScreen(
+            navController = navController,
+            snackbarHostState = snackbarHostState,
+            viewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(activity as androidx.activity.ComponentActivity),
+        )
     }
 
     composable(Screens.Search.route) {
@@ -127,6 +134,11 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("stats") {
         StatsScreen(navController)
+    }
+
+    // 14-12 · Bloque 2c-1: la pantalla del pulso del año (la abre «Ver mi pulso» y Estadísticas).
+    composable("pulso") {
+        PulsoDelAnioPantalla(navController)
     }
 
     // 2.0 · Estudio: se entra desde el menu de la foto (detras de EstudioActivoKey).
@@ -329,6 +341,24 @@ fun NavGraphBuilder.navigationBuilder(
         OnlinePlaylistScreen(navController, scrollBehavior)
     }
 
+    // 2.3.0 · Una lista de Spotify abierta desde la Biblioteca («liked» = Me gusta).
+    composable(
+        route = "spotify_playlist/{playlistId}?title={title}&cover={cover}",
+        arguments = listOf(
+            navArgument("playlistId") { type = NavType.StringType },
+            navArgument("title") {
+                type = NavType.StringType
+                defaultValue = ""
+            },
+            navArgument("cover") {
+                type = NavType.StringType
+                defaultValue = ""
+            },
+        ),
+    ) {
+        com.cglabs.lifemusic.ui.screens.playlist.ListaDeSpotifyScreen(navController, scrollBehavior)
+    }
+
     composable(
         route = "local_playlist/{playlistId}",
         arguments = listOf(
@@ -390,7 +420,13 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable("settings") {
-        SettingsScreen(navController, scrollBehavior)
+        // 15-12 · Ajustes B: la tarjeta de la cuenta usa el HomeViewModel de la actividad, el mismo de la foto de la
+        // barra de arriba, para no cargar el Inicio otra vez.
+        val cuenta: com.cglabs.lifemusic.viewmodels.HomeViewModel =
+            androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(activity as androidx.activity.ComponentActivity)
+        val nombreDeLaCuenta by cuenta.accountName.collectAsState()
+        val fotoDeLaCuenta by cuenta.accountImageUrl.collectAsState()
+        SettingsScreen(navController, scrollBehavior, nombreDeLaCuenta = nombreDeLaCuenta, fotoDeLaCuenta = fotoDeLaCuenta)
     }
 
 
@@ -477,6 +513,13 @@ fun NavGraphBuilder.navigationBuilder(
             autoOpenExportPicker = autoOpenExportPicker,
             highlightKey = backStackEntry.arguments?.getString("highlightKey")
         )
+    }
+
+    composable(
+        route = "settings/audio_lab?highlightKey={highlightKey}",
+        arguments = listOf(navArgument("highlightKey") { type = NavType.StringType; nullable = true })
+    ) { backStackEntry ->
+        com.cglabs.lifemusic.ui.screens.equalizer.AudioLabScreen(navController, scrollBehavior, highlightKey = backStackEntry.arguments?.getString("highlightKey"))
     }
 
     composable("settings/equalizer") {

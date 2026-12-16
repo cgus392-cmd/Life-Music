@@ -70,6 +70,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -172,7 +174,6 @@ import com.cglabs.lifemusic.utils.rememberPreference
 import com.cglabs.lifemusic.viewmodels.CommunityPlaylistItem
 import com.cglabs.lifemusic.viewmodels.HomeViewModel
 import kotlin.math.min
-import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -583,6 +584,8 @@ fun HomeScreen(
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
 
     val quickPicks by viewModel.quickPicks.collectAsState()
+    // 15-12 · El carrusel de arriba, como el de Echo: 20 canciones de lo reciente, tu biblioteca y lo nuevo.
+    val heroSongs by viewModel.heroSongs.collectAsState()
     val aiRecommendedPlaylist by viewModel.aiRecommendedPlaylist.collectAsState()
     val forgottenFavorites by viewModel.forgottenFavorites.collectAsState()
     val keepListening by viewModel.keepListening.collectAsState()
@@ -593,8 +596,6 @@ fun HomeScreen(
     val dailyDiscover by viewModel.dailyDiscover.collectAsState()
     val communityPlaylists by viewModel.communityPlaylists.collectAsState()
 
-    val allLocalItems by viewModel.allLocalItems.collectAsState()
-    val allYtItems by viewModel.allYtItems.collectAsState()
     val speedDialItems by viewModel.speedDialItems.collectAsState()
     val selectedChip by viewModel.selectedChip.collectAsState()
 
@@ -813,8 +814,10 @@ fun HomeScreen(
     val homeSections = remember(
         randomizeHomeOrder,
         randomSeed,
+        showSpeedDial,
+        selectedChip,
         speedDialItems,
-        quickPicks,
+        heroSongs,
         dailyDiscover,
         keepListening,
         accountPlaylists,
@@ -827,87 +830,27 @@ fun HomeScreen(
     ) {
         val list = mutableListOf<HomeSection>()
 
-        if (showSpeedDial && speedDialItems.isNotEmpty()) list.add(HomeSection.SpeedDial)
-        if (aiRecommendedPlaylist != null && aiRecommendedPlaylist!!.second.isNotEmpty()) list.add(HomeSection.AiRecommendations)
-        if (quickPicks?.isNotEmpty() == true) list.add(HomeSection.QuickPicks)
-        if (communityPlaylists?.isNotEmpty() == true) list.add(HomeSection.FromTheCommunity)
-        if (dailyDiscover?.isNotEmpty() == true) list.add(HomeSection.DailyDiscover)
-        if (keepListening?.isNotEmpty() == true) list.add(HomeSection.KeepListening)
-        if (accountPlaylists?.isNotEmpty() == true) list.add(HomeSection.AccountPlaylists)
-        if (forgottenFavorites?.isNotEmpty() == true) list.add(HomeSection.ForgottenFavorites)
-
-        similarRecommendations?.indices?.forEach { i ->
-            list.add(HomeSection.SimilarRecommendation(i))
+        // 15-12 · Con una píldora elegida (Relax, Energía…) se ve solo su página, como en YouTube Music.
+        if (selectedChip == null) {
+            if (heroSongs.isNotEmpty()) list.add(HomeSection.QuickPicks)
+            if (showSpeedDial && speedDialItems.isNotEmpty()) list.add(HomeSection.SpeedDial)
+            if (aiRecommendedPlaylist?.second?.isNotEmpty() == true) list.add(HomeSection.AiRecommendations)
+            if (dailyDiscover?.isNotEmpty() == true) list.add(HomeSection.DailyDiscover)
+            if (accountPlaylists?.isNotEmpty() == true) list.add(HomeSection.AccountPlaylists)
+            if (communityPlaylists?.isNotEmpty() == true) list.add(HomeSection.FromTheCommunity)
+            similarRecommendations?.indices?.take(OrdenDelInicio.PARECIDOS)?.forEach { i ->
+                list.add(HomeSection.SimilarRecommendation(i))
+            }
+            if (keepListening?.isNotEmpty() == true) list.add(HomeSection.KeepListening)
+            if (forgottenFavorites?.isNotEmpty() == true) list.add(HomeSection.ForgottenFavorites)
+            if (explorePage?.moodAndGenres?.isNotEmpty() == true) list.add(HomeSection.MoodAndGenres)
         }
 
         homePage?.sections?.indices?.forEach { i ->
             list.add(HomeSection.HomePageSection(i))
         }
 
-        if (explorePage?.moodAndGenres != null) list.add(HomeSection.MoodAndGenres)
-
-        if (randomizeHomeOrder) {
-            list.sortedByDescending { section ->
-                
-                
-                
-                val sectionRandom = Random(randomSeed + section.id.hashCode())
-
-                
-                
-                val base = when (section) {
-                    HomeSection.QuickPicks -> 10000
-                    HomeSection.SpeedDial,
-                    HomeSection.DailyDiscover -> 500 
-
-                    HomeSection.KeepListening,
-                    HomeSection.AccountPlaylists,
-                    HomeSection.ForgottenFavorites,
-                    HomeSection.FromTheCommunity -> 300 
-
-                    else -> 100 
-                }
-
-                val modifier = when (section) {
-                    
-                    
-                    HomeSection.QuickPicks -> 0
-                    HomeSection.SpeedDial,
-                    HomeSection.DailyDiscover -> sectionRandom.nextInt(-200, 400)
-
-                    
-                    
-                    
-                    HomeSection.KeepListening,
-                    HomeSection.AccountPlaylists,
-                    HomeSection.ForgottenFavorites,
-                    HomeSection.FromTheCommunity -> sectionRandom.nextInt(-100, 400)
-
-                    
-                    else -> sectionRandom.nextInt(-50, 50)
-                }
-                base + modifier
-            }
-        } else {
-            val defaultOrder = mapOf(
-                HomeSection.QuickPicks to 1000,
-                HomeSection.SpeedDial to 100,
-                HomeSection.FromTheCommunity to 80,
-                HomeSection.DailyDiscover to 70,
-                HomeSection.KeepListening to 60,
-                HomeSection.AccountPlaylists to 50,
-                HomeSection.ForgottenFavorites to 40,
-                HomeSection.MoodAndGenres to 10
-            )
-
-            list.sortedByDescending { section ->
-                when(section) {
-                    is HomeSection.SimilarRecommendation -> 30 - section.index
-                    is HomeSection.HomePageSection -> 20 - section.index
-                    else -> defaultOrder[section] ?: 0
-                }
-            }
-        }
+        OrdenDelInicio.ordenar(list, alAzar = randomizeHomeOrder, semilla = randomSeed)
     }
 
     LaunchedEffect(quickPicks) {
@@ -1098,17 +1041,9 @@ fun HomeScreen(
                                                                                 randomizeJob = scope.launch {
                                                                                     val randomItem = viewModel.getRandomItem()
                                                                                     if (randomItem != null) {
-                                                                                        when (randomItem) {
-                                                                                            is SongItem -> playerConnection.playQueue(
-                                                                                                YouTubeQueue(
-                                                                                                    randomItem.endpoint ?: WatchEndpoint(videoId = randomItem.id),
-                                                                                                    randomItem.toMediaMetadata()
-                                                                                                )
-                                                                                            )
-                                                                                            is AlbumItem -> navController.navigate("album/${randomItem.id}")
-                                                                                            is ArtistItem -> navController.navigate("artist/${randomItem.id}")
-                                                                                            is PlaylistItem -> navController.navigateToPlaylistItem(randomItem)
-                                                                                        }
+                                                                                        playerConnection.playQueue(
+                                                                                            YouTubeQueue.radio(randomItem.toMediaMetadata())
+                                                                                        )
                                                                                     }
                                                                                 }
                                                                             }
@@ -1242,25 +1177,46 @@ fun HomeScreen(
                             }
                         }
                         HomeSection.QuickPicks -> {
-                            quickPicks?.takeIf { it.isNotEmpty() }?.let { quickPicks ->
-
-
+                            // 15-12 · El carrusel de arriba, portado de Echo (HomeScreen.kt:1015-1186 de Echo): una
+                            // tarjeta grande que avanza sola cada 5 s. Con «quitar animaciones» del teléfono, no avanza.
+                            heroSongs.takeIf { it.isNotEmpty() }?.let { canciones ->
                                 item(key = "quick_picks_list") {
-                                    val distinctQuickPicks = quickPicks.distinctBy { it.id }
+                                    val anchoDeLaTarjeta = LocalConfiguration.current.screenWidthDp.dp - 32.dp
+                                    val cancionesAhora by rememberUpdatedState(canciones)
+                                    val carrusel = rememberCarouselState { cancionesAhora.size }
+                                    val ids = remember(canciones) { canciones.map { it.id } }
+                                    val contextoDelCarrusel = LocalContext.current
+                                    val sinAnimaciones = remember {
+                                        android.provider.Settings.Global.getFloat(
+                                            contextoDelCarrusel.contentResolver,
+                                            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+                                        ) == 0f
+                                    }
+                                    LaunchedEffect(carrusel, ids) {
+                                        if (carrusel.currentItem >= cancionesAhora.size) carrusel.scrollToItem(0)
+                                        if (sinAnimaciones) return@LaunchedEffect
+                                        while (true) {
+                                            kotlinx.coroutines.delay(5000)
+                                            val total = cancionesAhora.size
+                                            if (total > 1 && !carrusel.isScrollInProgress) {
+                                                carrusel.animateScrollToItem((carrusel.currentItem + 1) % total)
+                                            }
+                                        }
+                                    }
                                     HorizontalCenteredHeroCarousel(
-                                        state = rememberCarouselState { distinctQuickPicks.size },
-                                        maxItemWidth = 250.dp,
+                                        state = carrusel,
+                                        maxItemWidth = anchoDeLaTarjeta,
                                         itemSpacing = 8.dp,
                                         contentPadding = PaddingValues(horizontal = 16.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(290.dp)
+                                            .height(360.dp)
                                             .animateItem()
                                     ) { index ->
-                                        val originalSong = distinctQuickPicks[index]
-                                        val song by database.song(originalSong.id)
-                                            .collectAsState(initial = originalSong)
-                                        val isActive = song!!.id == mediaMetadata?.id
+                                        val originalSong = canciones.getOrNull(index) ?: return@HorizontalCenteredHeroCarousel
+                                        val guardada by database.song(originalSong.id).collectAsState(initial = null)
+                                        val song = guardada?.toMediaMetadata() ?: originalSong.toMediaMetadata()
+                                        val isActive = song.id == mediaMetadata?.id
 
                                         Box(
                                             modifier = Modifier
@@ -1275,15 +1231,25 @@ fun HomeScreen(
                                                     onClick = {
                                                         if (isActive) {
                                                             playerConnection.togglePlayPause()
+                                                        } else if (guardada?.song?.isLocal == true) {
+                                                            playerConnection.playQueue(
+                                                                ListQueue(title = song.title, items = listOf(song.toMediaItem()))
+                                                            )
                                                         } else {
-                                                            playerConnection.playQueue(YouTubeQueue.radio(song!!.toMediaMetadata()))
+                                                            playerConnection.playQueue(YouTubeQueue.radio(song))
                                                         }
                                                     },
                                                     onLongClick = {
                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         menuState.show {
-                                                            SongMenu(
-                                                                originalSong = song!!,
+                                                            guardada?.let { cancionGuardada ->
+                                                                SongMenu(
+                                                                    originalSong = cancionGuardada,
+                                                                    navController = navController,
+                                                                    onDismiss = menuState::dismiss
+                                                                )
+                                                            } ?: YouTubeSongMenu(
+                                                                song = originalSong,
                                                                 navController = navController,
                                                                 onDismiss = menuState::dismiss
                                                             )
@@ -1293,7 +1259,7 @@ fun HomeScreen(
                                         ) {
                                             AsyncImage(
                                                 model = coil3.request.ImageRequest.Builder(LocalContext.current)
-                                                    .data(song!!.thumbnailUrl)
+                                                    .data(guardada?.thumbnailUrl ?: song.thumbnailUrl)
                                                     .crossfade(true)
                                                     .build(),
                                                 contentDescription = null,
@@ -1342,16 +1308,16 @@ fun HomeScreen(
                                                     .padding(16.dp)
                                             ) {
                                                 Text(
-                                                    text = song!!.title,
-                                                    style = MaterialTheme.typography.titleMedium,
+                                                    text = song.title,
+                                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                                     color = Color.White,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
-                                                    text = song!!.artists.joinToString { it.name },
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = Color.White.copy(alpha = 0.7f),
+                                                    text = song.artists.joinToString { it.name },
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = Color.White.copy(alpha = 0.8f),
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -1699,8 +1665,9 @@ fun HomeScreen(
                                 val sectionSongs = sectionData.items.filterIsInstance<SongItem>()
                                 val hasPlayableSongs = sectionSongs.isNotEmpty()
                                 
-                                val isSongsOnlySection = sectionData.items.isNotEmpty() &&
-                                        sectionData.items.all { it is SongItem }
+                                // 15-12 · En lista solo si hay canciones para llenarla; con menos, van como carátulas.
+                                val isSongsOnlySection = sectionData.items.all { it is SongItem } &&
+                                        sectionSongs.distinctBy { it.id }.size >= 4
 
                                 item(key = "home_section_title_${section.index}") {
                                     NavigationTitle(

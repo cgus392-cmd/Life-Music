@@ -97,6 +97,10 @@ import com.cglabs.lifemusic.constants.ShowSpeedDialKey
 import com.cglabs.lifemusic.constants.TopSize
 import com.cglabs.lifemusic.ui.component.EnumDialog
 import com.cglabs.lifemusic.ui.component.IconButton
+import com.cglabs.lifemusic.constants.NoVaConmigoAlbumesKey
+import com.cglabs.lifemusic.constants.NoVaConmigoArtistasKey
+import com.cglabs.lifemusic.constants.NoVaConmigoCancionesKey
+import com.cglabs.lifemusic.contenido.NoVaConmigo
 import com.cglabs.lifemusic.ui.component.Material3SettingsGroup
 import com.cglabs.lifemusic.ui.component.Material3SettingsItem
 import com.cglabs.lifemusic.ui.utils.backToMain
@@ -612,6 +616,38 @@ highlightKey: String? = null) {
         Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
 
         Spacer(modifier = Modifier.height(16.dp))
+
+        val (apartadasCanciones, setApartadasCanciones) = rememberPreference(NoVaConmigoCancionesKey, emptySet())
+        val (apartadosArtistas, setApartadosArtistas) = rememberPreference(NoVaConmigoArtistasKey, emptySet())
+        val (apartadosAlbumes, setApartadosAlbumes) = rememberPreference(NoVaConmigoAlbumesKey, emptySet())
+        Material3SettingsGroup(
+            scrollState = scrollState,
+            title = stringResource(R.string.no_va_conmigo),
+            items = buildList {
+                if (apartadasCanciones.isEmpty() && apartadosArtistas.isEmpty() && apartadosAlbumes.isEmpty()) {
+                    add(Material3SettingsItem(
+                        icon = painterResource(R.drawable.close),
+                        title = { Text(stringResource(R.string.no_va_conmigo_vacio)) },
+                        description = { Text(stringResource(R.string.no_va_conmigo_desc)) },
+                    ))
+                }
+                (apartadasCanciones + apartadosArtistas + apartadosAlbumes).forEach { raw ->
+                    val item = NoVaConmigo.decodificar(raw)
+                    val quitar: (Set<String>) -> Set<String> = { NoVaConmigo.quitar(it, item.id) }
+                    val (actual, escribir) = when {
+                        raw in apartadasCanciones -> apartadasCanciones to setApartadasCanciones
+                        raw in apartadosArtistas -> apartadosArtistas to setApartadosArtistas
+                        else -> apartadosAlbumes to setApartadosAlbumes
+                    }
+                    add(Material3SettingsItem(
+                        icon = painterResource(R.drawable.close),
+                        title = { Text(item.nombre) },
+                        description = { Text(stringResource(R.string.no_va_conmigo_desc)) },
+                        onClick = { escribir(quitar(actual)) },
+                    ))
+                }
+            },
+        )
 
         Material3SettingsGroup(scrollState = scrollState, 
             title = stringResource(R.string.general),

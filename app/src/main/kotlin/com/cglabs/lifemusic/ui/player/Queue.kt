@@ -180,6 +180,8 @@ fun Queue(
     showInlineLyrics: Boolean,
     playerBackground: PlayerBackgroundStyle = PlayerBackgroundStyle.DEFAULT,
     gota: Boolean = false,
+    /** 2.3.0 · Gota: abre el estilo y el largo de la mezcla (en los demas lo hace la etiqueta verde). */
+    onAbrirMezcla: () -> Unit = {},
     onToggleLyrics: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -321,6 +323,7 @@ fun Queue(
         collapsedContent = {
             if (gota) {
                 // 2.1.x · Reproductor «Gota»: cinco iconos sueltos, con las mismas funciones.
+                val mezclandoEnGota by playerConnection.service.mixedEditor.collectAsState()
                 com.cglabs.lifemusic.ui.player.gota.FilaGota(
                     letraAbierta = showInlineLyrics,
                     audifonos = isBluetoothConnected,
@@ -337,6 +340,9 @@ fun Queue(
                         navController.navigate("karaoke") { launchSingleTop = true }
                     },
                     alCola = { state.expandSoft() },
+                    mezclando = mezclandoEnGota,
+                    alMezcla = onAbrirMezcla,
+                    alEnsayarMezcla = { com.cglabs.lifemusic.ui.player.tocadiscos.Tocadiscos.ensayar(playerConnection) },
                 )
             } else if (useNewPlayerDesign) {
                 

@@ -39,6 +39,7 @@ fun CanvasArtworkPlayer(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
     alVerse: ((Boolean) -> Unit)? = null,
+    alColorDeAbajo: ((Int) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val primary = primaryUrl?.takeIf { it.isNotBlank() }
@@ -205,6 +206,23 @@ fun CanvasArtworkPlayer(
 
     LaunchedEffect(isVideoReady) { alVerse?.invoke(isVideoReady) }
 
+    // 14-12 · Gota «la gota que cuelga»: el color de la parte de abajo del video, para que lo de debajo no choque.
+    // Se mira una vez, cuando ya hay imagen, con una copia de 24×24 (no cuesta nada).
+    var textura by remember { mutableStateOf<TextureView?>(null) }
+    LaunchedEffect(isVideoReady, alColorDeAbajo) {
+        val avisar = alColorDeAbajo ?: return@LaunchedEffect
+        if (!isVideoReady) return@LaunchedEffect
+        kotlinx.coroutines.delay(450)
+        val copia = runCatching { textura?.getBitmap(24, 24) }.getOrNull() ?: return@LaunchedEffect
+        var r = 0L; var g = 0L; var b = 0L; var n = 0
+        for (y in 18 until 22) for (x in 0 until 24) {
+            val p = copia.getPixel(x, y)
+            r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF; n++
+        }
+        copia.recycle()
+        if (n > 0) avisar(android.graphics.Color.rgb((r / n).toInt(), (g / n).toInt(), (b / n).toInt()))
+    }
+
     val alpha by animateFloatAsState(
         targetValue = if (isVideoReady) 1f else 0f,
         animationSpec = tween(durationMillis = 300),
@@ -221,6 +239,7 @@ fun CanvasArtworkPlayer(
                     layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
                 }
                 addView(textureView)
+                textura = textureView
                 exoPlayer.setVideoTextureView(textureView)
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
             }

@@ -212,7 +212,7 @@ private fun SimpleEqMode(
         syncFromBands()
     }
 
-    val echoPresets = listOf(
+    val lifePresets = listOf(
         R.string.eq_preset_flat to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
         R.string.eq_preset_life_signature to floatArrayOf(150f, 100f, 50f, 0f, -20f, 0f, 80f, 150f, 200f, 150f),
         R.string.eq_preset_acoustic to floatArrayOf(150f, 150f, 50f, 75f, 100f, 75f, 125f, 175f, 150f, 75f),
@@ -227,16 +227,16 @@ private fun SimpleEqMode(
         R.string.eq_preset_voice to floatArrayOf(-250f, -150f, 0f, 200f, 400f, 380f, 200f, 120f, 0f, -120f),
     )
 
-    val dolbyPresets = listOf(
-        R.string.eq_preset_dolby_open to floatArrayOf(150f, 180f, 220f, 180f, 160f, 210f, 250f, 280f, 180f, 80f),
-        R.string.eq_preset_dolby_rich to floatArrayOf(100f, 160f, 200f, 220f, 280f, 260f, 240f, 200f, 150f, 50f),
-        R.string.eq_preset_dolby_focused to floatArrayOf(-300f, -50f, 130f, 180f, 220f, 120f, 140f, 100f, -50f, -300f),
+    val ambientePresets = listOf(
+        R.string.eq_preset_abierto to floatArrayOf(150f, 180f, 220f, 180f, 160f, 210f, 250f, 280f, 180f, 80f),
+        R.string.eq_preset_lleno to floatArrayOf(100f, 160f, 200f, 220f, 280f, 260f, 240f, 200f, 150f, 50f),
+        R.string.eq_preset_centrado to floatArrayOf(-300f, -50f, 130f, 180f, 220f, 120f, 140f, 100f, -50f, -300f),
     )
 
-    val diracPresets = listOf(
-        R.string.eq_preset_dirac_music to floatArrayOf(200f, 140f, 80f, 0f, 30f, 80f, 140f, 200f, 280f, 350f),
-        R.string.eq_preset_dirac_movie to floatArrayOf(300f, 250f, 150f, 0f, 70f, 120f, 180f, 250f, 320f, 400f),
-        R.string.eq_preset_dirac_game to floatArrayOf(150f, 250f, 200f, 0f, 80f, 150f, 300f, 450f, 400f, 280f),
+    val usoPresets = listOf(
+        R.string.eq_preset_musica to floatArrayOf(200f, 140f, 80f, 0f, 30f, 80f, 140f, 200f, 280f, 350f),
+        R.string.eq_preset_peliculas to floatArrayOf(300f, 250f, 150f, 0f, 70f, 120f, 180f, 250f, 320f, 400f),
+        R.string.eq_preset_juegos to floatArrayOf(150f, 250f, 200f, 0f, 80f, 150f, 300f, 450f, 400f, 280f),
     )
 
     val customProfiles by viewModel.customProfiles.collectAsState()
@@ -306,17 +306,17 @@ private fun SimpleEqMode(
             )
         }
 
-        echoPresets.chunked(4).forEach { chunk ->
+        lifePresets.chunked(4).forEach { chunk ->
             PresetSection(
-                title = if (echoPresets.first() in chunk) stringResource(R.string.eq_label_life) else "",
+                title = if (lifePresets.first() in chunk) stringResource(R.string.eq_label_life) else "",
                 presets = chunk,
                 enabled = enabled,
                 viewModel = viewModel,
                 bandGains = bandGains
             )
         }
-        PresetSection(stringResource(R.string.eq_label_dolby), dolbyPresets, null, enabled, viewModel, bandGains)
-        PresetSection(stringResource(R.string.eq_label_dirac), diracPresets, null, enabled, viewModel, bandGains)
+        PresetSection(stringResource(R.string.eq_label_ambiente), ambientePresets, null, enabled, viewModel, bandGains)
+        PresetSection(stringResource(R.string.eq_label_uso), usoPresets, null, enabled, viewModel, bandGains)
     }
 }
 
@@ -538,7 +538,7 @@ private fun EqBandSlider(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "%.1f".format(value / 10f),
+            text = "%+.1f".format(value / 50f),
             style = MaterialTheme.typography.labelSmall,
             color = if (enabled) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.outline,

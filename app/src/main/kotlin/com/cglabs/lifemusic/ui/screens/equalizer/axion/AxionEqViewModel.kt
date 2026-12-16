@@ -1,6 +1,7 @@
 package com.cglabs.lifemusic.ui.screens.equalizer.axion
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cglabs.lifemusic.eq.EqualizerService
@@ -47,10 +48,35 @@ class AxionEqViewModel @Inject constructor(
         profiles.filter { it.isCustom && it.id != "echo_tuning" }
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    /** Audio Lab: cierto mientras se oye el original. */
+    val comparando = equalizerService.comparando
+
+    /** Lo que de verdad suena: tus bandas o un ajuste importado desde un archivo. */
+    val ecualizacion = equalizerService.ecualizacion
+
+    fun comparar(oirOriginal: Boolean) = equalizerService.comparar(oirOriginal)
+
+    // Audio Lab y la pantalla de las bandas tienen cada una su copia de este ViewModel: las dos miran las mismas
+    // preferencias, para que al volver no se vea el ajuste viejo.
+    private val alCambiar = SharedPreferences.OnSharedPreferenceChangeListener { p, clave ->
+        when {
+            clave == "enabled" -> _enabled.value = p.getBoolean("enabled", false)
+            clave?.startsWith("band_") == true -> {
+                val nuevas = FloatArray(10) { p.getFloat("band_$it", 0f) }
+                if (!nuevas.contentEquals(_bandGains.value)) _bandGains.value = nuevas
+            }
+        }
+    }
+
     init {
+        prefs.registerOnSharedPreferenceChangeListener(alCambiar)
         if (_enabled.value) {
             applyToService()
         }
+    }
+
+    override fun onCleared() {
+        prefs.unregisterOnSharedPreferenceChangeListener(alCambiar)
     }
 
     fun setEnabled(enabled: Boolean) {

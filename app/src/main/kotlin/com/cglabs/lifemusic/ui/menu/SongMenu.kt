@@ -94,6 +94,7 @@ import com.cglabs.lifemusic.ui.component.NewActionGrid
 import com.cglabs.lifemusic.ui.component.SongListItem
 import com.cglabs.lifemusic.ui.component.TextFieldDialog
 import com.cglabs.lifemusic.utils.listItemShape
+import com.cglabs.lifemusic.ui.screens.EditorLocalHoja
 import com.cglabs.lifemusic.ui.utils.ShowMediaInfo
 import com.cglabs.lifemusic.utils.rememberPreference
 import com.cglabs.lifemusic.viewmodels.CachePlaylistViewModel
@@ -891,6 +892,26 @@ fun SongMenu(
                             }
                         )
                     )
+                    if (song.song.isLocal) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.editor_local)) },
+                                description = { Text(text = stringResource(R.string.editor_local_desc)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.edit),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    bottomSheetPageState.show {
+                                        EditorLocalHoja(song, onCerrar = { bottomSheetPageState.dismiss() })
+                                    }
+                                }
+                            )
+                        )
+                    }
                     add(
                         Material3MenuItemData(
                             title = { Text(text = stringResource(R.string.details)) },

@@ -4,6 +4,7 @@
  */
 package com.cglabs.lifemusic.ui.screens.settings
 
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -89,6 +91,7 @@ import com.cglabs.lifemusic.ui.component.rememberBottomSheetState
 import com.cglabs.lifemusic.ui.component.TituloDeInicio
 import com.cglabs.lifemusic.ui.player.BottomSheetPlayer
 import com.cglabs.lifemusic.ui.screens.HomeScreen
+import com.cglabs.lifemusic.clip.actividad
 import com.cglabs.lifemusic.ui.screens.Screens
 import com.cglabs.lifemusic.ui.screens.ambient.AmbientModeScreen
 import com.cglabs.lifemusic.viewmodels.HomeViewModel
@@ -159,10 +162,9 @@ fun VistaPreviaDeInicio(
 ) {
     FilaDeVistaPrevia(modifier, opciones) {
         PantallaEnPequeno(descripcion = stringResource(R.string.vista_previa_inicio), vacia = null) { altoPantalla ->
-            val entradaDeInicio = remember(navController) {
-                runCatching { navController.getBackStackEntry(Screens.Home.route) }.getOrNull()
-            }
-            val modelo: HomeViewModel = if (entradaDeInicio != null) hiltViewModel(entradaDeInicio) else hiltViewModel()
+            // 15-12 · El Inicio usa el modelo de la actividad; aquí el mismo, para no cargarlo otra vez.
+            val actividad = LocalContext.current.actividad() as? ComponentActivity
+            val modelo: HomeViewModel = if (actividad != null) hiltViewModel(actividad) else hiltViewModel()
             val fondo = rememberLayerBackdrop()
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().layerBackdrop(fondo).background(MaterialTheme.colorScheme.background)) {

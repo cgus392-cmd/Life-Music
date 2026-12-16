@@ -408,8 +408,9 @@
             android:name=".listentogether.ListenTogetherActionReceiver"
             android:exported="false" />
 
+        <!-- 14-12 · Parche de Echo eb06f492: sin cola, un botón de música ya no arranca el servicio (evita un ANR). -->
         <receiver
-            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:name="com.cglabs.lifemusic.playback.LifeMediaButtonReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />

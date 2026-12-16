@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import com.cglabs.lifemusic.R
+import com.cglabs.lifemusic.constants.CanvasThumbnailAnimationKey
 import com.cglabs.lifemusic.constants.SpotifyAccessTokenExpiresAtKey
 import com.cglabs.lifemusic.constants.SpotifyAccessTokenKey
 import com.cglabs.lifemusic.constants.SpotifyAccountAvatarUrlKey
@@ -41,6 +42,7 @@ import com.cglabs.lifemusic.spotify.SpotifyMapper
 import com.cglabs.lifemusic.spotify.models.SpotifyPlaylist
 import com.cglabs.lifemusic.spotify.models.SpotifyPlaylistTracksRef
 import com.cglabs.lifemusic.spotify.models.SpotifyTrack
+import com.cglabs.lifemusic.utils.ModoLigero
 import com.cglabs.lifemusic.utils.clearWebAuthSession
 import com.cglabs.lifemusic.utils.dataStore
 import com.cglabs.lifemusic.utils.reportException
@@ -111,6 +113,11 @@ class SpotifyImportRepository @Inject constructor(
                 }
             }
             refreshAccessToken(spDc = spDc, spKey = spKey).getOrThrow()
+            // 15-12 · En gama baja ModoLigero apaga el Canvas la primera vez. Quien conecta Spotify lo quiere
+            // ver: se prende, y se apaga en Ajustes › Apariencia.
+            if (ModoLigero.esGamaBaja(context)) {
+                context.dataStore.edit { it[CanvasThumbnailAnimationKey] = true }
+            }
             val prefs = context.dataStore.data.first()
             SpotifyImportSession(
                 isAuthenticated = true,
@@ -158,6 +165,22 @@ class SpotifyImportRepository @Inject constructor(
                     }
                 }
             }
+        }
+
+    /**
+     * 2.3.0 · Las canciones de una lista de Spotify, o de «Me gusta» si [listaId] es null, para verlas y tocarlas
+     * desde la Biblioteca sin importarlas (como en Echo). Usa la misma lectura por páginas que la importación.
+     */
+    suspend fun cancionesDe(listaId: String?): List<SpotifyTrack> =
+        withContext(Dispatchers.IO) {
+            ensureAuthenticated()
+            val fuente =
+                if (listaId == null) {
+                    SpotifyImportSource.LikedSongs(title = "", trackCount = 0)
+                } else {
+                    SpotifyImportSource.Playlist(SpotifyPlaylist(id = listaId))
+                }
+            fetchAllTracks(fuente)
         }
 
     suspend fun addPlaylistByUrl(url: String): SpotifyImportSource.Playlist =

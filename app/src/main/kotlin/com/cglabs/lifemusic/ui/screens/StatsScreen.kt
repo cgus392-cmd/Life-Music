@@ -3,6 +3,7 @@
 package com.cglabs.lifemusic.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -60,6 +61,7 @@ import com.cglabs.lifemusic.ui.utils.backToMain
 import com.cglabs.lifemusic.utils.joinByBullet
 import com.cglabs.lifemusic.utils.makeTimeString
 import com.cglabs.lifemusic.viewmodels.StatsViewModel
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -182,6 +184,21 @@ fun StatsScreen(
                 LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)
             )
         ) {
+            item(key = "pulso") {
+                // 14-12 · Las doce barras de Grok se volvieron la línea de la pantalla del pulso (bloque 2c-1).
+                val anio = LocalDate.now().year
+                androidx.compose.material3.ListItem(
+                    headlineContent = { Text(stringResource(R.string.pulso_anio, anio)) },
+                    supportingContent = { Text(stringResource(R.string.pulso_listo_desc)) },
+                    leadingContent = {
+                        Icon(painterResource(R.drawable.graphic_eq), contentDescription = null)
+                    },
+                    trailingContent = {
+                        Icon(painterResource(R.drawable.navigate_next), contentDescription = null)
+                    },
+                    modifier = Modifier.clickable { navController.navigate("pulso") },
+                )
+            }
             item(key = "choice_chips") {
                 ChoiceChipsRow(
                     chips =

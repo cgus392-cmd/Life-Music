@@ -1,0 +1,517 @@
+{
+ "header": {
+  "musicCarouselShelfBasicHeaderRenderer": {
+   "title": {
+    "runs": [
+     {
+      "text": "Mixes de canciones"
+     }
+    ]
+   }
+  }
+ },
+ "contents": [
+  {
+   "musicResponsiveListItemRenderer": {
+    "thumbnail": {
+     "musicThumbnailRenderer": {
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/qRB7CwiLKN2jbKRvB9nC1nL72JxrErhkAyIc0kPoXvhKPBfFwygcQSfgqYZsW_kyd_H0vfg8E_wBkbN5=w60-h60-l90-rj",
+         "width": 60,
+         "height": 60
+        },
+        {
+         "url": "https://yt3.googleusercontent.com/qRB7CwiLKN2jbKRvB9nC1nL72JxrErhkAyIc0kPoXvhKPBfFwygcQSfgqYZsW_kyd_H0vfg8E_wBkbN5=w120-h120-l90-rj",
+         "width": 120,
+         "height": 120
+        }
+       ]
+      }
+     }
+    },
+    "overlay": {
+     "musicItemThumbnailOverlayRenderer": {
+      "content": {
+       "musicPlayButtonRenderer": {
+        "playNavigationEndpoint": {
+         "watchEndpoint": {
+          "videoId": "tdS3ijuqxW4",
+          "playlistId": "RDAMVMtdS3ijuqxW4",
+          "watchEndpointMusicSupportedConfigs": {
+           "watchEndpointMusicConfig": {
+            "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "flexColumns": [
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "Todo Lo Fue",
+          "navigationEndpoint": {
+           "watchEndpoint": {
+            "videoId": "tdS3ijuqxW4",
+            "playlistId": "RDAMVMtdS3ijuqxW4",
+            "watchEndpointMusicSupportedConfigs": {
+             "watchEndpointMusicConfig": {
+              "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "Lenin Ramirez",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCjb-MC_d8-oYT-sZJ8ShaJw",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+             }
+            }
+           }
+          }
+         },
+         {
+          "text": " • "
+         },
+         {
+          "text": "595 M reproducciones"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "Reinicio",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "MPREb_PVOMyidLw45",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "playlistItemData": {
+     "videoId": "tdS3ijuqxW4"
+    }
+   }
+  },
+  {
+   "musicResponsiveListItemRenderer": {
+    "thumbnail": {
+     "musicThumbnailRenderer": {
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/GdW-pwzDkHLGvvf0pe_dgTcBYkJ2UFgsW6Zldnxyz-kX3l8I-QrRMow8IooEm7njIEAJauyWfoSV1rM=w60-h60-l90-rj",
+         "width": 60,
+         "height": 60
+        },
+        {
+         "url": "https://yt3.googleusercontent.com/GdW-pwzDkHLGvvf0pe_dgTcBYkJ2UFgsW6Zldnxyz-kX3l8I-QrRMow8IooEm7njIEAJauyWfoSV1rM=w120-h120-l90-rj",
+         "width": 120,
+         "height": 120
+        }
+       ]
+      }
+     }
+    },
+    "overlay": {
+     "musicItemThumbnailOverlayRenderer": {
+      "content": {
+       "musicPlayButtonRenderer": {
+        "playNavigationEndpoint": {
+         "watchEndpoint": {
+          "videoId": "ljAH6jNaApU",
+          "playlistId": "RDAMVMljAH6jNaApU",
+          "watchEndpointMusicSupportedConfigs": {
+           "watchEndpointMusicConfig": {
+            "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "flexColumns": [
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "BbY WOW",
+          "navigationEndpoint": {
+           "watchEndpoint": {
+            "videoId": "ljAH6jNaApU",
+            "playlistId": "RDAMVMljAH6jNaApU",
+            "watchEndpointMusicSupportedConfigs": {
+             "watchEndpointMusicConfig": {
+              "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "KAROL G",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UC7n3gWRN0vQzgiOKc51aZ4w",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+             }
+            }
+           }
+          }
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "Judeline"
+         },
+         {
+          "text": " y "
+         },
+         {
+          "text": "rusowsky",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCYcm1D23PES7WPlnOevJynA",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+             }
+            }
+           }
+          }
+         },
+         {
+          "text": " • "
+         },
+         {
+          "text": "562 M reproducciones"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "NO ME ARREPIENTO DE SENTIR TANTO",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "MPREb_gtAqZBtFDvm",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "playlistItemData": {
+     "videoId": "ljAH6jNaApU"
+    }
+   }
+  },
+  {
+   "musicResponsiveListItemRenderer": {
+    "thumbnail": {
+     "musicThumbnailRenderer": {
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/6M4uq5C0SXt8PyANin2ci_mvgbYZfUT04NQv0VafM3XFS7pE4opVjZOrh9DKehychTUWTMwVKiPnMQp_=w60-h60-l90-rj",
+         "width": 60,
+         "height": 60
+        },
+        {
+         "url": "https://yt3.googleusercontent.com/6M4uq5C0SXt8PyANin2ci_mvgbYZfUT04NQv0VafM3XFS7pE4opVjZOrh9DKehychTUWTMwVKiPnMQp_=w120-h120-l90-rj",
+         "width": 120,
+         "height": 120
+        }
+       ]
+      }
+     }
+    },
+    "overlay": {
+     "musicItemThumbnailOverlayRenderer": {
+      "content": {
+       "musicPlayButtonRenderer": {
+        "playNavigationEndpoint": {
+         "watchEndpoint": {
+          "videoId": "cSrAY0GeaC4",
+          "playlistId": "RDAMVMcSrAY0GeaC4",
+          "watchEndpointMusicSupportedConfigs": {
+           "watchEndpointMusicConfig": {
+            "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "flexColumns": [
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "MAÑA",
+          "navigationEndpoint": {
+           "watchEndpoint": {
+            "videoId": "cSrAY0GeaC4",
+            "playlistId": "RDAMVMcSrAY0GeaC4",
+            "watchEndpointMusicSupportedConfigs": {
+             "watchEndpointMusicConfig": {
+              "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "Clave Especial"
+         },
+         {
+          "text": " • "
+         },
+         {
+          "text": "32 M reproducciones"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "MAÑA",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "MPREb_Z2lAFvfHKHW",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "badges": [
+     {
+      "musicInlineBadgeRenderer": {
+       "icon": {
+        "iconType": "MUSIC_EXPLICIT_BADGE"
+       }
+      }
+     }
+    ],
+    "playlistItemData": {
+     "videoId": "cSrAY0GeaC4"
+    }
+   }
+  },
+  {
+   "musicResponsiveListItemRenderer": {
+    "thumbnail": {
+     "musicThumbnailRenderer": {
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/PSnc_mRoD0uYqPjeNUCsVtVdfPqB23V-yd80yIfkmZnGCxGVaCp9NBjs6R3Oj2pub6_sh5_ls1xryRrG=w60-h60-l90-rj",
+         "width": 60,
+         "height": 60
+        },
+        {
+         "url": "https://yt3.googleusercontent.com/PSnc_mRoD0uYqPjeNUCsVtVdfPqB23V-yd80yIfkmZnGCxGVaCp9NBjs6R3Oj2pub6_sh5_ls1xryRrG=w120-h120-l90-rj",
+         "width": 120,
+         "height": 120
+        }
+       ]
+      }
+     }
+    },
+    "overlay": {
+     "musicItemThumbnailOverlayRenderer": {
+      "content": {
+       "musicPlayButtonRenderer": {
+        "playNavigationEndpoint": {
+         "watchEndpoint": {
+          "videoId": "CgbVAxKF-bk",
+          "playlistId": "RDAMVMCgbVAxKF-bk",
+          "watchEndpointMusicSupportedConfigs": {
+           "watchEndpointMusicConfig": {
+            "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "flexColumns": [
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "Sexo Nama",
+          "navigationEndpoint": {
+           "watchEndpoint": {
+            "videoId": "CgbVAxKF-bk",
+            "playlistId": "RDAMVMCgbVAxKF-bk",
+            "watchEndpointMusicSupportedConfigs": {
+             "watchEndpointMusicConfig": {
+              "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "Anuel AA",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCbBaYg2UToDaoOwo-R6xi4g",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+             }
+            }
+           }
+          }
+         },
+         {
+          "text": " y "
+         },
+         {
+          "text": "De La Rose"
+         },
+         {
+          "text": " • "
+         },
+         {
+          "text": "47 M reproducciones"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "musicResponsiveListItemFlexColumnRenderer": {
+       "text": {
+        "runs": [
+         {
+          "text": "Real Hasta La Muerte II",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "MPREb_QyFghw1wUbX",
+            "browseEndpointContextSupportedConfigs": {
+             "browseEndpointContextMusicConfig": {
+              "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "badges": [
+     {
+      "musicInlineBadgeRenderer": {
+       "icon": {
+        "iconType": "MUSIC_EXPLICIT_BADGE"
+       }
+      }
+     }
+    ],
+    "playlistItemData": {
+     "videoId": "CgbVAxKF-bk"
+    }
+   }
+  }
+ ],
+ "itemSize": "COLLECTION_STYLE_ITEM_SIZE_MEDIUM",
+ "numItemsPerColumn": "4"
+}

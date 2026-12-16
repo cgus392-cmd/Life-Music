@@ -40,6 +40,14 @@ class CrashHandler private constructor(
             return
         }
 
+        // 14-12 · Parche de Echo 1690396c (#926): si la conexión se cae a mitad de una petición en un hilo de fondo
+        // (cambio de wifi a datos, o el sistema cortando la red), esa petición ya falló y el resto de la app sigue bien.
+        // No hay por qué cerrar la app.
+        if (thread != android.os.Looper.getMainLooper().thread && esFallaDeRed(throwable)) {
+            Timber.w(throwable, "Falla de red sin atrapar en el hilo ${thread.name}: no se cierra la app")
+            return
+        }
+
         try {
             val crashLog = buildCrashLog(throwable)
             Timber.e(throwable, "App crashed")
@@ -62,6 +70,24 @@ class CrashHandler private constructor(
             Timber.e(e, "Error handling crash")
             defaultHandler?.uncaughtException(thread, throwable)
         }
+    }
+
+    /** ¿La falla, o alguna de sus causas, es de la conexión? Recorre la cadena sin quedarse en un ciclo. */
+    private fun esFallaDeRed(throwable: Throwable): Boolean {
+        val vistas = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Throwable, Boolean>())
+        var actual: Throwable? = throwable
+        while (actual != null && vistas.add(actual)) {
+            if (
+                actual is java.net.SocketException ||
+                actual is java.net.SocketTimeoutException ||
+                actual is java.net.UnknownHostException ||
+                actual is javax.net.ssl.SSLException
+            ) {
+                return true
+            }
+            actual = actual.cause
+        }
+        return false
     }
 
     private fun buildCrashLog(throwable: Throwable): String {

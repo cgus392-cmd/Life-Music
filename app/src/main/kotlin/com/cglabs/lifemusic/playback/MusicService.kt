@@ -116,7 +116,12 @@ import com.cglabs.lifemusic.constants.MediaSessionConstants.CommandToggleRepeatM
 import com.cglabs.lifemusic.constants.MediaSessionConstants.CommandToggleShuffle
 import com.cglabs.lifemusic.constants.MediaSessionConstants.CommandToggleStartRadio
 import com.cglabs.lifemusic.constants.PauseListenHistoryKey
+import com.cglabs.lifemusic.constants.CambiarConVolumenKey
+import com.cglabs.lifemusic.constants.NoVaConmigoAlbumesKey
+import com.cglabs.lifemusic.constants.NoVaConmigoArtistasKey
+import com.cglabs.lifemusic.constants.NoVaConmigoCancionesKey
 import com.cglabs.lifemusic.constants.PauseOnMute
+import com.cglabs.lifemusic.contenido.NoVaConmigo
 import com.cglabs.lifemusic.constants.PersistentQueueKey
 import com.cglabs.lifemusic.constants.PersistentShuffleAcrossQueuesKey
 import com.cglabs.lifemusic.constants.PlayerVolumeKey
@@ -145,6 +150,9 @@ import com.cglabs.lifemusic.constants.EnvolventePreset
 import com.cglabs.lifemusic.constants.EnvolventeSalaKey
 import com.cglabs.lifemusic.constants.EnvolventeTamano
 import com.cglabs.lifemusic.constants.EnvolventeTamanoKey
+import com.cglabs.lifemusic.constants.Orbita8dEnabledKey
+import com.cglabs.lifemusic.constants.Orbita8dProfundidadKey
+import com.cglabs.lifemusic.constants.Orbita8dSegundosKey
 import com.cglabs.lifemusic.constants.SkipSilenceKey
 import com.cglabs.lifemusic.constants.IpVersionKey
 import com.music.innertube.models.IpVersion
@@ -198,6 +206,7 @@ import com.cglabs.lifemusic.playback.queues.Queue
 import com.cglabs.lifemusic.playback.queues.YouTubeQueue
 import com.cglabs.lifemusic.playback.queues.filterExplicit
 import com.cglabs.lifemusic.playback.queues.filterVideoSongs
+import com.cglabs.lifemusic.playback.queues.paginaConAlgo
 import com.cglabs.lifemusic.utils.CoilBitmapLoader
 import com.cglabs.lifemusic.ui.screens.settings.DiscordPresenceManager
 import com.cglabs.lifemusic.utils.NetworkConnectivityObserver
@@ -281,6 +290,7 @@ class MusicService :
     
 
     private lateinit var audioManager: AudioManager
+    private var controlesPantallaApagada: ControlesPantallaApagada? = null
     // Wi-Fi Lock: Prevents modern Wi-Fi 6/7 routers from putting the Wi-Fi chip into
     // low-power sleep mode while music is actively streaming in the background.
     // Without this, the router's power-saving protocol (Target Wake Time) causes
@@ -510,8 +520,14 @@ class MusicService :
         val crossfeed: Float = 0f,
         val sala: Float = 0f,
         val tamano: SurroundAudioProcessor.Sala = SurroundAudioProcessor.Sala.MEDIA,
+        /** El 8D va aparte: se puede prender sin el envolvente. */
+        val orbita: Float = 0f,
+        val segundosPorVuelta: Float = SurroundAudioProcessor.VUELTA_NORMAL_S,
     ) {
-        fun aplicar(p: SurroundAudioProcessor) = p.setParams(amplitud, crossfeed, sala, tamano)
+        fun aplicar(p: SurroundAudioProcessor) {
+            p.setParams(amplitud, crossfeed, sala, tamano)
+            p.setOrbita(orbita, segundosPorVuelta)
+        }
     }
 
     /** Lo que suena ahora, 0..1, para el fondo del modo ambiente (ver LevelMeterAudioProcessor). */
@@ -685,6 +701,10 @@ class MusicService :
     private lateinit var ipVersion: IpVersion
 
     private var currentQueue: Queue = EmptyQueue
+
+    /** 15-12 · La carga de la página siguiente de la cola, y de cuál cola es. Nunca hay dos a la vez. */
+    private var cargaDeMas: Job? = null
+    private var colaDeLaCarga: Queue? = null
     var queueTitle: String? = null
 
     val currentMediaMetadata = MutableStateFlow<com.cglabs.lifemusic.models.MediaMetadata?>(null)
@@ -872,6 +892,7 @@ class MusicService :
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    refrescarControlesPantallaApagada()
                     if (!player.isPlaying) {
                         scope.launch(Dispatchers.IO) {
                             DiscordPresenceManager.stop()
@@ -879,6 +900,7 @@ class MusicService :
                     }
                 }
                 Intent.ACTION_SCREEN_ON -> {
+                    refrescarControlesPantallaApagada()
                     if (player.isPlaying) {
                         scope.launch {
                             currentSong.value?.let { song ->
@@ -925,6 +947,7 @@ class MusicService :
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        instancia = java.lang.ref.WeakReference(this)
 
         
         // Workaround for ForegroundServiceStartNotAllowedException
@@ -1009,6 +1032,27 @@ class MusicService :
         Timber.tag(TAG).d("Player successfully initialized")
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        controlesPantallaApagada = ControlesPantallaApagada(
+            context = this,
+            audioManager = audioManager,
+            estaSonando = {
+                player.playWhenReady &&
+                    (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
+            },
+            alSeguir = { player.play() },
+            alPausar = { player.pause() },
+            alSiguiente = { player.seekToNextMediaItem() },
+            alAnterior = { player.seekToPreviousMediaItem() },
+        )
+        scope.launch {
+            dataStore.data
+                .map { it[CambiarConVolumenKey] ?: false }
+                .distinctUntilChanged()
+                .collect {
+                    controlesPantallaApagada?.setUserEnabled(it)
+                    refrescarControlesPantallaApagada()
+                }
+        }
         abandonAudioFocus()
         setupAudioFocusRequest()
 
@@ -1061,21 +1105,10 @@ class MusicService :
 
         
         scope.launch {
+            // Aqui se saltaba al mismo punto de la cancion para que el cambio entrara. Desde la 2.3.0 el
+            // ecualizador pasa de un ajuste a otro con un fundido de 30 ms: mover una banda ya no corta.
             eqProfileRepository.activeProfile.collect { profile ->
-                if (profile != null) {
-                    val result = equalizerService.applyProfile(profile)
-                    if (result.isSuccess && player.playbackState == Player.STATE_READY && player.isPlaying) {
-                        
-                        
-                        
-                        player.seekTo(player.currentPosition)
-                    }
-                } else {
-                    equalizerService.disable()
-                    if (player.playbackState == Player.STATE_READY && player.isPlaying) {
-                        player.seekTo(player.currentPosition)
-                    }
-                }
+                if (profile != null) equalizerService.applyProfile(profile) else equalizerService.disable()
             }
         }
 
@@ -1394,25 +1427,35 @@ class MusicService :
                 val fuerza = (try { it[KaraokeVocalStrengthKey] } catch (e: Exception) { null }) ?: 85
                 if (activo) (fuerza.coerceIn(0, 100) / 100f) else 0f
             }
+            .combine(equalizerService.comparando) { fuerza, original -> if (original) 0f else fuerza }
             .distinctUntilChanged()
             .collect(scope) { fuerza -> vocalReducer?.setStrength(fuerza) }
 
-        // Sonido envolvente: cuatro cifras y un interruptor. Apagado, los tres
-        // parametros van a cero y el procesador deja pasar el buffer bit a bit.
+        // Sonido envolvente: cuatro cifras y un interruptor, y el 8D con el suyo.
+        // Apagado, todo va a cero y el procesador deja pasar el buffer bit a bit.
         dataStore.data
             .map {
                 val activo = (try { it[EnvolventeEnabledKey] } catch (e: Exception) { null }) ?: false
-                if (!activo) EnvolventeParams() else EnvolventeParams(
+                val orbitaActiva = (try { it[Orbita8dEnabledKey] } catch (e: Exception) { null }) ?: false
+                val sala = if (!activo) EnvolventeParams() else EnvolventeParams(
                     amplitud = ((try { it[EnvolventeAmplitudKey] } catch (e: Exception) { null }) ?: EnvolventePreset.SALA.amplitud) / 100f,
                     crossfeed = ((try { it[EnvolventeCrossfeedKey] } catch (e: Exception) { null }) ?: EnvolventePreset.SALA.crossfeed) / 100f,
                     sala = ((try { it[EnvolventeSalaKey] } catch (e: Exception) { null }) ?: EnvolventePreset.SALA.sala) / 100f,
                     tamano = when (try { it[EnvolventeTamanoKey] } catch (e: Exception) { null }) {
                         EnvolventeTamano.PEQUENA.name -> SurroundAudioProcessor.Sala.PEQUENA
                         EnvolventeTamano.GRANDE.name -> SurroundAudioProcessor.Sala.GRANDE
+                        EnvolventeTamano.PLACA.name -> SurroundAudioProcessor.Sala.PLACA
+                        EnvolventeTamano.CATEDRAL.name -> SurroundAudioProcessor.Sala.CATEDRAL
                         else -> SurroundAudioProcessor.Sala.MEDIA
                     },
                 )
+                if (!orbitaActiva) sala else sala.copy(
+                    orbita = ((try { it[Orbita8dProfundidadKey] } catch (e: Exception) { null }) ?: 75) / 100f,
+                    segundosPorVuelta = ((try { it[Orbita8dSegundosKey] } catch (e: Exception) { null }) ?: 7).toFloat(),
+                )
             }
+            // Audio Lab: mientras se mantiene presionado «oir el original», todo a cero.
+            .combine(equalizerService.comparando) { params, original -> if (original) EnvolventeParams() else params }
             .distinctUntilChanged()
             .collect(scope) { params ->
                 envolventeActual = params
@@ -1512,6 +1555,23 @@ class MusicService :
                 }
             }
 
+        // 15-12 · «Esto no va conmigo» mientras suena una radio. La primera lista solo se anota: no hubo cambio.
+        var apartadasAntes: NoVaConmigo.Lista? = null
+        dataStore.data
+            .map { prefs ->
+                NoVaConmigo.Lista(
+                    canciones = (try { prefs[NoVaConmigoCancionesKey] } catch (e: Exception) { null }).orEmpty(),
+                    artistas = (try { prefs[NoVaConmigoArtistasKey] } catch (e: Exception) { null }).orEmpty(),
+                    albumes = (try { prefs[NoVaConmigoAlbumesKey] } catch (e: Exception) { null }).orEmpty(),
+                )
+            }
+            .distinctUntilChanged()
+            .collect(scope) { ahora ->
+                val antes = apartadasAntes
+                apartadasAntes = ahora
+                if (antes != null) sacarDeLaRadio(antes, ahora)
+            }
+
         // Keep cached preferences in sync so Player.Listener callbacks can read
         // them without blocking the main thread.
         dataStore.data
@@ -1588,7 +1648,7 @@ class MusicService :
                     }
                 }.onSuccess { queue ->
                     runCatching {
-                        automixItems.value = queue.items.map { it.toMediaItem() }
+                        automixItems.value = sinLoQueNoVa(queue.items.map { it.toMediaItem() })
                     }.onFailure { error ->
                         Timber.tag(TAG).w(error, "Failed to restore automix queue, clearing data")
                         clearPersistedQueueFiles()
@@ -2478,6 +2538,11 @@ class MusicService :
                     queue.getInitialStatus()
                         .filterExplicit(dataStore.get(HideExplicitKey, false))
                         .filterVideoSongs(dataStore.get(HideVideoSongsKey, false) || dataStore.get(com.cglabs.lifemusic.constants.DataSaverEnabledKey, false))
+                        .let { estado ->
+                            if (!queue.esRadioCompleta) return@let estado
+                            val apartadas = loApartado()
+                            estado.sinLoApartado { apartadas.cabe(it) }
+                        }
                 }
             if (queue.preloadItem != null && player.playbackState == STATE_IDLE) return@launch
             if (initialStatus.title != null) {
@@ -2515,6 +2580,8 @@ class MusicService :
                 val shufflePlaylistFirst = dataStore.get(ShufflePlaylistFirstKey, false)
                 applyShuffleOrder(player.currentMediaItemIndex, player.mediaItemCount, shufflePlaylistFirst)
             }
+            // 15-12 · Si lo apartado dejó la radio corta, la página siguiente se pide ya y no al cambiar de canción.
+            if (queue.esRadioCompleta && currentQueue === queue) traerMasSiFalta()
         }
     }
 
@@ -2550,9 +2617,11 @@ class MusicService :
 
             try {
                 val initialStatus = withContext(Dispatchers.IO) {
+                    val apartadas = loApartado()
                     radioQueue.getInitialStatus()
                         .filterExplicit(dataStore.get(HideExplicitKey, false))
                         .filterVideoSongs(dataStore.get(HideVideoSongsKey, false) || dataStore.get(com.cglabs.lifemusic.constants.DataSaverEnabledKey, false))
+                        .sinLoApartado { apartadas.cabe(it) }
                 }
 
                 if (initialStatus.title != null) {
@@ -2560,9 +2629,10 @@ class MusicService :
                 }
 
                 
-                val radioItems = initialStatus.items.filter { item ->
-                    item.mediaId != currentMediaId
-                }
+                // 15-12 · Lo que queda antes de la actual sigue en la cola: la radio no lo repite, salvo que no traiga más.
+                val yaEstan = idsDeLaCola(currentIndex + 1)
+                val radioItems = initialStatus.items.filterNot { it.mediaId in yaEstan }
+                    .ifEmpty { initialStatus.items.filter { it.mediaId != currentMediaId } }
 
                 if (radioItems.isNotEmpty()) {
                     val itemCount = player.mediaItemCount
@@ -2579,6 +2649,7 @@ class MusicService :
                 }
 
                 currentQueue = radioQueue
+                traerMasSiFalta()
             } catch (e: Exception) {
                 
                 try {
@@ -2590,11 +2661,13 @@ class MusicService :
                             YouTube.related(relatedEndpoint).getOrNull()
                         }
                         relatedPage?.songs?.let { songs ->
-                            val radioItems = songs
-                                .filter { it.id != currentMediaId }
-                                .map { it.toMediaItem() }
-                                .filterExplicit(dataStore.get(HideExplicitKey, false))
-                                .filterVideoSongs(dataStore.get(HideVideoSongsKey, false) || dataStore.get(com.cglabs.lifemusic.constants.DataSaverEnabledKey, false))
+                            val radioItems = sinLoQueNoVa(
+                                songs
+                                    .filter { it.id != currentMediaId }
+                                    .map { it.toMediaItem() }
+                                    .filterExplicit(dataStore.get(HideExplicitKey, false))
+                                    .filterVideoSongs(dataStore.get(HideVideoSongsKey, false) || dataStore.get(com.cglabs.lifemusic.constants.DataSaverEnabledKey, false))
+                            )
 
                             if (radioItems.isNotEmpty()) {
                                 val itemCount = player.mediaItemCount
@@ -2636,16 +2709,16 @@ class MusicService :
                         .onSuccess { firstResult ->
                             YouTube.next(WatchEndpoint(playlistId = firstResult.endpoint.playlistId))
                                 .onSuccess { secondResult ->
-                                    automixItems.value = secondResult.items.map { song ->
+                                    automixItems.value = sinLoQueNoVa(secondResult.items.map { song ->
                                         song.toMediaItem()
-                                    }
+                                    })
                                 }
                                 .onFailure {
                                     
                                     if (firstResult.items.isNotEmpty()) {
-                                        automixItems.value = firstResult.items.map { song ->
+                                        automixItems.value = sinLoQueNoVa(firstResult.items.map { song ->
                                             song.toMediaItem()
-                                        }
+                                        })
                                     }
                                 }
                         }
@@ -2661,7 +2734,7 @@ class MusicService :
                                         .filter { it.id != currentSong.id }
                                         .map { it.toMediaItem() }
                                     if (filteredItems.isNotEmpty()) {
-                                        automixItems.value = filteredItems
+                                        automixItems.value = sinLoQueNoVa(filteredItems)
                                     }
                                 }.onFailure {
                                     
@@ -2671,7 +2744,7 @@ class MusicService :
                                                 .filter { it.id != currentSong.id }
                                                 .map { it.toMediaItem() }
                                             if (relatedItems.isNotEmpty()) {
-                                                automixItems.value = relatedItems
+                                                automixItems.value = sinLoQueNoVa(relatedItems)
 
                                             }
                                         }
@@ -3087,33 +3160,61 @@ class MusicService :
         }
 
         
-        if (dataStore.get(AutoLoadMoreKey, true) &&
-            reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
-            player.mediaItemCount - player.currentMediaItemIndex <= 5 &&
-            currentQueue.hasNextPage() &&
-            !(dataStore.get(DisableLoadMoreWhenRepeatAllKey, false) && player.repeatMode == REPEAT_MODE_ALL)
-        ) {
-            scope.launch(SilentHandler) {
-                val mediaItems = withContext(Dispatchers.IO) {
-                    currentQueue.nextPage()
-                        .filterExplicit(dataStore.get(HideExplicitKey, false))
-                        .filterVideoSongs(dataStore.get(HideVideoSongsKey, false) || dataStore.get(com.cglabs.lifemusic.constants.DataSaverEnabledKey, false))
-                }
-                if (player.playbackState != STATE_IDLE && mediaItems.isNotEmpty()) {
-                    player.addMediaItems(mediaItems)
-                    if (player.shuffleModeEnabled) {
-                        val shufflePlaylistFirst = dataStore.get(ShufflePlaylistFirstKey, false)
-                        applyShuffleOrder(player.currentMediaItemIndex, player.mediaItemCount, shufflePlaylistFirst)
-                    }
-                }
-            }
-        }
+        if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) traerMasSiFalta()
 
-        
+
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk()
         }
     }
+
+    /** Pide la página siguiente de la cola si quedan cinco canciones o menos. Solo en el hilo principal. */
+    private fun traerMasSiFalta() {
+        if (!dataStore.get(AutoLoadMoreKey, true) ||
+            player.mediaItemCount - player.currentMediaItemIndex > 5 ||
+            !currentQueue.hasNextPage() ||
+            (dataStore.get(DisableLoadMoreWhenRepeatAllKey, false) && player.repeatMode == REPEAT_MODE_ALL) ||
+            // 15-12 · Como en Echo: si esta cola ya está trayendo su página, no se pide otra vez. Al saltar rápido se
+            // pedía la misma dos veces y sus canciones quedaban repetidas.
+            (cargaDeMas?.isActive == true && colaDeLaCarga === currentQueue)
+        ) return
+
+        cargaDeMas?.cancel()
+        val cola = currentQueue
+        colaDeLaCarga = cola
+        cargaDeMas = scope.launch(SilentHandler) {
+            val mediaItems = paginaConAlgo(
+                intentos = if (cola.sinRepetidas) PAGINAS_SIN_NADA else 1,
+                hayMas = { currentQueue === cola && cola.hasNextPage() },
+            ) {
+                val pagina = withContext(Dispatchers.IO) {
+                    cola.nextPage()
+                        .filterExplicit(dataStore.get(HideExplicitKey, false))
+                        .filterVideoSongs(dataStore.get(HideVideoSongsKey, false) || dataStore.get(com.cglabs.lifemusic.constants.DataSaverEnabledKey, false))
+                        .let { if (cola.sinRepetidas) sinLoQueNoVa(it) else it }
+                }
+                if (cola.sinRepetidas) {
+                    val yaEstan = idsDeLaCola()
+                    pagina.filterNot { it.mediaId in yaEstan }
+                } else {
+                    pagina
+                }
+            }
+            // Mientras llegaba la página pudieron poner otra cola: estas canciones ya no son de aquí.
+            if (currentQueue !== cola) return@launch
+            if (player.playbackState != STATE_IDLE && mediaItems.isNotEmpty()) {
+                player.addMediaItems(mediaItems)
+                if (player.shuffleModeEnabled) {
+                    val shufflePlaylistFirst = dataStore.get(ShufflePlaylistFirstKey, false)
+                    applyShuffleOrder(player.currentMediaItemIndex, player.mediaItemCount, shufflePlaylistFirst)
+                }
+            }
+        }
+    }
+
+    /** Los ids de las primeras [cuantas] canciones de la cola (todas, si no se dice). Solo en el hilo principal. */
+    private fun idsDeLaCola(cuantas: Int = player.mediaItemCount): Set<String> =
+        (0 until cuantas.coerceAtMost(player.mediaItemCount)).mapTo(HashSet()) { player.getMediaItemAt(it).mediaId }
 
     /** Cuando fue el ultimo salto o adelanto: el «cargando» que le sigue no es un corte de red. */
     private var ultimoSaltoMs = 0L
@@ -3181,6 +3282,7 @@ class MusicService :
             scrobbleManager?.onSongStop()
             checkAndSubmitListenBrainzFinished()
         }
+        refrescarControlesPantallaApagada()
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -3203,6 +3305,7 @@ class MusicService :
         if (playWhenReady) {
             setupLoudnessEnhancer()
         }
+        refrescarControlesPantallaApagada()
     }
 
     override fun onEvents(
@@ -4035,6 +4138,11 @@ class MusicService :
             }
             val lockedQuality = activeQualityInCache ?: audioQuality
 
+            // 14-12 · Parche de Echo d4b1f6c4 (#974): los bytes de YouTube se guardan con el id de la canción, sin
+            // importar la calidad, así que al cambiarla se seguía oyendo la vieja. Si la marca no coincide, se botan.
+            if (!isFullyDownloaded && !mediaId.isLocalMediaId()) {
+                marcarCalidadDelCache(mediaId, lockedQuality.name)
+            }
 
             if (!shouldBypassCache) {
                 if (isFullyDownloaded) {
@@ -4384,8 +4492,73 @@ class MusicService :
         }
     }
 
+    private fun refrescarControlesPantallaApagada() {
+        val controles = controlesPantallaApagada ?: return
+        if (!::player.isInitialized) return
+        controles.update(player.playWhenReady, player.playbackState)
+    }
+
+    /** 2.3.0 · Ni el Automix ni la radio vuelven a poner lo que la persona apartó. */
+    private fun sinLoQueNoVa(items: List<MediaItem>): List<MediaItem> {
+        val lista = loApartado()
+        return if (lista.estaVacia()) items else items.filter { lista.cabe(it) }
+    }
+
+    private fun loApartado() = NoVaConmigo.Lista(
+        canciones = dataStore.get(NoVaConmigoCancionesKey, emptySet()),
+        artistas = dataStore.get(NoVaConmigoArtistasKey, emptySet()),
+        albumes = dataStore.get(NoVaConmigoAlbumesKey, emptySet()),
+    )
+
+    private fun NoVaConmigo.Lista.cabe(item: MediaItem): Boolean {
+        val meta = item.metadata
+        return cabe(
+            cancionId = meta?.id ?: item.mediaId,
+            artistaIds = meta?.artists?.mapNotNull { it.id }?.toSet() ?: emptySet(),
+            albumId = meta?.album?.id,
+        )
+    }
+
+    /**
+     * 15-12 · Lo que se acaba de apartar sale de una vez de las sugerencias y de la radio que está sonando. Una lista o
+     * un álbum que puso la persona no se toca, ni la cola de otro en «Escuchar juntos».
+     */
+    private suspend fun sacarDeLaRadio(antes: NoVaConmigo.Lista, ahora: NoVaConmigo.Lista) {
+        fun sobra(item: MediaItem) = antes.cabe(item) && !ahora.cabe(item)
+
+        automixItems.value = automixItems.value.filterNot(::sobra)
+        // En plena mezcla hay dos reproductores con la misma cola: se espera a que quede uno.
+        isCrossfading.first { !it }
+        val cola = currentQueue
+        if (!playerInitialized.value || !cola.sinRepetidas) return
+        if (listenTogetherManager.isInRoom && !listenTogetherManager.isHost) return
+
+        val sobran = NoVaConmigo.puestosQueSobran(
+            total = player.mediaItemCount,
+            actual = player.currentMediaItemIndex,
+            propias = if (cola.esRadioCompleta) 0 else originalQueueSize,
+        ) { sobra(player.getMediaItemAt(it)) }
+        sobran.forEach { player.removeMediaItem(it) }
+
+        // El gesto aparta y pasa a la siguiente. Si esa también era del artista apartado, apenas empezó: se salta.
+        val actual = player.currentMediaItem
+        if (cola.esRadioCompleta && actual != null && sobra(actual) &&
+            player.currentPosition < RECIEN_PUESTA_MS && player.hasNextMediaItem()
+        ) {
+            player.seekToNextMediaItem()
+        }
+        if (sobran.isEmpty()) return
+        scheduleCrossfade() // La mezcla ya preparada llevaba la cola de antes.
+        preloadUpcomingItems()
+        traerMasSiFalta()
+        if (dataStore.get(PersistentQueueKey, true)) saveQueueToDisk()
+    }
+
     override fun onDestroy() {
+        controlesPantallaApagada?.release()
+        controlesPantallaApagada = null
         isRunning = false
+        instancia = null
         nova?.apagar()
         novaJob.cancel()
         releasePrebuffered()
@@ -5890,6 +6063,12 @@ class MusicService :
     private fun volumenNominal(): Float = if (isMuted.value) 0f else playerVolume.value
 
     companion object {
+        /** 15-12 · Páginas seguidas de una radio que se piden si lo apartado o lo repetido las deja vacías. */
+        private const val PAGINAS_SIN_NADA = 3
+
+        /** 15-12 · Hasta aquí una canción apenas empezó. */
+        private const val RECIEN_PUESTA_MS = 3_000L
+
         const val ROOT = "root"
         const val SONG = "song"
         const val ARTIST = "artist"
@@ -5939,6 +6118,52 @@ class MusicService :
         @Volatile
         var isRunning = false
             private set
+
+        /** 14-12 · El servicio que está andando, sujeto con una referencia débil para no retenerlo. */
+        @Volatile
+        private var instancia: java.lang.ref.WeakReference<MusicService>? = null
+
+        /**
+         * 14-12 · Parche de Echo eb06f492: ¿un botón de música puede poner algo? Solo si el servicio anda y tiene cola.
+         * Si no, Media3 arrancaría el servicio en primer plano esperando una reanudación que nunca llega (ANR).
+         * Se llama en el hilo principal: el reproductor vive ahí.
+         */
+        fun puedeAtenderBotonDeMusica(): Boolean {
+            if (!isRunning) return false
+            val servicio = instancia?.get() ?: return false
+            return runCatching { servicio.player.mediaItemCount > 0 }.getOrDefault(false)
+        }
+
+        /** 14-12 · La marca de calidad que se le pone a los bytes guardados de una canción de YouTube. */
+        private const val CLAVE_CALIDAD_DEL_CACHE = "life-calidad"
+
+        /**
+         * 14-12 · Parche de Echo d4b1f6c4: los bytes guardados sobran si se guardaron en otra calidad. Los de antes de
+         * esta marca (sin marca) se quedan: no se sabe su calidad.
+         */
+        internal fun cacheDeOtraCalidad(guardada: String?, quiere: String): Boolean =
+            guardada != null && guardada != quiere
+    }
+
+    /**
+     * 14-12 · Parche de Echo d4b1f6c4, a nuestra manera (aquí no existe su `claimPlayerCache`). Bota los bytes de otra
+     * calidad y marca los nuevos. Los bytes viejos sin marca no reciben la de ahora, porque no se sabe en qué calidad
+     * se bajaron; los que se bajen después de vaciar sí la llevan.
+     */
+    private fun marcarCalidadDelCache(mediaId: String, calidad: String) {
+        runCatching {
+            val guardada = playerCache.getContentMetadata(mediaId).get(CLAVE_CALIDAD_DEL_CACHE, null as String?)
+            if (cacheDeOtraCalidad(guardada, calidad) && playerCache.getCachedSpans(mediaId).isNotEmpty()) {
+                Timber.tag(TAG).i("Se bota el cache $guardada de $mediaId: la calidad ahora es $calidad")
+                playerCache.removeResource(mediaId)
+            }
+            if (guardada != calidad && (guardada != null || playerCache.getCachedSpans(mediaId).isEmpty())) {
+                playerCache.applyContentMetadataMutations(
+                    mediaId,
+                    androidx.media3.datasource.cache.ContentMetadataMutations().set(CLAVE_CALIDAD_DEL_CACHE, calidad),
+                )
+            }
+        }.onFailure { Timber.tag(TAG).w(it, "No se pudo marcar la calidad del cache de $mediaId") }
     }
 
     private var preloadJob: kotlinx.coroutines.Job? = null

@@ -82,6 +82,14 @@ val ThumbnailCornerRadiusKey = floatPreferencesKey("thumbnailCornerRadius")
 val CropAlbumArtKey = booleanPreferencesKey("cropAlbumArt")
 val SeekExtraSeconds = booleanPreferencesKey("seekExtraSeconds")
 val PauseOnMute = booleanPreferencesKey("pauseOnMute")
+
+/** 2.3.0 · Mantener volumen +/− con la pantalla apagada cambia de canción. Apagado: el botón de silencio sigue funcionando. */
+val CambiarConVolumenKey = booleanPreferencesKey("cambiarConVolumen")
+
+/** 2.3.0 · «Esto no va conmigo»: cada valor es id + tabulador + nombre visible. */
+val NoVaConmigoCancionesKey = stringSetPreferencesKey("noVaConmigoCanciones")
+val NoVaConmigoArtistasKey = stringSetPreferencesKey("noVaConmigoArtistas")
+val NoVaConmigoAlbumesKey = stringSetPreferencesKey("noVaConmigoAlbumes")
 val ResumeOnBluetoothConnectKey = booleanPreferencesKey("resumeOnBluetoothConnect")
 val KeepScreenOn = booleanPreferencesKey("keepScreenOn")
 val DeveloperModeKey = booleanPreferencesKey("developerMode")
@@ -333,7 +341,12 @@ val EnvolventeSalaKey = intPreferencesKey("envolventeSala")
 val EnvolventeTamanoKey = stringPreferencesKey("envolventeTamano")
 val EnvolventePresetKey = stringPreferencesKey("envolventePreset")
 
-enum class EnvolventeTamano { PEQUENA, MEDIA, GRANDE }
+/** 8D (Audio Lab, 2.3.0): segundos que tarda una vuelta y que tan lejos llega a cada lado (0..100). */
+val Orbita8dEnabledKey = booleanPreferencesKey("orbita8dEnabled")
+val Orbita8dSegundosKey = intPreferencesKey("orbita8dSegundos")
+val Orbita8dProfundidadKey = intPreferencesKey("orbita8dProfundidad")
+
+enum class EnvolventeTamano { PEQUENA, MEDIA, GRANDE, PLACA, CATEDRAL }
 
 enum class EnvolventePreset(val amplitud: Int, val crossfeed: Int, val sala: Int, val tamano: EnvolventeTamano) {
     /** Auriculares: sobre todo crossfeed, casi sin sala. Quita la «cabeza partida». */
@@ -779,6 +792,9 @@ val AccountEmailKey = stringPreferencesKey("accountEmail")
 val AccountChannelHandleKey = stringPreferencesKey("accountChannelHandle")
 val UseLoginForBrowse = booleanPreferencesKey("useLoginForBrowse")
 val LastOpenedVersionCodeKey = intPreferencesKey("lastOpenedVersionCode")
+
+/** 2.3.0 · La pantalla del recorrido en la que va la persona: si la app se cierra, sigue ahí. */
+val RecorridoPasoKey = intPreferencesKey("recorridoPaso")
 
 val LanguageCodeToName =
     mapOf(

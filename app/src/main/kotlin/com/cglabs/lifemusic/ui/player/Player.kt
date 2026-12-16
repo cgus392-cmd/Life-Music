@@ -321,11 +321,10 @@ fun BottomSheetPlayer(
         key = PlayerBackgroundStyleKey,
         defaultValue = PlayerBackgroundStyleDefault
     )
-    // 2.1.x · Reproductor «Gota» (24-11): manda en vertical. Con el Mixed Editor mezclando o en horizontal queda el de
-    // siempre, que es el que sabe pintar la mezcla. Los textos y los iconos van en blanco, como con el fondo borroso.
+    // 2.1.x · Reproductor «Gota» (24-11): manda en vertical; en horizontal queda el de siempre. Desde la 2.3.0 tambien
+    // pinta la mezcla (MezclaGota). Los textos y los iconos van en blanco, como con el fondo borroso.
     val reproductorGota by rememberPreference(com.cglabs.lifemusic.constants.ReproductorGotaKey, false)
-    val mezclandoAhora by playerConnection.service.mixedEditor.collectAsState()
-    val gotaActiva = reproductorGota && !mezclandoAhora &&
+    val gotaActiva = reproductorGota &&
         LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
     val estadoGota = com.cglabs.lifemusic.ui.player.gota.rememberEstadoGota(
         activo = gotaActiva,
@@ -3106,6 +3105,7 @@ fun BottomSheetPlayer(
                             )
                         },
                         canvas = canvasArtwork,
+                        mezcla = com.cglabs.lifemusic.ui.player.gota.MezclaGota(activa = mezclando, tocadiscos = tocadiscos),
                         abajo = queueSheetState.collapsedBound,
                         modifier = Modifier
                             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
@@ -3225,6 +3225,10 @@ fun BottomSheetPlayer(
             showInlineLyrics = showInlineLyrics,
             playerBackground = playerBackground,
             gota = gotaActiva,
+            onAbrirMezcla = {
+                mostrarModoMezcla = true
+                com.cglabs.lifemusic.ui.guia.Guia.hecho(com.cglabs.lifemusic.ui.guia.Guia.EV_HOJA_MIX)
+            },
             onToggleLyrics = {
                 showInlineLyrics = !showInlineLyrics
             },

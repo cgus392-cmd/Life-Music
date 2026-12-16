@@ -173,7 +173,11 @@ private class Ola {
 }
 
 @Stable
-class EstadoGota internal constructor(val nivel: NivelGota, private val quieto: Boolean) {
+class EstadoGota internal constructor(nivelInicial: NivelGota, private val quieto: Boolean) {
+    /** Lo que este telefono aguanta. Puede bajar con Gota abierta: lo mide [VigiaDeCuadros], o lo pide el calor. */
+    var nivel by mutableStateOf(nivelInicial)
+        internal set
+
     /** Sin shader: el nivel ligero ([NivelGota]). */
     val sencillo: Boolean get() = nivel == NivelGota.LIGERO
 
@@ -198,6 +202,17 @@ class EstadoGota internal constructor(val nivel: NivelGota, private val quieto: 
 
     /** Se esta viendo el canvas: el agua descansa (CG, 24-11: no gastar la GPU en las dos cosas). */
     @Volatile var hayCanvas = false
+
+    /** El tocadiscos del Mixed Editor ocupa el lugar de la caratula: el agua no se pinta debajo. */
+    var tapada by mutableStateOf(false)
+
+    /** Gota abierta del todo y a la vista: solo asi cuentan los cuadros que se atrasan. */
+    @Volatile var aLaVista = false
+
+    /** Los cuadros se atrasan de verdad: hay que bajar un nivel. Lo pone [rememberEstadoGota]. */
+    internal var alAtrasarse: (() -> Unit)? = null
+    private val vigia = VigiaDeCuadros()
+    private var pintadoNs = 0L
 
     /** La caratula ya esta en su sitio y nadie la esta moviendo: se puede poner el canvas encima. */
     var asentada by mutableStateOf(false)
@@ -340,6 +355,17 @@ class EstadoGota internal constructor(val nivel: NivelGota, private val quieto: 
 
     /** Un cuadro. Devuelve false cuando ya no se mueve nada y se puede dormir. */
     fun paso(ahora: Long): Boolean {
+        val vigilar = aLaVista && !sencillo && !hayCanvas && !tapada && hundeA == 0f
+        if (!vigilar) vigia.pausa() else if (vigia.cuadro(ahora)) alAtrasarse?.invoke()
+        // En el nivel medio el agua va a 60 cuadros aunque la pantalla sea de 120: la mitad del trabajo y se ve igual.
+        if (nivel == NivelGota.MEDIO && ahora - pintadoNs in 0L..10_000_000L) return true
+        pintadoNs = ahora
+        val sigue = avanzar(ahora)
+        if (!sigue) vigia.pausa()
+        return sigue
+    }
+
+    private fun avanzar(ahora: Long): Boolean {
         val dt = if (antesNs == 0L) 0.016f else ((ahora - antesNs) / 1e9f).coerceIn(0f, 0.05f)
         antesNs = ahora
         val l = lado

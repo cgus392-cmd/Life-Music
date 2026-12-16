@@ -165,4 +165,89 @@ class SurroundTest {
         assertEquals(AudioProcessor.AudioFormat.NOT_SET, p.configure(AudioProcessor.AudioFormat(sampleRate, 1, C.ENCODING_PCM_16BIT)))
         assertEquals(AudioProcessor.AudioFormat.NOT_SET, p.configure(AudioProcessor.AudioFormat(sampleRate, 2, C.ENCODING_PCM_FLOAT)))
     }
+
+    // ---- Audio Lab (2.3.0) ---------------------------------------------------
+
+    private fun enOrbita(profundidad: Float, segundos: Float): SurroundAudioProcessor {
+        val p = SurroundAudioProcessor()
+        p.setParams(0f, 0f, 0f, Sala.MEDIA)
+        p.setOrbita(profundidad, segundos)
+        p.configure(estereo)
+        p.flush()
+        return p
+    }
+
+    @Test
+    fun laOrbitaPasaPorLosDosLados() {
+        // Vuelta de 4 s: a la cuarta parte esta del todo a la derecha, a las tres cuartas a la izquierda.
+        val s = procesar(enOrbita(1f, 4f), tono(440.0, 4.0, 1.0, 1.0))
+        val derecha = rmsDb(s, 1, 0.9, 1.1) - rmsDb(s, 0, 0.9, 1.1)
+        val izquierda = rmsDb(s, 0, 2.9, 3.1) - rmsDb(s, 1, 2.9, 3.1)
+        val centro = rmsDb(s, 0, 1.98, 2.02) - rmsDb(s, 1, 1.98, 2.02)
+        assertTrue("a la derecha: $derecha dB", derecha > 12)
+        assertTrue("a la izquierda: $izquierda dB", izquierda > 12)
+        assertTrue("por el centro: $centro dB", kotlin.math.abs(centro) < 1.5)
+    }
+
+    @Test
+    fun laOrbitaPorDetrasPierdeBrilloYNoGraves() {
+        // Delante es el segundo 0 (y el 4); justo detras, el 2.
+        val agudo = procesar(enOrbita(1f, 4f), tono(8_000.0, 4.0, 1.0, 1.0))
+        val grave = procesar(enOrbita(1f, 4f), tono(150.0, 4.0, 1.0, 1.0))
+        val agudoPierde = rmsDb(agudo, 0, 3.95, 4.0) - rmsDb(agudo, 0, 1.97, 2.02)
+        val gravePierde = rmsDb(grave, 0, 3.95, 4.0) - rmsDb(grave, 0, 1.97, 2.02)
+        assertTrue("agudos por detras: -$agudoPierde dB", agudoPierde > 3)
+        assertTrue("graves por detras: -$gravePierde dB", kotlin.math.abs(gravePierde) < 1.0)
+    }
+
+    @Test
+    fun laOrbitaApagadaVuelveABitABit() {
+        val p = enOrbita(1f, 4f)
+        procesar(p, tono(440.0, 1.0, 1.0, 1.0))
+        p.setOrbita(0f, 4f)
+        procesar(p, tono(440.0, 1.0, 1.0, 1.0))
+        val entrada = tono(440.0, 0.5, 1.0, 0.3)
+        assertArrayEquals(entrada, procesar(p, entrada))
+    }
+
+    @Test
+    fun laCatedralDuraMasQueLaSalaGrandeYTambienSeExtingue() {
+        val grande = procesar(configurado(0f, 0f, 1f, Sala.GRANDE), rafaga(2.5))
+        val catedral = procesar(configurado(0f, 0f, 1f, Sala.CATEDRAL), rafaga(7.0))
+        val dg = rmsDb(grande, 0, 1.6, 2.0)
+        val dc = rmsDb(catedral, 0, 1.6, 2.0)
+        val final = rmsDb(catedral, 0, 6.5, 7.0)
+        assertTrue("catedral $dc dB frente a grande $dg dB", dc - dg > 8)
+        assertTrue("se extingue: $final dB", final < -70)
+    }
+
+    @Test
+    fun laPlacaBrillaMasQueLaSalaMedia() {
+        fun brillo(sala: Sala): Double {
+            val n = (sampleRate * 1.5).toInt() * 2
+            fun cola(hz: Double): Double {
+                val s = ShortArray(n)
+                tono(hz, 0.5, 1.0, 1.0).copyInto(s)
+                return rmsDb(procesar(configurado(0f, 0f, 1f, sala), s), 0, 0.6, 0.8)
+            }
+            return cola(5_000.0) - cola(300.0)
+        }
+        val placa = brillo(Sala.PLACA)
+        val media = brillo(Sala.MEDIA)
+        assertTrue("placa $placa dB, media $media dB", placa - media > 6)
+    }
+
+    @Test
+    fun todoAlMaximoConUnaCancionFuerteNoRecorta() {
+        val p = configurado(1f, 1f, 1f, Sala.CATEDRAL)
+        p.setOrbita(1f, 3f)
+        val fuerte = ShortArray(sampleRate * 4) { i ->
+            val t = (i / 2).toDouble() / sampleRate
+            val lado = if (i % 2 == 0) 1.0 else -1.0
+            ((sin(2 * PI * 110 * t) * 0.6 + lado * sin(2 * PI * 330 * t) * 0.38) * 32_000).toInt().toShort()
+        }
+        val salida = procesar(p, fuerte)
+        val pegadas = salida.count { kotlin.math.abs(it.toInt()) >= 32_767 }
+        assertTrue("$pegadas de ${salida.size} en el techo", pegadas < salida.size / 100)
+    }
 }

@@ -31,6 +31,7 @@ import com.cglabs.lifemusic.db.entities.AlbumWithSongs
 import com.cglabs.lifemusic.db.entities.Artist
 import com.cglabs.lifemusic.db.entities.ArtistEntity
 import com.cglabs.lifemusic.db.entities.Event
+import com.cglabs.lifemusic.db.entities.EscuchaDePulso
 import com.cglabs.lifemusic.db.entities.EventWithSong
 import com.cglabs.lifemusic.db.entities.BeatInfoEntity
 import com.cglabs.lifemusic.db.entities.FormatEntity
@@ -294,6 +295,71 @@ interface DatabaseDao {
     )
     fun quickPicks(now: Long = System.currentTimeMillis()): Flow<List<Song>>
 
+    /**
+     * 15-12 · La misma lista, pero distinta en cada carga (idea de Echo, `quickPicks` con `randomSeed`): en vez de las 10
+     * más escuchadas de siempre, parte de 10 al azar. A diferencia de Echo, se sortean solo entre las que sí sonaron;
+     * las que nunca sonaron no tienen relacionadas y gastarían la semilla. El carro sigue con [quickPicks].
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT song.*
+        FROM (SELECT *, COUNT(1) AS referredCount
+              FROM related_song_map
+              GROUP BY relatedSongId) map
+                 JOIN song ON song.id = map.relatedSongId
+        WHERE songId IN (SELECT songId
+                         FROM (SELECT songId
+                               FROM event
+                               ORDER BY ROWID DESC
+                               LIMIT 5)
+                         UNION
+                         SELECT songId
+                         FROM (SELECT songId
+                               FROM event
+                               WHERE timestamp > :now - 86400000 * 7
+                               GROUP BY songId
+                               ORDER BY SUM(playTime) DESC
+                               LIMIT 5)
+                         UNION
+                         SELECT id
+                         FROM (SELECT id
+                               FROM song
+                               WHERE totalPlayTime > 0
+                               ORDER BY ((rowid * :semilla) & 2147483647), id
+                               LIMIT 10))
+        ORDER BY ((song.rowid * :semilla) & 2147483647), song.id
+        LIMIT 100
+    """,
+    )
+    fun quickPicksVariadas(semilla: Int, now: Long = System.currentTimeMillis()): Flow<List<Song>>
+
+    /** 15-12 · Carrusel de Inicio (port de Echo): lo que sonó hace poco, sin repetir, de lo último a lo primero. */
+    @Transaction
+    @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
+    @Query(
+        """
+        SELECT song.* FROM song
+        JOIN event ON song.id = event.songId
+        GROUP BY song.id
+        ORDER BY MAX(event.timestamp) DESC, MAX(event.rowId) DESC
+        LIMIT :limit
+    """,
+    )
+    fun recentlyPlayedSongs(limit: Int = 50): Flow<List<Song>>
+
+    /** 15-12 · Carrusel de Inicio (port de Echo): tu biblioteca, o sea lo guardado, los me gusta y lo que está en tus listas. */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM song
+        WHERE inLibrary IS NOT NULL OR liked
+          OR EXISTS (SELECT 1 FROM playlist_song_map WHERE songId = song.id)
+        ORDER BY rowId DESC
+    """,
+    )
+    fun carouselLibrarySongs(): Flow<List<Song>>
+
     @Transaction
     @Query(
         """
@@ -470,6 +536,20 @@ interface DatabaseDao {
 
     @Query("SELECT SUM(playTime) FROM event WHERE timestamp >= :fromTimeStamp AND timestamp <= :toTimeStamp")
     fun getTotalPlayTimeInRange(fromTimeStamp: Long, toTimeStamp: Long): Flow<Long?>
+
+    /** 2.3.0 · Escuchas del año, para el pulso. Sigue en el teléfono. */
+    @Query(
+        """
+        SELECT event.timestamp AS instante, event.playTime AS milis, event.songId AS cancionId, song.title AS titulo
+        FROM event JOIN song ON song.id = event.songId
+        WHERE event.timestamp >= :desde AND event.timestamp < :hasta
+        """
+    )
+    fun escuchasEntre(desde: Long, hasta: Long): Flow<List<EscuchaDePulso>>
+
+    /** 2.3.0 · Cuánto se escuchó entre dos instantes (milisegundos). Decide si el aro del pulso sale. */
+    @Query("SELECT COALESCE(SUM(playTime), 0) FROM event WHERE timestamp >= :desde AND timestamp < :hasta")
+    fun tiempoEscuchadoEntre(desde: Long, hasta: Long): Flow<Long>
 
     /** El Aguinaldo (01-12): las canciones distintas que sonaron al menos [minimoMs] en un rango (mision navideña). */
     @Query("SELECT DISTINCT songId FROM event WHERE timestamp >= :desde AND timestamp <= :hasta AND playTime >= :minimoMs")

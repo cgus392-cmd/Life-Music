@@ -51,6 +51,10 @@ constructor(
         get() = song.title
     override val thumbnailUrl: String?
         get() {
+            val propia = song.thumbnailUrl
+            if (song.isLocal && propia != null && propia.startsWith("content://") && !propia.contains("/audio/albumart/")) {
+                return propia
+            }
             if (song.isLocal) {
                 val mediaStoreAlbumId = song.albumId?.removePrefix("LOCAL_ALBUM_")?.toLongOrNull()
                 if (mediaStoreAlbumId != null && mediaStoreAlbumId > 0) {

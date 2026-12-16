@@ -7,7 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -96,8 +96,6 @@ import java.text.Collator
 import java.time.LocalDateTime
 import java.util.Locale
 import java.util.UUID
-import com.cglabs.lifemusic.ui.component.AutoPlaylistButton
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.IconButton
 
@@ -305,6 +303,23 @@ fun LibraryMixScreen(
                         filterContent()
                     }
 
+                    // Orden de Echo: primero las fundas, después el orden («Fecha añadida»)
+                    // justo encima de las listas que ordena.
+                    item(
+                        key = "auto_playlists_grid",
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        BibliotecaFundas(
+                            mostrarMeGusta = showLiked,
+                            mostrarDescargadas = showDownloaded,
+                            mostrarExportadas = showExported,
+                            mostrarCache = showCached,
+                            mostrarTop = showTop,
+                            top = topSize.toString(),
+                            onAbrir = { navController.navigate(it) },
+                        )
+                    }
+
                     item(
                         key = "header",
                         contentType = CONTENT_TYPE_HEADER,
@@ -312,90 +327,7 @@ fun LibraryMixScreen(
                         headerContent()
                     }
 
-                    item(
-                        key = "auto_playlists_grid",
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        FlowRow(
-                            maxItemsInEachRow = 2,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            val itemModifier = Modifier.weight(1f)
-                            if (showLiked) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.liked),
-                                    icon = R.drawable.favorite,
-                                    iconTint = Color(0xFFE57373),
-                                    onClick = { navController.navigate("auto_playlist/liked") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showDownloaded) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.offline),
-                                    icon = R.drawable.offline,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("auto_playlist/downloaded") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showExported) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.action_exported),
-                                    icon = R.drawable.download,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("auto_playlist/exported") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showCached) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.cached_playlist),
-                                    icon = R.drawable.cached,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("cache_playlist/cached") },
-                                    modifier = itemModifier
-                                )
-                            }
-
-                            if (showTop) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.my_top) + " $topSize",
-                                    icon = R.drawable.trending_up,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("top_playlist/$topSize") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            AutoPlaylistButton(
-                                title = stringResource(R.string.filter_local),
-                                icon = R.drawable.snippet_folder,
-                                iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                onClick = { navController.navigate("local_songs") },
-                                modifier = Modifier
-                                    .fillMaxWidth(0.5f)
-                                    .padding(end = 4.dp)
-                            )
-                        }
-                    }
-
-                    item(
-                        key = "playlists_header",
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        androidx.compose.material3.Text(
-                            text = "Playlists",
-                            style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)
-                        )
-                    }
-
-                    items(
+items(
                         items = allItems.distinctBy { it.id },
                         key = { it.id },
                         contentType = { CONTENT_TYPE_PLAYLIST },
@@ -554,6 +486,23 @@ fun LibraryMixScreen(
                         filterContent()
                     }
 
+                    // Orden de Echo: primero las fundas, después el orden («Fecha añadida»).
+                    item(
+                        key = "auto_playlists_grid",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        BibliotecaFundas(
+                            mostrarMeGusta = showLiked,
+                            mostrarDescargadas = showDownloaded,
+                            mostrarExportadas = showExported,
+                            mostrarCache = showCached,
+                            mostrarTop = showTop,
+                            top = topSize.toString(),
+                            onAbrir = { navController.navigate(it) },
+                        )
+                    }
+
                     item(
                         key = "header",
                         span = { GridItemSpan(maxLineSpan) },
@@ -562,92 +511,7 @@ fun LibraryMixScreen(
                         headerContent()
                     }
 
-                    item(
-                        key = "auto_playlists_grid",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        FlowRow(
-                            maxItemsInEachRow = 2,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            val itemModifier = Modifier.weight(1f)
-                            if (showLiked) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.liked),
-                                    icon = R.drawable.favorite,
-                                    iconTint = Color(0xFFE57373),
-                                    onClick = { navController.navigate("auto_playlist/liked") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showDownloaded) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.offline),
-                                    icon = R.drawable.offline,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("auto_playlist/downloaded") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showExported) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.action_exported),
-                                    icon = R.drawable.download,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("auto_playlist/exported") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showCached) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.cached_playlist),
-                                    icon = R.drawable.cached,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("cache_playlist/cached") },
-                                    modifier = itemModifier
-                                )
-                            }
-
-                            if (showTop) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.my_top) + " $topSize",
-                                    icon = R.drawable.trending_up,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("top_playlist/$topSize") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            AutoPlaylistButton(
-                                title = stringResource(R.string.filter_local),
-                                icon = R.drawable.snippet_folder,
-                                iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                onClick = { navController.navigate("local_songs") },
-                                modifier = Modifier
-                                    .fillMaxWidth(0.5f)
-                                    .padding(end = 4.dp)
-                            )
-                        }
-                    }
-
-                    item(
-                        key = "playlists_header",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        androidx.compose.material3.Text(
-                            text = "Playlists",
-                            style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)
-                        )
-                    }
-
-                    items(
+items(
                         items = allItems.distinctBy { it.id },
                         key = { it.id },
                         contentType = { CONTENT_TYPE_PLAYLIST },

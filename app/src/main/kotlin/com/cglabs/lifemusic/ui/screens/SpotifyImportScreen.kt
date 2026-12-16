@@ -318,8 +318,9 @@ private fun SpotifyImportProgressDialog(
     }
 }
 
+/** También lo abre el recorrido de bienvenida (2.3.0). */
 @Composable
-private fun SpotifyLoginSheet(
+internal fun SpotifyLoginSheet(
     onDismiss: () -> Unit,
     onCookiesCaptured: (spDc: String, spKey: String) -> Unit,
 ) {
@@ -476,8 +477,6 @@ private fun SpotifyLoginSheet(
     }
 }
 
-private const val SpotifyLoginUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-
 private fun WebView.destroySpotifyLoginWebView() {
     stopLoading()
     loadUrl("about:blank")
@@ -485,8 +484,18 @@ private fun WebView.destroySpotifyLoginWebView() {
     destroy()
 }
 
-@android.annotation.SuppressLint("SetJavaScriptEnabled")
+@android.annotation.SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 private fun WebView.configureSpotifyLoginWebView() {
+    // 15-12 · De Echo: sin esto, al deslizar dentro de la página se mueve la hoja y no la página.
+    setOnTouchListener { v, evento ->
+        when (evento.action) {
+            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE ->
+                v.parent?.requestDisallowInterceptTouchEvent(true)
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                v.parent?.requestDisallowInterceptTouchEvent(false)
+        }
+        false
+    }
     // Solo en compilaciones de depuracion: permite inspeccionar el WebView con
     // DevTools (adb forward + protocolo) para ver que cabeceras llegan a Google.
     if (com.cglabs.lifemusic.BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
@@ -498,10 +507,24 @@ private fun WebView.configureSpotifyLoginWebView() {
         setSupportZoom(true)
         builtInZoomControls = true
         displayZoomControls = false
+        loadWithOverviewMode = true
+        useWideViewPort = true
         mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-        userAgentString = SpotifyLoginUserAgent
+        // 15-12 · De Echo (#922): con un Chrome escrito a mano, Google responde «este navegador no es
+        // seguro». Se usa la versión real del teléfono, sin la marca de WebView, y no se manda el
+        // nombre de la app en X-Requested-With.
+        val deFabrica = userAgentString ?: android.webkit.WebSettings.getDefaultUserAgent(context)
+        userAgentString = navegadorParaSpotify(deFabrica)
+        if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+            @Suppress("DEPRECATION")
+            androidx.webkit.WebSettingsCompat.setRequestedWithHeaderOriginAllowList(this, emptySet())
+        }
     }
 }
+
+/** El navegador del teléfono tal cual, sin «; wv» ni «Version/4.0», que son las marcas de un WebView. */
+internal fun navegadorParaSpotify(deFabrica: String): String =
+    deFabrica.replace("; wv", "").replace(Regex("Version/\\d+\\.\\d+\\s*"), "")
 
 
 private class SpotifyLoginWebChromeClient(
@@ -880,7 +903,7 @@ private fun SpotifySourceThumbnail(source: SpotifyImportSourceUi) {
 }
 
 @Composable
-private fun SpotifyErrorDialog(
+internal fun SpotifyErrorDialog(
     message: String,
     onDismiss: () -> Unit,
 ) {

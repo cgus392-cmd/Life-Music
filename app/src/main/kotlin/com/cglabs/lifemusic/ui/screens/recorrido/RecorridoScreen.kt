@@ -7,7 +7,11 @@ import android.text.style.StyleSpan
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -35,13 +39,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -51,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -67,11 +75,14 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.cglabs.lifemusic.BuildConfig
 import com.cglabs.lifemusic.R
@@ -81,9 +92,13 @@ import com.cglabs.lifemusic.constants.BandasActivaKey
 import com.cglabs.lifemusic.constants.EstudioActivoKey
 import com.cglabs.lifemusic.constants.IconoAppKey
 import com.cglabs.lifemusic.constants.LastOpenedVersionCodeKey
+import com.cglabs.lifemusic.constants.RecorridoPasoKey
+import com.cglabs.lifemusic.spotifyimport.SpotifyImportViewModel
 import com.cglabs.lifemusic.ui.component.Aurora
 import com.cglabs.lifemusic.ui.component.EstadoNova
 import com.cglabs.lifemusic.ui.component.NovaMirada
+import com.cglabs.lifemusic.ui.screens.SpotifyErrorDialog
+import com.cglabs.lifemusic.ui.screens.SpotifyLoginSheet
 import com.cglabs.lifemusic.ui.screens.bandas.Acorde
 import com.cglabs.lifemusic.ui.screens.bandas.CabezaPersona
 import com.cglabs.lifemusic.ui.screens.bandas.IconoReaccion
@@ -92,12 +107,15 @@ import com.cglabs.lifemusic.ui.screens.estudio.TonoEstudio
 import com.cglabs.lifemusic.ui.screens.estudio.tonoDeEstudio
 import com.cglabs.lifemusic.ui.screens.settings.IconoDeLaApp
 import com.cglabs.lifemusic.utils.dataStore
+import com.cglabs.lifemusic.utils.get
 import com.cglabs.lifemusic.utils.rememberPreference
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
 
 /*
  * El recorrido de la 2.0 (maqueta «el recorrido es una cancion», aprobada por CG el
- * 28-10, Brand/maquetas/2026-10-28-recorrido-2-0): seis pantallas opacas a pantalla
+ * 28-10, Brand/maquetas/2026-10-28-recorrido-2-0): siete pantallas opacas a pantalla
  * completa, con la linea del logo como indicador y la cabeza coral en la pagina
  * actual. Reemplaza a la ventana de novedades, que era una capa y en algunos
  * telefonos dejaba ver lo de atras. Sale una vez por version, tambien al instalar.
@@ -120,7 +138,10 @@ private val CORAL = Color(0xFFFF6B3D)
 /** El trazo del logo (viewBox -14 0 116 100) y su cabeza coral. */
 private const val TRAZO = "M28 31 Q28 22 21 18 Q13 14 12 8 V80 Q12 92 24 92 Q36 92 36 80 V58 Q36 42 49 42 Q62 42 62 58 V90 V58 Q62 42 75 42 Q88 42 88 58 V90"
 
-private const val PASOS = 6
+private const val PASOS = 7
+
+/** La pantalla de elegir el ícono. */
+private const val PASO_ICONO = 5
 
 @Composable
 private fun sinMovimiento(): Boolean {
@@ -134,13 +155,19 @@ fun RecorridoScreen(navController: NavController) {
     val t = tonoDeEstudio()
     val escena = rememberCoroutineScope()
     val quieto = sinMovimiento()
-    val pager = rememberPagerState { PASOS }
-    var pasoQuieto by remember { mutableIntStateOf(0) }
+    // 15-12 · Al cambiar el ícono, Android cierra la app. Al volver, el recorrido sigue donde iba.
+    val desde = remember { (contexto.dataStore[RecorridoPasoKey] ?: 0).coerceIn(0, PASOS - 1) }
+    val pager = rememberPagerState(initialPage = desde) { PASOS }
+    var pasoQuieto by remember { mutableIntStateOf(desde) }
     val paso = if (quieto) pasoQuieto else pager.currentPage
+    LaunchedEffect(paso) { contexto.dataStore.edit { it[RecorridoPasoKey] = paso } }
 
     val terminar: () -> Unit = {
         escena.launch {
-            contexto.dataStore.edit { it[LastOpenedVersionCodeKey] = BuildConfig.VERSION_CODE }
+            contexto.dataStore.edit {
+                it[LastOpenedVersionCodeKey] = BuildConfig.VERSION_CODE
+                it.remove(RecorridoPasoKey)
+            }
             if (!navController.popBackStack()) navController.navigate("home")
         }
     }
@@ -189,7 +216,7 @@ private fun BotonCoral(texto: String, modifier: Modifier = Modifier, alTocar: ()
     ) { Text(texto, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp)) }
 }
 
-/** El indicador: la linea del logo con seis marcas; lo recorrido va lleno y la cabeza coral en la pagina actual. */
+/** El indicador: la linea del logo con una marca por pantalla; lo recorrido va lleno y la cabeza coral en la pagina actual. */
 @Composable
 private fun Avance(fraccion: Float, t: TonoEstudio, modifier: Modifier) {
     Canvas(modifier) {
@@ -214,10 +241,11 @@ private fun Pagina(i: Int, t: TonoEstudio) {
         Box(Modifier.fillMaxWidth().height(320.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
             when (i) {
                 0 -> Simbolo(t.txt, 190.dp)
-                1 -> Box(Modifier.size(200.dp)) { NovaMirada(EstadoNova.ESCUCHA, 0.4f, Aurora.MARCA, Modifier.fillMaxSize()) }
-                2 -> EscenaEstudio(t)
-                3 -> EscenaBandas(t)
-                4 -> EscenaIconos(t)
+                1 -> EscenaCanvas()
+                2 -> Box(Modifier.size(200.dp)) { NovaMirada(EstadoNova.ESCUCHA, 0.4f, Aurora.MARCA, Modifier.fillMaxSize()) }
+                3 -> EscenaEstudio(t)
+                4 -> EscenaBandas(t)
+                5 -> EscenaIconos(t)
                 else -> Image(
                     painterResource(R.drawable.novedades_20), contentDescription = null, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)),
@@ -226,10 +254,11 @@ private fun Pagina(i: Int, t: TonoEstudio) {
         }
         val (et, ti, p, donde) = when (i) {
             0 -> listOf(R.string.recorrido_pulso_et, R.string.recorrido_pulso_t, R.string.recorrido_pulso_p, 0)
-            1 -> listOf(R.string.recorrido_nova_et, R.string.recorrido_nova_t, R.string.recorrido_nova_p, R.string.recorrido_nova_donde)
-            2 -> listOf(R.string.recorrido_estudio_et, R.string.recorrido_estudio_t, R.string.recorrido_estudio_p, R.string.recorrido_estudio_donde)
-            3 -> listOf(R.string.recorrido_bandas_et, R.string.recorrido_bandas_t, R.string.recorrido_bandas_p, R.string.recorrido_bandas_donde)
-            4 -> listOf(R.string.recorrido_icono_et, R.string.recorrido_icono_t, R.string.recorrido_icono_p, R.string.recorrido_icono_donde)
+            1 -> listOf(R.string.recorrido_spotify_et, R.string.recorrido_spotify_t, R.string.recorrido_spotify_p, R.string.recorrido_spotify_donde)
+            2 -> listOf(R.string.recorrido_nova_et, R.string.recorrido_nova_t, R.string.recorrido_nova_p, R.string.recorrido_nova_donde)
+            3 -> listOf(R.string.recorrido_estudio_et, R.string.recorrido_estudio_t, R.string.recorrido_estudio_p, R.string.recorrido_estudio_donde)
+            4 -> listOf(R.string.recorrido_bandas_et, R.string.recorrido_bandas_t, R.string.recorrido_bandas_p, R.string.recorrido_bandas_donde)
+            5 -> listOf(R.string.recorrido_icono_et, R.string.recorrido_icono_t, R.string.recorrido_icono_p, R.string.recorrido_icono_donde)
             else -> listOf(R.string.recorrido_listo_et, R.string.recorrido_listo_t, R.string.recorrido_listo_p, 0)
         }
         Column(Modifier.padding(horizontal = 28.dp)) {
@@ -249,10 +278,88 @@ private fun Pagina(i: Int, t: TonoEstudio) {
             // Aurora, Estudio y Bandas vienen prendidos; aqui cada quien decide si los apaga.
             when (i) {
                 0 -> Interruptor(AuroraActivaKey, R.string.aurora_activa, R.string.recorrido_aurora_nota, t)
-                2 -> Interruptor(EstudioActivoKey, R.string.estudio_titulo, R.string.recorrido_interruptor_nota, t)
-                3 -> Interruptor(BandasActivaKey, R.string.bandas_titulo, R.string.recorrido_interruptor_nota, t)
+                1 -> ConectarSpotify(t)
+                3 -> Interruptor(EstudioActivoKey, R.string.estudio_titulo, R.string.recorrido_interruptor_nota, t)
+                4 -> Interruptor(BandasActivaKey, R.string.bandas_titulo, R.string.recorrido_interruptor_nota, t)
             }
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/**
+ * 2.3.0 · Los Canvas de Spotify solo salen con la cuenta conectada (comprobado el 15-12). Aquí se
+ * conecta sin salir del recorrido; es opcional y también está en la Biblioteca.
+ */
+@Composable
+private fun ConectarSpotify(t: TonoEstudio, modelo: SpotifyImportViewModel = hiltViewModel()) {
+    val estado by modelo.uiState.collectAsStateWithLifecycle()
+    var entrando by remember { mutableStateOf(false) }
+    var loPidio by remember { mutableStateOf(false) }
+    Button(
+        onClick = { loPidio = true; entrando = true },
+        enabled = !estado.isAuthenticated && !(loPidio && estado.isLoading),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.padding(top = 10.dp).fillMaxWidth().height(52.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = t.txt, contentColor = t.fondo,
+            disabledContainerColor = t.sup, disabledContentColor = t.txt,
+        ),
+    ) {
+        Icon(painterResource(R.drawable.ic_spotify), contentDescription = null, modifier = Modifier.size(20.dp))
+        Text(
+            when {
+                estado.isAuthenticated && estado.accountName.isNotBlank() -> stringResource(R.string.spotify_connected_as, estado.accountName)
+                estado.isAuthenticated -> stringResource(R.string.recorrido_spotify_lista)
+                loPidio && estado.isLoading -> stringResource(R.string.recorrido_spotify_conectando)
+                else -> stringResource(R.string.spotify_connect)
+            },
+            fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp),
+        )
+    }
+    if (entrando) {
+        SpotifyLoginSheet(
+            onDismiss = { entrando = false },
+            onCookiesCaptured = { spDc, spKey ->
+                entrando = false
+                modelo.connectWithCookies(spDc = spDc, spKey = spKey)
+            },
+        )
+    }
+    if (loPidio) estado.errorMessage?.let { SpotifyErrorDialog(message = it, onDismiss = modelo::dismissError) }
+}
+
+/** Una portada que se mueve: el agua de Gota en coral, con la nota del logo encima. */
+@Composable
+private fun EscenaCanvas() {
+    val fase = if (sinMovimiento()) {
+        0.6f
+    } else {
+        rememberInfiniteTransition(label = "canvas").animateFloat(
+            0f, (2 * PI).toFloat(), infiniteRepeatable(tween(6_000, easing = LinearEasing)), label = "fase",
+        ).value
+    }
+    Box(Modifier.size(172.dp, 288.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF2B1610))) {
+        Canvas(Modifier.fillMaxSize()) {
+            listOf(Triple(0.46f, 0.28f, 1), Triple(0.55f, 0.55f, -1), Triple(0.64f, 1f, 1)).forEachIndexed { k, (alto, fuerza, sentido) ->
+                val agua = Path()
+                val alturaOla = size.height * (0.035f - 0.006f * k)
+                agua.moveTo(0f, size.height)
+                for (i in 0..40) {
+                    val x = size.width * i / 40f
+                    agua.lineTo(x, size.height * alto + alturaOla * sin(i / 40f * 2f * PI.toFloat() + sentido * fase + k * 1.3f))
+                }
+                agua.lineTo(size.width, size.height)
+                agua.close()
+                drawPath(agua, CORAL.copy(alpha = fuerza))
+            }
+        }
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 46.dp)) { Simbolo(Color(0xFFFFF4EC), 92.dp) }
+        // El título y el artista, como se ven debajo de un Canvas.
+        Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
+            Box(Modifier.size(96.dp, 9.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF2B1610)))
+            Box(Modifier.padding(top = 8.dp).size(60.dp, 7.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x992B1610)))
         }
     }
 }
@@ -371,9 +478,10 @@ private fun EscenaBandas(t: TonoEstudio) {
 @Composable
 private fun EscenaIconos(t: TonoEstudio) {
     val contexto = LocalContext.current
+    val escena = rememberCoroutineScope()
     val (guardado, guardar) = rememberPreference(IconoAppKey, defaultValue = "carbon")
     val actual = IconoDeLaApp.de(guardado)
-    val aviso = stringResource(R.string.icono_aviso)
+    val aviso = stringResource(R.string.recorrido_icono_aviso)
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         IconoDeLaApp.entries.chunked(3).forEach { fila ->
             Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -383,9 +491,13 @@ private fun EscenaIconos(t: TonoEstudio) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.width(84.dp).clip(RoundedCornerShape(20.dp)).clickable {
                             if (!suyo) {
-                                IconoDeLaApp.poner(contexto, icono)
-                                guardar(icono.clave)
                                 Toast.makeText(contexto, aviso, Toast.LENGTH_LONG).show()
+                                guardar(icono.clave)
+                                escena.launch {
+                                    // Android cierra la app al cambiar el ícono: antes queda anotado el paso.
+                                    contexto.dataStore.edit { it[RecorridoPasoKey] = PASO_ICONO }
+                                    IconoDeLaApp.poner(contexto, icono)
+                                }
                             }
                         },
                     ) {

@@ -26,15 +26,34 @@ suspend fun buscarCanvas(item: MediaMetadata): CanvasArtwork? {
         val storefront = Locale.getDefault().country.lowercase(Locale.ROOT).takeIf { it.length == 2 } ?: "us"
         val artistaPedido = item.artists.joinToString { it.name }
         val album = item.album?.title ?: ""
-        val s = normalizeCanvasSongTitle(item.title)
-        val a = normalizeCanvasArtistName(artistaPedido)
+        val sNorm = normalizeCanvasSongTitle(item.title)
+        val aNorm = normalizeCanvasArtistName(artistaPedido)
 
-        val traido = echomusicCanvasProvider.getBySongArtist(s, a)
-            ?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
-            ?: TidalCanvasProvider.getBySongArtist(s, a, album)
-                ?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
-            ?: AppleMusicCanvasProvider.getBySongArtist(s, a, album, storefront)
-                ?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
+        // 14-12 · El orden de Echo:
+        // 1. la portada animada del álbum en Apple Music (los bucles de álbumes como el de Bad Bunny);
+        // 2. el Canvas de Spotify, con la sesión de la persona;
+        // 3. Apple Music por canción;
+        // 4. Tidal;
+        // 5. y, al final, el servidor de Echo, que antes iba primero.
+        // Se prueba con el título y el artista limpios y tal como vienen.
+        val traido = linkedSetOf(sNorm to aNorm, item.title to aNorm, sNorm to artistaPedido, item.title to artistaPedido)
+            .filter { (s, a) -> s.isNotBlank() && a.isNotBlank() }
+            .firstNotNullOfOrNull { (s, a) ->
+                if (album.isNotBlank()) {
+                    AppleMusicCanvasProvider.getByAlbumArtist(album = album, artist = a, storefront = storefront)
+                        ?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
+                        ?.let { return@firstNotNullOfOrNull it }
+                }
+                com.cglabs.lifemusic.spotify.Spotify.getCanvasForSong(title = s, artist = a)?.let { url ->
+                    return@firstNotNullOfOrNull CanvasArtwork(name = s, artist = a, animated = url)
+                }
+                AppleMusicCanvasProvider.getBySongArtist(s, a, album, storefront)
+                    ?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
+                    ?: TidalCanvasProvider.getBySongArtist(s, a, album)
+                        ?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
+                    ?: echomusicCanvasProvider.getBySongArtist(s, a)
+                        ?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
+            }
 
         traido?.takeIf { artwork ->
             val locales = splitAndNormalizeArtists(artistaPedido)

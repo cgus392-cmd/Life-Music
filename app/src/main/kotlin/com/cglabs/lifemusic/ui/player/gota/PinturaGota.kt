@@ -82,7 +82,7 @@ internal fun rememberPintorDeFondo(estado: EstadoGota): DrawScope.() -> Unit {
 }
 
 @Composable
-private fun rememberPincelDeFondo(p: PortadaGota?, sencillo: Boolean): (DrawScope.(Float) -> Unit)? = remember(p) {
+private fun rememberPincelDeFondo(p: PortadaGota?, sencillo: Boolean): (DrawScope.(Float) -> Unit)? = remember(p, sencillo) {
     when {
         p == null -> null
         !sencillo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
@@ -116,13 +116,14 @@ private fun rememberPincelDeFondo(p: PortadaGota?, sencillo: Boolean): (DrawScop
 /** Pinta la gota, la caratula y los aros. Va en la caja que ocupa todo el reproductor. */
 @Composable
 internal fun Modifier.agua(estado: EstadoGota): Modifier {
-    val pintor = remember {
+    val pintor = remember(estado.sencillo) {
         if (!estado.sencillo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) PintorDeAgua() else null
     }
     val paint = remember { Paint() }
     val sencillo = remember { PintorSencillo() }
     return drawBehind {
         estado.cuadro
+        if (estado.tapada) return@drawBehind
         val portada = estado.portada ?: return@drawBehind
         val lado = estado.lado
         if (lado <= 0f) return@drawBehind

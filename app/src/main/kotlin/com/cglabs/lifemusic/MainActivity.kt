@@ -213,7 +213,6 @@ import com.cglabs.lifemusic.ui.component.backdrop.backdrops.layerBackdrop
 import com.cglabs.lifemusic.ui.menu.YouTubeSongMenu
 import com.cglabs.lifemusic.ui.player.BottomSheetPlayer
 import com.cglabs.lifemusic.ui.screens.Screens
-import com.cglabs.lifemusic.ui.screens.SettingDialoge
 import com.cglabs.lifemusic.ui.screens.WelcomeDialog
 import com.cglabs.lifemusic.ui.screens.BoletinDeVersionDialog
 import com.cglabs.lifemusic.ui.screens.Boletines
@@ -293,6 +292,10 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var listenTogetherManager: com.cglabs.lifemusic.listentogether.ListenTogetherManager
+
+    // 14-12 · Para el Canvas de Spotify: la sesión se carga al abrir la app, no solo al entrar a la pestaña Spotify.
+    @Inject
+    lateinit var spotifyImportRepository: com.cglabs.lifemusic.spotifyimport.SpotifyImportRepository
     private lateinit var navController: NavHostController
     private var pendingIntent: Intent? = null
 
@@ -358,6 +361,12 @@ class MainActivity : ComponentActivity() {
             serviceConnection,
             BIND_AUTO_CREATE
         )
+
+        // 14-12 · La sesión de Spotify (si hay cuenta) para pedir los Canvas. Sin cuenta no hace nada; si el
+        // permiso venció, lo renueva con la cookie guardada. Nunca tumba la app.
+        lifecycleScope.launch {
+            runCatching { spotifyImportRepository.restoreSession() }
+        }
     }
 
     override fun onStop() {
@@ -777,6 +786,7 @@ class MainActivity : ComponentActivity() {
                         currentRoute!!.startsWith("album/") ||
                         currentRoute!!.startsWith("online_playlist/") ||
                         currentRoute!!.startsWith("local_playlist/") ||
+                        currentRoute!!.startsWith("spotify_playlist/") ||
                         currentRoute!!.startsWith("artist/")
                 }
 
@@ -975,7 +985,6 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(null)
                 }
                 val snackbarHostState = remember { SnackbarHostState() }
-                var showSettingDialoge by remember { mutableStateOf(false) }
 
                 val (lastOpenedVersionCode, setLastOpenedVersionCode) = rememberPreference(com.cglabs.lifemusic.constants.LastOpenedVersionCodeKey, -1)
                 var showWelcomeDialog by remember { mutableStateOf(false) }
@@ -1154,6 +1163,7 @@ class MainActivity : ComponentActivity() {
                     LocalContentColor provides if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
                     LocalPlayerConnection provides playerConnection,
                     LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
+                    LocalEstadoBarraDeArriba provides topAppBarScrollBehavior.state,
                     LocalDownloadUtil provides downloadUtil,
                     LocalShimmerTheme provides getShimmerTheme(),
                     LocalSyncUtils provides syncUtils,
@@ -1217,6 +1227,62 @@ class MainActivity : ComponentActivity() {
                                                     Icon(painterResource(R.drawable.lightbulb), contentDescription = "El Aguinaldo de Life Music", tint = androidx.compose.ui.graphics.Color(0xFFFFB547))
                                                 }
                                             }
+                                          // 2.3.0 · El aro de tu pulso del año (tanda 2, A): todo diciembre, con al
+                                          // menos una hora escuchada. Se dibuja cada vez que se abre la app (CG, 14-12).
+                                          val anioPulso = remember { java.time.LocalDate.now().year }
+                                          val milisDelAnio by remember(anioPulso) {
+                                              val (desde, hasta) = com.cglabs.lifemusic.contenido.PulsoDelAnio.rango(anioPulso)
+                                              database.tiempoEscuchadoEntre(desde, hasta)
+                                          }.collectAsState(initial = 0L)
+                                          val pulsoListo = com.cglabs.lifemusic.contenido.PulsoDelAnio.aroListo(
+                                              java.time.LocalDate.now(), milisDelAnio,
+                                          )
+                                          val descripcionCuenta = com.cglabs.lifemusic.ui.component.descripcionDeLaCuenta(pulsoListo, anioPulso)
+                                          // 2.3.0 · Un solo menú de la cuenta (tanda 2, A). Ajustes va directo; la hoja
+                                          // vieja en inglés ya no sale. 15-12: también sin la barra Aurora.
+                                          val (cookieCuenta) = rememberPreference(com.cglabs.lifemusic.constants.InnerTubeCookieKey, "")
+                                          val conSesion = remember(cookieCuenta) {
+                                              cookieCuenta.isNotEmpty() && "SAPISID" in com.music.innertube.utils.parseCookieString(cookieCuenta)
+                                          }
+                                          val nombreCuenta by homeViewModel.accountName.collectAsState()
+                                          val abrirEnlace = androidx.compose.ui.platform.LocalUriHandler.current
+                                          val menuDeLaCuenta: @Composable (Boolean, () -> Unit) -> Unit = { abierto, alCerrar ->
+                                              com.cglabs.lifemusic.ui.component.MenuDeLaCuenta(
+                                                  abierto = abierto,
+                                                  alCerrar = alCerrar,
+                                                  conSesion = conSesion,
+                                                  nombreCuenta = nombreCuenta,
+                                                  fotoCuenta = accountImageUrl,
+                                                  version = BuildConfig.VERSION_NAME,
+                                                  mostrarHistorial = showHistoryButton,
+                                                  mostrarJuntos = listenTogetherInTopBar,
+                                                  mostrarEstudio = estudioActivo,
+                                                  mostrarBandas = bandasActiva,
+                                                  alCuenta = { navController.navigate(if (conSesion) "settings/account" else "login") },
+                                                  alHistorial = { navController.navigate("history") },
+                                                  alEstadisticas = { navController.navigate("stats") },
+                                                  alJuntos = { navController.navigate("listen_together_from_topbar") },
+                                                  alEstudio = { navController.navigate("estudio") },
+                                                  alBandas = { navController.navigate("bandas") },
+                                                  alTraduccion = { navController.navigate("settings/ai") },
+                                                  alAjustes = { navController.navigate("settings") },
+                                                  alPrivacidad = { abrirEnlace.openUri(com.cglabs.lifemusic.constants.Repo.PRIVACY_POLICY) },
+                                                  alTerminos = { abrirEnlace.openUri(com.cglabs.lifemusic.constants.Repo.LEGAL_NOTICE) },
+                                                  tarjetaDelPulso = if (pulsoListo) {
+                                                      {
+                                                          com.cglabs.lifemusic.ui.component.TarjetaDelPulso(
+                                                              anio = anioPulso,
+                                                              alVer = {
+                                                                  alCerrar()
+                                                                  // 2c-1 (14-12): la pantalla del pulso del año.
+                                                                  navController.navigate("pulso")
+                                                              },
+                                                              alAhoraNo = alCerrar,
+                                                          )
+                                                      }
+                                                  } else null,
+                                              )
+                                          }
                                           if (!auroraActiva) {
                                                 // 1.3.1: la copa del prerregistro del nuevo concurso, desde
                                                 // que el servidor lo abre. Se refresca cada vez que se ve Inicio.
@@ -1264,24 +1330,26 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                     }
                                                 }
-                                                 IconButton(onClick = { showSettingDialoge = true }) {
-                                                    BadgedBox(badge = {}) {
+                                                var menuCuentaSinAurora by remember { mutableStateOf(false) }
+                                                Box {
+                                                    IconButton(onClick = { menuCuentaSinAurora = true }) {
                                                         if (accountImageUrl != null) {
                                                             AsyncImage(
                                                                 model = accountImageUrl,
-                                                                contentDescription = stringResource(R.string.account),
+                                                                contentDescription = descripcionCuenta,
                                                                 modifier = Modifier
                                                                     .size(24.dp)
                                                                     .clip(CircleShape)
                                                             )
-                                                         } else {
-                                                             Icon(
-                                                                 painter = painterResource(R.drawable.settings),
-                                                                 contentDescription = stringResource(R.string.account),
-                                                                 modifier = Modifier.size(24.dp)
-                                                             )
-                                                         }
+                                                        } else {
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.settings),
+                                                                contentDescription = descripcionCuenta,
+                                                                modifier = Modifier.size(24.dp)
+                                                            )
+                                                        }
                                                     }
+                                                    menuDeLaCuenta(menuCuentaSinAurora) { menuCuentaSinAurora = false }
                                                 }
                                           } else {
                                             // Transmitir: solo aparece cuando hay un aparato en la red
@@ -1291,6 +1359,12 @@ class MainActivity : ComponentActivity() {
                                             // Ajustes. Buscar queda solo abajo y la copa del concurso salió
                                             // (el concurso está en pausa).
                                             var menuFoto by remember { mutableStateOf(false) }
+                                            // 14-12 · CG: el saludo de entrada se comía el dibujo. El aro espera a
+                                            // que el saludo se cierre y entonces se dibuja frente a la persona.
+                                            val saludoEnPantalla = mostrarSaludo && !esPrimerArranque
+                                            val avanceAro = com.cglabs.lifemusic.ui.component.rememberAvanceDelAro(
+                                                pulsoListo && !saludoEnPantalla,
+                                            )
                                             Box {
                                                 IconButton(onClick = { menuFoto = true }) {
                                                     val aro = when {
@@ -1298,13 +1372,14 @@ class MainActivity : ComponentActivity() {
                                                         useDarkTheme -> Color.White.copy(alpha = 0.55f)
                                                         else -> Color.White.copy(alpha = 0.9f)
                                                     }
+                                                    val conAro = Modifier.aroDelPulso(avanceAro, aro, MaterialTheme.colorScheme.primary)
                                                     if (accountImageUrl != null) {
                                                         AsyncImage(
                                                             model = accountImageUrl,
-                                                            contentDescription = stringResource(R.string.account),
+                                                            contentDescription = descripcionCuenta,
                                                             modifier = Modifier
                                                                 .size(32.dp)
-                                                                .border(2.dp, aro, CircleShape)
+                                                                .then(conAro)
                                                                 .padding(2.dp)
                                                                 .clip(CircleShape)
                                                         )
@@ -1312,7 +1387,7 @@ class MainActivity : ComponentActivity() {
                                                         Box(
                                                             modifier = Modifier
                                                                 .size(32.dp)
-                                                                .border(2.dp, aro, CircleShape)
+                                                                .then(conAro)
                                                                 .padding(2.dp)
                                                                 .clip(CircleShape)
                                                                 .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -1320,27 +1395,13 @@ class MainActivity : ComponentActivity() {
                                                         ) {
                                                             Icon(
                                                                 painter = painterResource(R.drawable.person),
-                                                                contentDescription = stringResource(R.string.account),
+                                                                contentDescription = descripcionCuenta,
                                                                 modifier = Modifier.size(18.dp)
                                                             )
                                                         }
                                                     }
                                                 }
-                                                com.cglabs.lifemusic.ui.component.MenuDeLaFoto(
-                                                    abierto = menuFoto,
-                                                    alCerrar = { menuFoto = false },
-                                                    oscuro = useDarkTheme,
-                                                    mostrarHistorial = showHistoryButton,
-                                                    mostrarJuntos = listenTogetherInTopBar,
-                                                    alHistorial = { navController.navigate("history") },
-                                                    alEstadisticas = { navController.navigate("stats") },
-                                                    alJuntos = { navController.navigate("listen_together_from_topbar") },
-                                                    alAjustes = { showSettingDialoge = true },
-                                                    mostrarEstudio = estudioActivo,
-                                                    alEstudio = { navController.navigate("estudio") },
-                                                    mostrarBandas = bandasActiva,
-                                                    alBandas = { navController.navigate("bandas") },
-                                                )
+                                                menuDeLaCuenta(menuFoto) { menuFoto = false }
                                             }
                                           }
                                         },
@@ -1708,24 +1769,17 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    if (showSettingDialoge) {
-                        SettingDialoge(
-                            onDismissRequest = { showSettingDialoge = false },
-                            onNavigate = { route ->
-                                showSettingDialoge = false
-                                navController.navigate(route)
-                            },
-                            homeViewModel = homeViewModel
-                        )
-                    }
-
                     if (showWelcomeDialog) {
                         WelcomeDialog(
                             onDismissRequest = {
                                 showWelcomeDialog = false
                                 // Instalacion nueva de la 2.0: despues de la bienvenida, el recorrido.
-                                if (com.cglabs.lifemusic.ui.screens.recorrido.Recorrido.hayPara(BuildConfig.VERSION_CODE)) abrirRecorrido = true
-                                else setLastOpenedVersionCode(BuildConfig.VERSION_CODE)
+                                if (com.cglabs.lifemusic.ui.screens.recorrido.Recorrido.hayPara(BuildConfig.VERSION_CODE)) {
+                                    abrirRecorrido = true
+                                    // 15-12 · 0 = bienvenida vista y recorrido a medias. Si la app se cierra ahí (al
+                                    // cambiar el ícono, por ejemplo), vuelve al recorrido y no a la bienvenida.
+                                    setLastOpenedVersionCode(0)
+                                } else setLastOpenedVersionCode(BuildConfig.VERSION_CODE)
                             }
                         )
                     }
@@ -2011,3 +2065,10 @@ val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No Downl
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
 val LocalListenTogetherManager = staticCompositionLocalOf<com.cglabs.lifemusic.listentogether.ListenTogetherManager?> { null }
 val LocalIsPlayerExpanded = compositionLocalOf { false }
+
+/**
+ * 2.3.0 · El estado de la barra del título (cuánto se ha recogido al bajar). La Biblioteca lo usa para que sus
+ * píldoras y el interruptor suban pegados a la barra y no quede un hueco cuando la barra se esconde.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+val LocalEstadoBarraDeArriba = compositionLocalOf<androidx.compose.material3.TopAppBarState?> { null }

@@ -95,8 +95,9 @@ fun OldPlayerMenu(
     val playerConnection = LocalPlayerConnection.current ?: return
     val coroutineScope = rememberCoroutineScope()
     val playerVolume = playerConnection.service.playerVolume.collectAsState()
+    val hojaDeLaFicha = com.cglabs.lifemusic.ui.component.LocalBottomSheetPageState.current
 
-    
+
     val castHandler = remember(playerConnection) {
         try {
             playerConnection.service.castConnectionHandler
@@ -131,6 +132,12 @@ fun OldPlayerMenu(
     val (exportDirectoryUri) = rememberPreference(key = ExportDirectoryUriKey, defaultValue = "")
     val (exportingSongIds) = rememberPreference(key = ExportingSongIdsKey, defaultValue = "")
     val (exportedSongIds) = rememberPreference(key = ExportedSongIdsKey, defaultValue = "")
+    val (apartadasCanciones, setApartadasCanciones) =
+        rememberPreference(com.cglabs.lifemusic.constants.NoVaConmigoCancionesKey, emptySet())
+    val (apartadosArtistas, setApartadosArtistas) =
+        rememberPreference(com.cglabs.lifemusic.constants.NoVaConmigoArtistasKey, emptySet())
+    val (apartadosAlbumes, setApartadosAlbumes) =
+        rememberPreference(com.cglabs.lifemusic.constants.NoVaConmigoAlbumesKey, emptySet())
 
     val isExporting = remember(exportingSongIds, mediaMetadata.id) { exportingSongIds.split(",").contains(mediaMetadata.id) }
     val isExported = remember(exportedSongIds, mediaMetadata.id) { exportedSongIds.split(",").contains(mediaMetadata.id) }
@@ -347,6 +354,27 @@ fun OldPlayerMenu(
                             onClick = {
                                 onDismiss()
                                 com.cglabs.lifemusic.clip.ClipLanzador.abrir()
+                            }
+                        )
+                    )
+
+                    // 2.3.0 · Lo tenian los demas reproductores y Gota no (pedido de CG, 15-12).
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.canvas_recargar)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.refresh),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = {
+                                com.cglabs.lifemusic.ui.player.CanvasArtworkPlaybackCache.recargar(mediaMetadata.id)
+                                android.widget.Toast.makeText(
+                                    context, context.getString(R.string.canvas_recargando), android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                                onDismiss()
                             }
                         )
                     )
@@ -620,7 +648,27 @@ fun OldPlayerMenu(
                         )
                     }
 
-                    
+                    mediaMetadata.album?.let { album ->
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.view_album)) },
+                                description = { Text(text = album.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.album),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                },
+                                onClick = {
+                                    navController.navigate("album/${album.id}")
+                                    playerBottomSheetState.collapseSoft()
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+
                     val isInLibrary = librarySong?.song?.inLibrary != null
                     add(
                         Material3MenuItemData(
@@ -748,11 +796,103 @@ fun OldPlayerMenu(
                             }
                         )
                     )
+                    // 14-12 · La ficha de la canción también aquí: este es el menú de Gota y del reproductor clásico.
+                    if (com.cglabs.lifemusic.ui.screens.FICHA_DE_CANCION_VISIBLE) add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.ficha_cancion)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.artist),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = {
+                                onDismiss()
+                                hojaDeLaFicha.show {
+                                    com.cglabs.lifemusic.ui.screens.FichaDeCancionHoja(
+                                        cancionId = mediaMetadata.id,
+                                        titulo = mediaMetadata.title,
+                                        artista = mediaMetadata.artists.firstOrNull()?.name,
+                                        artistaId = mediaMetadata.artists.firstOrNull()?.id,
+                                        album = mediaMetadata.album?.title,
+                                        portada = mediaMetadata.thumbnailUrl,
+                                        artistas = mediaMetadata.artists.map { it.name },
+                                        alVerArtista = { id ->
+                                            navController.navigate("artist/$id")
+                                            playerBottomSheetState.collapseSoft()
+                                        },
+                                    )
+                                }
+                            }
+                        )
+                    )
+                    // 14-12 · «Esto no va conmigo» también aquí: Grok lo puso solo en PlayerMenu, y Gota usa este menú.
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.no_va_conmigo_cancion)) },
+                            description = { Text(text = stringResource(R.string.no_va_conmigo_desc)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.close),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = {
+                                setApartadasCanciones(
+                                    com.cglabs.lifemusic.contenido.NoVaConmigo.agregar(apartadasCanciones, mediaMetadata.id, mediaMetadata.title)
+                                )
+                                onDismiss()
+                            }
+                        )
+                    )
+                    mediaMetadata.artists.firstOrNull { it.id != null }?.let { artista ->
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.no_va_conmigo_artista, artista.name)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.close),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                },
+                                onClick = {
+                                    setApartadosArtistas(
+                                        com.cglabs.lifemusic.contenido.NoVaConmigo.agregar(apartadosArtistas, artista.id!!, artista.name)
+                                    )
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
+                    mediaMetadata.album?.let { album ->
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.no_va_conmigo_album)) },
+                                description = { Text(text = album.title) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.close),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                },
+                                onClick = {
+                                    setApartadosAlbumes(
+                                        com.cglabs.lifemusic.contenido.NoVaConmigo.agregar(apartadosAlbumes, album.id, album.title)
+                                    )
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
 
                     add(
                         Material3MenuItemData(
-                            title = { Text(text = stringResource(R.string.equalizer)) },
-                            description = { Text(text = stringResource(R.string.equalizer_desc)) },
+                            title = { Text(text = stringResource(R.string.audio_lab)) },
+                            description = { Text(text = stringResource(R.string.audio_lab_desc)) },
                             icon = {
                                 Icon(
                                     painter = painterResource(R.drawable.equalizer),
@@ -761,7 +901,8 @@ fun OldPlayerMenu(
                                 )
                             },
                             onClick = {
-                                navController.navigate("equalizer")
+                                navController.navigate("settings/audio_lab")
+                                playerBottomSheetState.collapseSoft()
                                 onDismiss()
                             }
                         )

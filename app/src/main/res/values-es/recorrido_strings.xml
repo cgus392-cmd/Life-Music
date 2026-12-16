@@ -7,6 +7,12 @@
     <string name="recorrido_pulso_et">Life Music 2.0</string>
     <string name="recorrido_pulso_t">Esto es Pulso</string>
     <string name="recorrido_pulso_p">La nota del logo es el pulso de lo que suena: late con la música y toma el color de cada canción. La app se ve nueva por dentro y por fuera.</string>
+    <string name="recorrido_spotify_et">Canvas</string>
+    <string name="recorrido_spotify_t">Conecta tu Spotify</string>
+    <string name="recorrido_spotify_p">Las portadas se mueven mientras suena la canción. Con tu cuenta ves también los Canvas de Spotify, y tus listas y tus «me gusta» quedan en la Biblioteca.</string>
+    <string name="recorrido_spotify_donde">Es opcional. Si prefieres después, está en <b>Biblioteca › Spotify</b>.</string>
+    <string name="recorrido_spotify_lista">Spotify conectado</string>
+    <string name="recorrido_spotify_conectando">Conectando…</string>
     <string name="recorrido_nova_et">Nuevo</string>
     <string name="recorrido_nova_t">Nova, tu DJ</string>
     <string name="recorrido_nova_p">Arma la música por bloques y habla entre canciones, como en la radio. Tú eliges su voz y cada cuántas canciones habla.</string>
@@ -29,6 +35,7 @@
     <string name="recorrido_icono_t">Elige tu ícono</string>
     <string name="recorrido_icono_p">Toca tu favorito. Puedes cambiarlo cuando quieras en Apariencia.</string>
     <string name="recorrido_icono_donde">Tu pantalla de inicio puede tardar <b>unos segundos</b> en mostrar el ícono nuevo.</string>
+    <string name="recorrido_icono_aviso">La app puede cerrarse para poner el ícono. Ábrela y sigues aquí.</string>
     <string name="recorrido_listo_et">Todo listo</string>
     <string name="recorrido_listo_t">A escuchar</string>
     <string name="recorrido_listo_p">Además, el TV se ve nuevo y Ajustes quedó más ordenado. Lo que trae cada versión lo encuentras en Ajustes › Novedades.</string>

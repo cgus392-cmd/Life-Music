@@ -787,6 +787,11 @@ private fun ThumbnailItem(
                                     )?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }?.let { return@firstNotNullOfOrNull it }
                                 }
 
+                                // 14-12 · Como Echo: el Canvas de Spotify, con la sesión de la persona.
+                                com.cglabs.lifemusic.spotify.Spotify.getCanvasForSong(title = s, artist = a)?.let { url ->
+                                    return@firstNotNullOfOrNull CanvasArtwork(name = s, artist = a, animated = url)
+                                }
+
                                 echomusicCanvasProvider.getBySongArtist(
                                     song = s,
                                     artist = a

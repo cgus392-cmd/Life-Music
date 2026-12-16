@@ -37,6 +37,7 @@ import coil3.compose.AsyncImage
 import com.music.innertube.YouTube
 import com.music.innertube.utils.parseCookieString
 import com.cglabs.lifemusic.LocalPlayerAwareWindowInsets
+import com.cglabs.lifemusic.clip.actividad
 import com.cglabs.lifemusic.constants.*
 import com.cglabs.lifemusic.ui.component.*
 import com.cglabs.lifemusic.ui.utils.backToMain
@@ -70,7 +71,9 @@ fun AccountSettingsScreen(
     val (useLoginForBrowse, onUseLoginForBrowseChange) = rememberPreference(UseLoginForBrowse, true)
     val (ytmSync, onYtmSyncChange) = rememberPreference(YtmSyncKey, true)
 
-    val homeViewModel: HomeViewModel = hiltViewModel()
+    // 15-12 · El de la actividad: aquí solo se usan el nombre y la foto, no hace falta cargar el Inicio otra vez.
+    val actividad = LocalContext.current.actividad() as? androidx.activity.ComponentActivity
+    val homeViewModel: HomeViewModel = if (actividad != null) hiltViewModel(actividad) else hiltViewModel()
     val accountSettingsViewModel: AccountSettingsViewModel = hiltViewModel()
     val accountName by homeViewModel.accountName.collectAsState()
     val accountImageUrl by homeViewModel.accountImageUrl.collectAsState()

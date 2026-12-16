@@ -1,142 +1,118 @@
 package com.cglabs.lifemusic.eq
 
-
-import android.annotation.SuppressLint
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import com.cglabs.lifemusic.eq.audio.CustomEqualizerAudioProcessor
 import com.cglabs.lifemusic.eq.data.ParametricEQ
 import com.cglabs.lifemusic.eq.data.SavedEQProfile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
-
+/**
+ * Lo que de verdad suena en el ecualizador. Son dos capas que se suman en un solo filtro:
+ *  - la **corrección de tus audífonos** (2.3.0, Audio Lab), que los deja parejos;
+ *  - **tu ajuste**, las diez bandas o un ajuste listo, que va encima.
+ *
+ * [comparar] las quita por un momento sin borrar nada, para oír el original. Puede haber varios reproductores a la vez
+ * (la mezcla entre canciones): todos llevan siempre lo mismo.
+ */
+@OptIn(UnstableApi::class)
 @Singleton
 class EqualizerService @Inject constructor() {
 
-    @SuppressLint("UnsafeOptInUsageError")
     private val audioProcessors = mutableListOf<CustomEqualizerAudioProcessor>()
-    private var pendingProfile: SavedEQProfile? = null
-    private var shouldDisable: Boolean = false
+    private var ajuste: SavedEQProfile? = null
+    private var audifonos: ParametricEQ? = null
+    private var puesto: ParametricEQ? = null
 
-    companion object {
-        private const val TAG = "EqualizerService"
-    }
+    private val _comparando = MutableStateFlow(false)
 
-    
-    @OptIn(UnstableApi::class)
+    /** Cierto mientras se oye el original. El envolvente y el 8D tambien lo miran, en MusicService. */
+    val comparando: StateFlow<Boolean> = _comparando.asStateFlow()
+
+    private val _ecualizacion = MutableStateFlow<ParametricEQ?>(null)
+
+    /** Todo lo que se está ecualizando, para dibujarlo. Null si no hay nada; al comparar no cambia. */
+    val ecualizacion: StateFlow<ParametricEQ?> = _ecualizacion.asStateFlow()
+
+    @Synchronized
     fun addAudioProcessor(processor: CustomEqualizerAudioProcessor) {
         audioProcessors.add(processor)
+        aplicarA(processor, puesto)
         Timber.tag(TAG).d("Audio processor added. Total: ${audioProcessors.size}")
-
-        
-        if (shouldDisable) {
-            processor.disable()
-            
-        } else if (pendingProfile != null) {
-            val profile = pendingProfile!!
-            applyProfileToProcessor(processor, profile)
-            
-        }
     }
 
-    
+    @Synchronized
     fun removeAudioProcessor(processor: CustomEqualizerAudioProcessor) {
         audioProcessors.remove(processor)
     }
 
-    
-    @OptIn(UnstableApi::class)
-    fun applyProfile(profile: SavedEQProfile): Result<Unit> {
-        if (audioProcessors.isEmpty()) {
-            Timber.tag(TAG)
-                .w("No audio processors set yet. Storing profile as pending: ${profile.name}")
-            pendingProfile = profile
-            shouldDisable = false
-            return Result.success(Unit)
-        }
-
-        pendingProfile = profile 
-        shouldDisable = false
-        
-        var success = true
-        var lastError: Exception? = null
-
-        audioProcessors.forEach { processor ->
-            try {
-                applyProfileToProcessor(processor, profile)
-            } catch (e: Exception) {
-                success = false
-                lastError = e
-            }
-        }
-
-        return if (success) Result.success(Unit) else Result.failure(lastError ?: Exception("Unknown error"))
+    /** Tu ajuste. */
+    @Synchronized
+    fun applyProfile(profile: SavedEQProfile): Result<Unit> = runCatching {
+        ajuste = profile
+        actualizar()
     }
 
-    private fun applyProfileToProcessor(processor: CustomEqualizerAudioProcessor, profile: SavedEQProfile) {
-        val parametricEQ = ParametricEQ(
-            preamp = profile.preamp,
-            bands = profile.bands
-        )
-        processor.applyProfile(parametricEQ)
-    }
-
-    
-    @OptIn(UnstableApi::class)
+    /** Quita tu ajuste; la corrección de los audífonos sigue, porque se prende y se apaga aparte. */
+    @Synchronized
     fun disable() {
-        if (audioProcessors.isEmpty()) {
-            Timber.tag(TAG).w("No audio processors set yet. Storing disable as pending")
-            shouldDisable = true
-            pendingProfile = null
-            return
-        }
-
-        shouldDisable = true 
-        pendingProfile = null
-
-        audioProcessors.forEach { processor ->
-            try {
-                processor.disable()
-            } catch (e: Exception) {
-                Timber.tag(TAG).e("Failed to disable equalizer: ${e.message}")
-            }
-        }
-        Timber.tag(TAG).d("Equalizer disabled on all processors")
+        ajuste = null
+        actualizar()
     }
 
-    
-    fun isInitialized(): Boolean {
-        return audioProcessors.isNotEmpty()
+    /** La corrección de tus audífonos, o null para quitarla. */
+    @Synchronized
+    fun corregirAudifonos(correccion: ParametricEQ?) {
+        if (audifonos == correccion) return
+        audifonos = correccion
+        actualizar()
     }
 
-    
-    @OptIn(UnstableApi::class)
-    fun isEnabled(): Boolean {
-        return audioProcessors.any { it.isEnabled() }
+    /** Mientras [oirOriginal] sea cierto, la música sale sin ecualizar. No cambia lo guardado. */
+    @Synchronized
+    fun comparar(oirOriginal: Boolean) {
+        if (_comparando.value == oirOriginal) return
+        _comparando.value = oirOriginal
+        actualizar()
     }
 
-    
-    fun getEqualizerInfo(): EqualizerInfo {
-        return EqualizerInfo(
-            supportsUnlimitedBands = true,
-            maxBands = Int.MAX_VALUE,
-            description = "Custom ExoPlayer AudioProcessor with biquad filters"
-        )
-    }
+    fun isInitialized(): Boolean = audioProcessors.isNotEmpty()
 
-    
+    fun isEnabled(): Boolean = _ecualizacion.value != null
+
+    @Synchronized
     fun release() {
-        
         audioProcessors.clear()
-        Timber.tag(TAG).d("Audio processor references cleared")
+    }
+
+    private fun actualizar() {
+        _ecualizacion.value = juntar(audifonos, ajuste)
+        val suena = if (_comparando.value) null else _ecualizacion.value
+        // Al mover una banda el ajuste llega dos veces (directo y por el repositorio): la segunda no repite el fundido.
+        if (suena == puesto) return
+        puesto = suena
+        audioProcessors.forEach { aplicarA(it, suena) }
+    }
+
+    private fun aplicarA(processor: CustomEqualizerAudioProcessor, eq: ParametricEQ?) {
+        if (eq == null) processor.disable() else processor.applyProfile(eq)
+    }
+
+    companion object {
+        private const val TAG = "EqualizerService"
+
+        /** Suma las dos capas en un solo filtro. Null si no hay nada que hacer. */
+        fun juntar(audifonos: ParametricEQ?, ajuste: SavedEQProfile?): ParametricEQ? {
+            if (audifonos == null && ajuste == null) return null
+            return ParametricEQ(
+                preamp = (audifonos?.preamp ?: 0.0) + (ajuste?.preamp ?: 0.0),
+                bands = audifonos?.bands.orEmpty() + ajuste?.bands.orEmpty(),
+            )
+        }
     }
 }
-
-
-data class EqualizerInfo(
-    val supportsUnlimitedBands: Boolean,
-    val maxBands: Int,
-    val description: String
-)

@@ -15,6 +15,48 @@ esa base**; para la historia anterior, consulte el repositorio de origen.
 
 ---
 
+## [2.3.0] — 2026-12-15
+
+Cierre de temporada: la última versión de 2026.
+
+### Añadido
+
+- **Canvas animados de Spotify**, con la cuenta conectada, además de los
+  proveedores que ya había. En Gota cuelgan de borde a borde.
+- **Audio Lab.** Ecualizador, 8D y envolvente con cinco espacios en una sola
+  pantalla, con un botón para oír el original. El limitador y los filtros vienen
+  de Echo (YumaPlayer / Mochy-Music, GPL-3.0); el margen automático es propio.
+- **Esto no va conmigo.** Aparta una canción, un artista o un álbum del Inicio,
+  la radio y el Automix.
+- **Ficha de la canción** y **pulso del año**, con imagen para compartir.
+- **Listas de Spotify** en la Biblioteca.
+- **Editor de canciones locales:** nombre, artista, portada y letra (`.lrc`).
+- **Cambiar de canción con el volumen**, con la pantalla apagada. Viene apagado.
+
+### Cambiado
+
+- **Gota se mide sola.** El nivel ya no sale solo de la memoria y los núcleos:
+  arranca prudente, cuenta los cuadros que llegan tarde y baja si hace falta.
+- **«Mezclar» ya no saca a Gota.** El tocadiscos, las ondas y «MIX» viven ahí.
+- **Inicio** con carrusel, aleatorio que descubre y radios sin repetidas.
+- **Ajustes** por grupos. El ecualizador quedó en español.
+- **Entrar a Spotify** usa el navegador real del teléfono, como en Echo, en vez
+  de uno escrito a mano que Google rechazaba.
+- **El recorrido de bienvenida** suma «Conecta tu Spotify», opcional.
+
+### Corregido
+
+- Los graves altos ya no distorsionan y mover una banda no hace saltar la canción.
+- La app ya no se cierra si la red se cae en un hilo de fondo.
+- El botón de play del audífono, el Bluetooth o el carro responde con la app sin
+  sonar.
+- Al cambiar la calidad, ya no se usa lo guardado en la calidad anterior.
+- El interruptor de Canvas vuelve a Ajustes › Apariencia. En un teléfono sencillo
+  venía apagado y no había cómo prenderlo.
+- Cambiar el ícono en el recorrido de bienvenida ya no lo empieza de cero.
+
+---
+
 ## [2.2.0] — 2026-12-13
 
 ### Añadido

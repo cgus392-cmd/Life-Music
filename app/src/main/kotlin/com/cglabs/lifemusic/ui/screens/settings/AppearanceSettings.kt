@@ -1743,7 +1743,30 @@ highlightKey: String? = null, seccion: String? = null) {
                     },
                     onClick = { onSwipeThumbnailChange(!swipeThumbnail) }
                 ),
-                
+                // 15-12 · Vuelve aquí: desde el 27-10 solo estaba en Estudio, que lo esconde en gama baja, y
+                // justo ahí ModoLigero lo apaga. No había cómo prenderlo.
+                Material3SettingsItem(
+                    isHighlighted = (highlightKey == stringResource(R.string.echomusic_canvas)),
+                    icon = painterResource(R.drawable.ic_canvas),
+                    title = { Text(stringResource(R.string.echomusic_canvas)) },
+                    description = { Text(stringResource(R.string.echomusic_canvas_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = canvasThumbnailAnimation,
+                            onCheckedChange = onCanvasThumbnailAnimationChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (canvasThumbnailAnimation) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onCanvasThumbnailAnimationChange(!canvasThumbnailAnimation) }
+                ),
                 Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.rotating_thumbnail)),
                     icon = painterResource(R.drawable.image),

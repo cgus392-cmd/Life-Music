@@ -6,14 +6,17 @@ import com.music.innertube.models.Artist
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.BrowseEndpoint
 import com.music.innertube.models.MusicCarouselShelfRenderer
+import com.music.innertube.models.MusicResponsiveListItemRenderer
 import com.music.innertube.models.MusicTwoRowItemRenderer
 import com.music.innertube.models.PlaylistItem
+import com.music.innertube.models.Run
 import com.music.innertube.models.SectionListRenderer
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
 import com.music.innertube.models.oddElements
 import com.music.innertube.models.filterExplicit
 import com.music.innertube.models.filterVideoSongs
+import com.music.innertube.models.splitBySeparator
 
 data class HomePage(
     val chips: List<Chip>?,
@@ -42,22 +45,68 @@ data class HomePage(
         val thumbnail: String?,
         val endpoint: BrowseEndpoint?,
         val items: List<YTItem>,
+        /** Todo lo de la seccion es transmision en vivo, como las estaciones «Para escuchar juntos». */
+        val soloEnVivo: Boolean = false,
     ) {
+        /**
+         * 15-12 · Las estaciones en vivo de YouTube Music, que la app no puede abrir. Como en Echo (dadb6325), se
+         * reconocen por sus tarjetas, en cualquier idioma; el titulo en ingles queda de respaldo.
+         */
+        val esEstacionEnVivo: Boolean
+            get() = soloEnVivo || title.contains("listen together", ignoreCase = true)
+
         companion object {
+            private const val EPISODIO_DE_PODCAST = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+
             fun fromMusicCarouselShelfRenderer(renderer: MusicCarouselShelfRenderer): Section? {
                 return Section(
                     title = renderer.header?.musicCarouselShelfBasicHeaderRenderer?.title?.runs?.firstOrNull()?.text ?: return null,
                     label = renderer.header.musicCarouselShelfBasicHeaderRenderer.strapline?.runs?.firstOrNull()?.text,
                     thumbnail = renderer.header.musicCarouselShelfBasicHeaderRenderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl(),
                     endpoint = renderer.header.musicCarouselShelfBasicHeaderRenderer.moreContentButton?.buttonRenderer?.navigationEndpoint?.browseEndpoint,
-                    items = renderer.contents.mapNotNull {
-                        it.musicTwoRowItemRenderer
-                    }.mapNotNull {
-                        fromMusicTwoRowItemRenderer(it)
-                    }.ifEmpty {
+                    // 15-12 · Como en Echo: las secciones que vienen en lista («Selecciones rapidas») tambien se leen.
+                    // Antes solo se leian las tarjetas y esas secciones se perdian enteras.
+                    items = renderer.contents.mapNotNull { contenido ->
+                        contenido.musicTwoRowItemRenderer?.let(::fromMusicTwoRowItemRenderer)
+                            ?: contenido.musicResponsiveListItemRenderer?.let(::deLaLista)
+                    }.filterNot { it is SongItem && it.musicVideoType == EPISODIO_DE_PODCAST }.ifEmpty {
                         return null
-                    }
+                    },
+                    // Una transmision en vivo es un video con una insignia que no es de las normales (la de explicito
+                    // si lo es).
+                    soloEnVivo = renderer.contents.isNotEmpty() && renderer.contents.all { contenido ->
+                        val tarjeta = contenido.musicTwoRowItemRenderer ?: return@all false
+                        tarjeta.navigationEndpoint.watchEndpoint?.videoId != null &&
+                            tarjeta.musicVideoType != EPISODIO_DE_PODCAST &&
+                            tarjeta.subtitleBadges?.any { it.musicInlineBadgeRenderer == null } == true
+                    },
                 )
+            }
+
+            /**
+             * Una fila de las secciones en lista. Se lee como en la busqueda, menos los artistas: aqui la segunda
+             * columna es «Artista • 32 M reproducciones», y si el artista no trae enlace la busqueda tomaria las
+             * reproducciones como si fueran su nombre.
+             */
+            private fun deLaLista(renderer: MusicResponsiveListItemRenderer): YTItem? {
+                val item = SearchSummaryPage.fromMusicResponsiveListItemRenderer(renderer)
+                if (item !is SongItem) return item
+                val grupos = renderer.flexColumns.getOrNull(1)
+                    ?.musicResponsiveListItemFlexColumnRenderer?.text?.runs
+                    ?.splitBySeparator().orEmpty().filter { it.isNotEmpty() }
+                fun List<Run>.conEnlace() =
+                    any { it.navigationEndpoint?.browseEndpoint != null }
+                val sinReproducciones =
+                    if (grupos.size > 1 && !grupos.last().conEnlace() && grupos.last().first().text.trim().firstOrNull()?.isDigit() == true) {
+                        grupos.dropLast(1)
+                    } else {
+                        grupos
+                    }
+                val artistas = (sinReproducciones.firstOrNull { it.conEnlace() } ?: sinReproducciones.lastOrNull())
+                    ?.oddElements()
+                    ?.map { Artist(name = it.text, id = it.navigationEndpoint?.browseEndpoint?.browseId) }
+                    .orEmpty()
+                return if (artistas.isEmpty()) item else item.copy(artists = artistas)
             }
 
             private fun fromMusicTwoRowItemRenderer(renderer: MusicTwoRowItemRenderer): YTItem? {
@@ -90,6 +139,8 @@ data class HomePage(
                                 )
                             },
                             duration = null,
+                            // 15-12 · Sin esto, «Ocultar videos» no reconocia los videos del Inicio.
+                            musicVideoType = renderer.musicVideoType,
                             thumbnail = renderer.thumbnailRenderer.musicThumbnailRenderer?.getThumbnailUrl()
                                 ?: return null,
                             explicit = renderer.subtitleBadges?.any {

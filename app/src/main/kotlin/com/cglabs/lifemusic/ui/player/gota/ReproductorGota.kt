@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,9 +79,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import com.cglabs.lifemusic.constants.NoVaConmigoArtistasKey
+import com.cglabs.lifemusic.constants.NoVaConmigoCancionesKey
+import com.cglabs.lifemusic.contenido.NoVaConmigo
+import com.cglabs.lifemusic.utils.rememberPreference
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -95,6 +106,8 @@ import com.cglabs.lifemusic.ui.component.backdrop.backdrops.emptyBackdrop
 import com.cglabs.lifemusic.ui.component.backdrop.backdrops.layerBackdrop
 import com.cglabs.lifemusic.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.cglabs.lifemusic.ui.player.CanvasArtworkPlayer
+import com.cglabs.lifemusic.ui.guia.Guia
+import com.cglabs.lifemusic.ui.guia.objetivoDeGuia
 import com.cglabs.lifemusic.ui.player.PlaybackError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -140,13 +153,29 @@ fun rememberEstadoGota(activo: Boolean, id: String?, url: String?): EstadoGota {
     val contexto = LocalContext.current
     val estado = remember {
         EstadoGota(
-            nivel = NivelGota.de(contexto),
+            nivelInicial = NivelGota.de(contexto),
             quieto = runCatching {
                 Settings.Global.getFloat(contexto.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
             }.getOrDefault(false),
         )
     }
-    LaunchedEffect(activo, id, url) {
+    // 2.3.0 · El nivel en vivo: lo que aguanta el telefono, lo medido con Gota abierta, y el calor o el ahorro de bateria.
+    val deLaApp by com.cglabs.lifemusic.ui.component.MedidaTelefono.nivel.collectAsState()
+    var deGota by remember { mutableStateOf(estado.nivel) }
+    LaunchedEffect(deLaApp, deGota) {
+        if (NivelGota.forzado() == null) estado.nivel = deGota.oMasLiviano(NivelGota.deLaApp(deLaApp))
+    }
+    DisposableEffect(estado) {
+        estado.alAtrasarse = {
+            if (NivelGota.forzado() == null) {
+                deGota = estado.nivel.bajar()
+                NivelGota.recordar(contexto, deGota)
+            }
+        }
+        onDispose { estado.alAtrasarse = null }
+    }
+    // Al pasar a sin shader la caratula se vuelve a preparar: su fondo trae la sombra ya puesta.
+    LaunchedEffect(activo, id, url, estado.sencillo) {
         if (activo && id != null) {
             estado.anunciar(id)
             estado.poner(PortadaGota.cargar(contexto, id, url, estado.sencillo))
@@ -167,6 +196,7 @@ fun ReproductorGota(
     verLetra: Boolean,
     letra: @Composable () -> Unit,
     canvas: CanvasArtwork?,
+    mezcla: MezclaGota,
     abajo: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -174,6 +204,21 @@ fun ReproductorGota(
     val alcance = rememberCoroutineScope()
     val accion by rememberUpdatedState(acciones)
     val dato by rememberUpdatedState(datos)
+
+    // 14-12 · «Esto no va conmigo» desde la carátula (idea 5 aprobada el 13-12: un gesto que la apaga con el vidrio).
+    val haptica = LocalHapticFeedback.current
+    val metaAhora by rememberUpdatedState(meta)
+    val textoNoVaConmigo = stringResource(R.string.no_va_conmigo)
+    val (apartadasCanciones, setApartadasCanciones) = rememberPreference(NoVaConmigoCancionesKey, emptySet())
+    val (apartadosArtistas, setApartadosArtistas) = rememberPreference(NoVaConmigoArtistasKey, emptySet())
+    var apartandoId by remember { mutableStateOf<String?>(null) }
+    val verApartar by animateFloatAsState(
+        targetValue = if (apartandoId != null && apartandoId == meta.id) 1f else 0f,
+        animationSpec = tween(if (apartandoId != null) 260 else 180),
+        label = "apartarGota",
+    )
+    // Si la canción cambia sola mientras el velo está abierto, el velo se va.
+    LaunchedEffect(meta.id) { if (apartandoId != meta.id) apartandoId = null }
 
     // El reloj: corre solo mientras algo se mueve.
     LaunchedEffect(estado) {
@@ -183,14 +228,21 @@ fun ReproductorGota(
             estado.esperar()
         }
     }
-    LaunchedEffect(expandido) { if (expandido) estado.emerger() }
+    LaunchedEffect(expandido) {
+        estado.aLaVista = expandido
+        if (expandido) estado.emerger()
+    }
+    DisposableEffect(estado) { onDispose { estado.aLaVista = false; estado.tapada = false } }
+    // Mientras el tocadiscos tapa la caratula, el agua y el canvas descansan; al acabar, la cancion nueva ya esta puesta.
+    val conTocadiscos = mezcla.tocadiscos?.tapaLaCaratula == true && !verLetra && datos.error == null
+    LaunchedEffect(conTocadiscos) { estado.tapada = conTocadiscos; estado.despertar() }
     LaunchedEffect(datos.sonando) { estado.calmar(!datos.sonando) }
     LaunchedEffect(verLetra) { estado.hundir(verLetra) }
     // Con Gota abierto, los botones de volumen mueven su barra; en el TV, el volumen sigue siendo del sistema.
     val volumen = rememberVolumenGota(teclas = expandido && !datos.transmitiendo)
 
     // El canvas, como en los demas reproductores. Encima de la caratula ya asentada; con el a la vista el agua descansa.
-    val conCanvas = canvas != null && expandido && estado.asentada && !verLetra && datos.error == null
+    val conCanvas = canvas != null && expandido && estado.asentada && !verLetra && !conTocadiscos && datos.error == null
     val verCanvas by animateFloatAsState(if (conCanvas) 1f else 0f, tween(if (conCanvas) 620 else 110), label = "canvasGota")
     var canvasALaVista by remember(canvas) { mutableStateOf(false) }
     val aguaQuieta = canvasALaVista && conCanvas
@@ -215,20 +267,69 @@ fun ReproductorGota(
     // graba nada: sin desenfoque ni lente, la copia seria identica al fondo que ya se ve debajo, que pone la hoja.
     val detras = rememberLayerBackdrop()
     val cristalDeLaPersona = LocalGlassEffectConfig.current
-    val cristalDeAqui = remember(cristalDeLaPersona) {
+    val cristalDeAqui = remember(cristalDeLaPersona, estado.sencillo) {
         // Un fondo ya borroso no gana nada con mas desenfoque ni con lente: quedan el tinte, el filo y la sombra.
         if (estado.sencillo) cristalDeLaPersona.copy(vibrancy = 0f, blurRadius = 0f, lensHeight = 0f, lensAmount = 0f) else cristalDeLaPersona
+    }
+    // 14-12 · Opción A de CG, «la gota que cuelga». El canvas es vertical y la carátula cuadrada: dentro de ella el
+    // video se salía del cuadro. Ahora cuelga de arriba, de borde a borde, y solo se redondea abajo, un poco más abajo
+    // de la cápsula del título. Lo de debajo toma el color del pie del video (oscurecido), no el de la carátula; va
+    // dentro de lo que muestrea el cristal, para que los botones de cristal tomen ese mismo color.
+    var fondoDelVideo by remember(canvas) { mutableStateOf<Color?>(null) }
+    val colorDeAbajo by androidx.compose.animation.animateColorAsState(
+        androidx.compose.ui.graphics.lerp(fondoDelVideo ?: Color.Black, Color.Black, 0.45f),
+        tween(500),
+        label = "pieDelCanvas",
+    )
+    var bajoDeLaCapsula by remember { mutableStateOf(0f) }
+    val hayGotaQueCuelga = canvas != null && verCanvas > 0.01f
+    val veloDelCanvas: @Composable () -> Unit = {
+        if (hayGotaQueCuelga) Box(Modifier.fillMaxSize().graphicsLayer { alpha = verCanvas }.background(colorDeAbajo))
     }
     Box(modifier.fillMaxSize()) {
         if (estado.sencillo) {
             Box(Modifier.fillMaxSize().graphicsLayer {}.agua(estado))
+            veloDelCanvas()
         } else if (estado.nivel == NivelGota.MEDIO) {
-            Box(Modifier.fillMaxSize().layerBackdrop(detras)) { FondoGota(estado) }
+            Box(Modifier.fillMaxSize().layerBackdrop(detras)) { FondoGota(estado); veloDelCanvas() }
             Box(Modifier.fillMaxSize().graphicsLayer {}.agua(estado))
         } else {
             Box(Modifier.fillMaxSize().layerBackdrop(detras)) {
                 FondoGota(estado)
                 Box(Modifier.fillMaxSize().agua(estado))
+                veloDelCanvas()
+            }
+        }
+        if (hayGotaQueCuelga && canvas != null) {
+            val radio = with(densidad) { (estado.lado * RADIO_GOTA).toDp() }.coerceAtLeast(24.dp)
+            val alto = if (bajoDeLaCapsula > 0f) with(densidad) { bajoDeLaCapsula.toDp() } + 18.dp else 520.dp
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(alto)
+                    .graphicsLayer { alpha = verCanvas; translationX = estado.arrastre }
+                    .clip(RoundedCornerShape(bottomStart = radio, bottomEnd = radio)),
+            ) {
+                CanvasArtworkPlayer(
+                    primaryUrl = canvas.animated,
+                    fallbackUrl = canvas.videoUrl,
+                    isPlaying = datos.sonando && expandido,
+                    alVerse = { canvasALaVista = it },
+                    alColorDeAbajo = { fondoDelVideo = Color(it) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                // Un velo suave arriba (la hora y la batería) y abajo (la letra y el título), para que se lean; el de
+                // abajo deja el pie del video del mismo tono que el color de debajo, y así no se nota la unión.
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.30f),
+                            0.12f to Color.Transparent,
+                            0.62f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.45f),
+                        ),
+                    ),
+                )
             }
         }
         CompositionLocalProvider(
@@ -279,6 +380,21 @@ fun ReproductorGota(
                                     val salto = if (it.x < size.width / 2f) -10_000L else 10_000L
                                     if (!dato.invitado) accion.buscar((posicion() + salto).coerceIn(0L, dato.duracion.coerceAtLeast(0L)))
                                 },
+                                // 14-12 · «Esto no va conmigo»: mantener presionada la carátula la apaga con el vidrio.
+                                onLongPress = {
+                                    if (!dato.invitado) {
+                                        haptica.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        apartandoId = metaAhora.id
+                                    }
+                                },
+                            )
+                        }
+                        .semantics {
+                            customActions = listOf(
+                                CustomAccessibilityAction(textoNoVaConmigo) {
+                                    apartandoId = metaAhora.id
+                                    true
+                                },
                             )
                         }
                         .pointerInput(Unit) {
@@ -319,16 +435,39 @@ fun ReproductorGota(
                         },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (canvas != null && verCanvas > 0.01f) {
-                            CanvasArtworkPlayer(
-                                primaryUrl = canvas.animated,
-                                fallbackUrl = canvas.videoUrl,
-                                isPlaying = datos.sonando && expandido,
-                                alVerse = { canvasALaVista = it },
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { alpha = verCanvas; translationX = estado.arrastre }
-                                    .clip(RoundedCornerShape(ladoDp * RADIO_GOTA)),
+                        // 14-12 · El canvas ya no va aquí: cuelga detrás, de borde a borde (ver «la gota que cuelga»).
+                        if (conTocadiscos && mezcla.tocadiscos != null) {
+                            com.cglabs.lifemusic.ui.player.tocadiscos.TocadiscosEnTarjeta(
+                                estado = mezcla.tocadiscos,
+                                lado = ladoDp,
+                                esquina = ladoDp * RADIO_GOTA,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                        }
+                        if (verApartar > 0.01f) {
+                            val artista = meta.artists.firstOrNull { !it.id.isNullOrBlank() }
+                            VeloDeApartar(
+                                avance = verApartar,
+                                radio = with(densidad) { (estado.lado * RADIO_GOTA).toDp() }.coerceAtLeast(24.dp),
+                                artista = artista?.name,
+                                alApartarCancion = {
+                                    setApartadasCanciones(NoVaConmigo.agregar(apartadasCanciones, meta.id, meta.title))
+                                    apartandoId = null
+                                    if (dato.puedeSiguiente) {
+                                        estado.proximaEntrada = Entrada.DERECHA
+                                        accion.siguiente()
+                                    }
+                                },
+                                alApartarArtista = {
+                                    val id = artista?.id
+                                    if (id != null) setApartadosArtistas(NoVaConmigo.agregar(apartadosArtistas, id, artista.name))
+                                    apartandoId = null
+                                    if (dato.puedeSiguiente) {
+                                        estado.proximaEntrada = Entrada.DERECHA
+                                        accion.siguiente()
+                                    }
+                                },
+                                alCancelar = { apartandoId = null },
                             )
                         }
                     }
@@ -349,7 +488,10 @@ fun ReproductorGota(
                 datos.error?.let { PlaybackError(error = it, retry = acciones.reintentar) }
             }
 
-            CapsulaDelTitulo(meta, datos, acciones)
+            // Dónde acaba la cápsula: hasta un poco más abajo de ella cuelga el canvas.
+            Box(Modifier.fillMaxWidth().onGloballyPositioned { bajoDeLaCapsula = it.positionInRoot().y - raizY + it.size.height }) {
+                CapsulaDelTitulo(meta, datos, acciones)
+            }
             Spacer(Modifier.height(12.dp))
             BarraGota(
                 estado = estado,
@@ -361,11 +503,91 @@ fun ReproductorGota(
                 volumen = volumen,
                 alBuscar = acciones.buscar,
             )
-            Spacer(Modifier.height(30.dp))
-            Controles(estado, datos, acciones)
-            Spacer(Modifier.height(30.dp))
+            ControlesOMezcla(mezcla) { Controles(estado, datos, acciones) }
         }
         }
+    }
+}
+
+// ─── Esto no va conmigo ────────────────────────────────────────────────────
+
+/**
+ * 14-12 · La carátula se apaga (un velo oscuro con su misma forma) y encima quedan dos botones de cristal: apartar la
+ * canción o al artista. Las dos pasan a la siguiente. Se deshace en Ajustes → Contenido. Tocar fuera cancela.
+ */
+@Composable
+private fun VeloDeApartar(
+    avance: Float,
+    radio: Dp,
+    artista: String?,
+    alApartarCancion: () -> Unit,
+    alApartarArtista: () -> Unit,
+    alCancelar: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = avance }
+            .clip(RoundedCornerShape(radio))
+            .background(Color.Black.copy(alpha = 0.60f))
+            .pointerInput(Unit) { detectTapGestures { alCancelar() } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp)
+                .graphicsLayer {
+                    val s = 0.94f + 0.06f * avance
+                    scaleX = s
+                    scaleY = s
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(R.string.no_va_conmigo),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = Color.White,
+            )
+            Text(
+                stringResource(R.string.no_va_conmigo_gesto_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.78f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp, bottom = 18.dp),
+            )
+            BotonDeVidrio(stringResource(R.string.no_va_conmigo_cancion), alApartarCancion)
+            if (artista != null) {
+                Spacer(Modifier.height(10.dp))
+                BotonDeVidrio(stringResource(R.string.no_va_conmigo_artista, artista), alApartarArtista)
+            }
+            Spacer(Modifier.height(6.dp))
+            androidx.compose.material3.TextButton(onClick = alCancelar) {
+                Text(stringResource(android.R.string.cancel), color = Color.White.copy(alpha = 0.86f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotonDeVidrio(texto: String, alTocar: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .cristal()
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = alTocar)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            texto,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -578,7 +800,11 @@ private val PAUSA_DER = floatArrayOf(0.63f, 0.18f, 0.75f, 0.18f, 0.75f, 0.82f, 0
 
 // ─── La fila de abajo ──────────────────────────────────────────────────────
 
-/** Cinco iconos sueltos sobre el agua, sin pastillas. Va en la barra de la cola: arrastrarla hacia arriba la abre. */
+/**
+ * Cinco iconos sueltos sobre el agua, sin pastillas. Va en la barra de la cola: arrastrarla hacia arriba la abre.
+ * Con la mezcla prendida entra uno mas, en verde: abre el estilo y el largo de la transicion, y con un toque largo hace
+ * una pasada del tocadiscos (lo mismo que la etiqueta verde de los demas reproductores).
+ */
 @Composable
 fun FilaGota(
     letraAbierta: Boolean,
@@ -589,6 +815,9 @@ fun FilaGota(
     alTemporizador: () -> Unit,
     alKaraoke: () -> Unit,
     alCola: () -> Unit,
+    mezclando: Boolean = false,
+    alMezcla: () -> Unit = {},
+    alEnsayarMezcla: () -> Unit = {},
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp),
@@ -598,22 +827,46 @@ fun FilaGota(
         IconoDeFila(R.drawable.apple_music_me, stringResource(R.string.lyrics), letraAbierta, alLetra, lado = 32.dp)
         IconoDeFila(if (audifonos) R.drawable.headset_applemusic else R.drawable.speaker_apple, null, false, alSalida)
         IconoDeFila(R.drawable.sleep_timer, stringResource(R.string.sleep_timer), temporizador != null, alTemporizador, temporizador)
+        if (mezclando) {
+            IconoDeFila(
+                R.drawable.mezclar, stringResource(R.string.mixed_titulo), true, alMezcla,
+                texto = stringResource(R.string.mixed_etiqueta), color = VERDE_MIX, alMantener = alEnsayarMezcla,
+                modifier = Modifier.objetivoDeGuia(Guia.ETIQUETA_MIX),
+            )
+        }
         IconoDeFila(R.drawable.mic, stringResource(R.string.karaoke_mode), false, alKaraoke)
         IconoDeFila(R.drawable.queue_music, stringResource(R.string.queue), false, alCola)
     }
 }
 
 @Composable
-private fun IconoDeFila(icono: Int, describe: String?, encendido: Boolean, onClick: () -> Unit, texto: String? = null, lado: Dp = 25.dp) {
+private fun RowScope.IconoDeFila(
+    icono: Int,
+    describe: String?,
+    encendido: Boolean,
+    onClick: () -> Unit,
+    texto: String? = null,
+    lado: Dp = 25.dp,
+    color: Color = Color.White,
+    alMantener: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val alfa by animateFloatAsState(if (encendido) 1f else 0.66f, tween(220), label = "filaGota")
     Column(
-        Modifier.size(54.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        // Hasta 54 de ancho; con seis iconos en una pantalla angosta ceden un poco entre todos.
+        modifier
+            .weight(1f, fill = false)
+            .widthIn(max = 54.dp)
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(CircleShape)
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = alMantener),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(painterResource(icono), contentDescription = describe, tint = Color.White.copy(alpha = alfa), modifier = Modifier.size(lado))
+        Icon(painterResource(icono), contentDescription = describe, tint = color.copy(alpha = alfa), modifier = Modifier.size(lado))
         if (texto != null) {
-            Text(texto, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = Color.White.copy(alpha = 0.86f), maxLines = 1)
+            Text(texto, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = color.copy(alpha = 0.86f), maxLines = 1)
         }
     }
 }

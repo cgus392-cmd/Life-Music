@@ -54,14 +54,6 @@ import com.cglabs.lifemusic.constants.AutomixEstilo
 import com.cglabs.lifemusic.constants.AutomixEstiloKey
 import com.cglabs.lifemusic.constants.AutomixModo
 import com.cglabs.lifemusic.constants.AutomixModoKey
-import com.cglabs.lifemusic.constants.EnvolventeAmplitudKey
-import com.cglabs.lifemusic.constants.EnvolventeCrossfeedKey
-import com.cglabs.lifemusic.constants.EnvolventeEnabledKey
-import com.cglabs.lifemusic.constants.EnvolventePreset
-import com.cglabs.lifemusic.constants.EnvolventePresetKey
-import com.cglabs.lifemusic.constants.EnvolventeSalaKey
-import com.cglabs.lifemusic.constants.EnvolventeTamano
-import com.cglabs.lifemusic.constants.EnvolventeTamanoKey
 import com.cglabs.lifemusic.constants.CrossfadeDurationKey
 import com.cglabs.lifemusic.constants.CrossfadeEnabledKey
 import com.cglabs.lifemusic.constants.CrossfadeGaplessKey
@@ -71,6 +63,7 @@ import com.cglabs.lifemusic.constants.DisableLoadMoreWhenRepeatAllKey
 import com.cglabs.lifemusic.constants.EnableGoogleCastKey
 import com.cglabs.lifemusic.constants.HistoryDuration
 import com.cglabs.lifemusic.constants.KeepScreenOn
+import com.cglabs.lifemusic.constants.CambiarConVolumenKey
 import com.cglabs.lifemusic.constants.PauseOnMute
 import com.cglabs.lifemusic.constants.PersistentQueueKey
 import com.cglabs.lifemusic.constants.PersistentShuffleAcrossQueuesKey
@@ -167,22 +160,6 @@ highlightKey: String? = null, seccion: String? = null) {
     )
     var showAutomixModoDialog by remember { mutableStateOf(false) }
     var showAutomixEstiloDialog by remember { mutableStateOf(false) }
-    val (envolventeEnabled, onEnvolventeEnabledChange) = rememberPreference(EnvolventeEnabledKey, defaultValue = false)
-    val (envolventePreset, onEnvolventePresetChange) = rememberEnumPreference(EnvolventePresetKey, defaultValue = EnvolventePreset.SALA)
-    val (envolventeAmplitud, onEnvolventeAmplitudChange) = rememberPreference(EnvolventeAmplitudKey, defaultValue = EnvolventePreset.SALA.amplitud)
-    val (envolventeCrossfeed, onEnvolventeCrossfeedChange) = rememberPreference(EnvolventeCrossfeedKey, defaultValue = EnvolventePreset.SALA.crossfeed)
-    val (envolventeSala, onEnvolventeSalaChange) = rememberPreference(EnvolventeSalaKey, defaultValue = EnvolventePreset.SALA.sala)
-    val (envolventeTamano, onEnvolventeTamanoChange) = rememberEnumPreference(EnvolventeTamanoKey, defaultValue = EnvolventePreset.SALA.tamano)
-    var showEnvolventePresetDialog by remember { mutableStateOf(false) }
-    var showEnvolventeTamanoDialog by remember { mutableStateOf(false) }
-    // El panel de efectos del fabricante (Samsung: «Calidad y efectos de sonido»,
-    // donde vive su Dolby Atmos). Si nadie responde al intent, la fila no existe.
-    val ctxEnvolvente = androidx.compose.ui.platform.LocalContext.current
-    val panelEfectosDelTelefono = remember(ctxEnvolvente) {
-        val intent = Intent(android.media.audiofx.AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
-            .putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, ctxEnvolvente.packageName)
-        if (intent.resolveActivity(ctxEnvolvente.packageManager) != null) intent else null
-    }
     val (crossfadeGapless, onCrossfadeGaplessChange) = rememberPreference(
         CrossfadeGaplessKey,
         defaultValue = true
@@ -287,6 +264,10 @@ highlightKey: String? = null, seccion: String? = null) {
         StopMusicOnTaskClearKey,
         defaultValue = false
     )
+    val (cambiarConVolumen, onCambiarConVolumenChange) = rememberPreference(
+        CambiarConVolumenKey,
+        defaultValue = false
+    )
     val (pauseOnMute, onPauseOnMuteChange) = rememberPreference(
         PauseOnMute,
         defaultValue = false
@@ -372,41 +353,6 @@ highlightKey: String? = null, seccion: String? = null) {
     }
 
 
-    if (showEnvolventePresetDialog) {
-        EnumDialog(
-            onDismiss = { showEnvolventePresetDialog = false },
-            onSelect = { preset ->
-                // El preset escribe las cuatro cifras; Personalizado no toca nada.
-                if (preset != EnvolventePreset.PERSONALIZADO) {
-                    onEnvolventeAmplitudChange(preset.amplitud)
-                    onEnvolventeCrossfeedChange(preset.crossfeed)
-                    onEnvolventeSalaChange(preset.sala)
-                    onEnvolventeTamanoChange(preset.tamano)
-                }
-                onEnvolventePresetChange(preset)
-                showEnvolventePresetDialog = false
-            },
-            title = stringResource(R.string.envolvente_preset),
-            current = envolventePreset,
-            values = EnvolventePreset.values().toList(),
-            valueText = { nombrePreset(it) }
-        )
-    }
-
-    if (showEnvolventeTamanoDialog) {
-        EnumDialog(
-            onDismiss = { showEnvolventeTamanoDialog = false },
-            onSelect = {
-                onEnvolventeTamanoChange(it)
-                onEnvolventePresetChange(EnvolventePreset.PERSONALIZADO)
-                showEnvolventeTamanoDialog = false
-            },
-            title = stringResource(R.string.envolvente_tamano),
-            current = envolventeTamano,
-            values = EnvolventeTamano.values().toList(),
-            valueText = { nombreTamano(it) }
-        )
-    }
     if (showAutomixEstiloDialog) {
         EnumDialog(
             onDismiss = { showAutomixEstiloDialog = false },
@@ -1018,129 +964,19 @@ highlightKey: String? = null, seccion: String? = null) {
                     },
                     onClick = { onSeekExtraSeconds(!seekExtraSeconds) }
                 ))
+                // El ecualizador, el envolvente y el 8D viven juntos en Audio Lab (2.3.0).
                 if (ver("sonido")) add(Material3SettingsItem(
-    isHighlighted = (highlightKey == stringResource(R.string.life_equalizer)),
+                    isHighlighted = (highlightKey == stringResource(R.string.audio_lab)),
                     icon = painterResource(R.drawable.life_equalizer),
-                    title = { Text(stringResource(R.string.life_equalizer)) },
-                    description = { Text(stringResource(R.string.life_equalizer_desc)) },
-                    onClick = { navController.navigate("settings/equalizer") }
+                    title = { Text(stringResource(R.string.audio_lab)) },
+                    description = { Text(stringResource(R.string.audio_lab_desc)) },
+                    onClick = { navController.navigate("settings/audio_lab") }
                 ))
             }
         )
         }
 
 
-
-        // Sonido envolvente (experimental): DSP propio, apagado de serie. Los
-        // presets escriben las cuatro cifras; mover un deslizador lo pasa a
-        // Personalizado. La ultima fila abre el panel de efectos del telefono
-        // (en Samsung es el Dolby Atmos de verdad), solo si el sistema lo tiene.
-        if (ver("sonido")) {
-        Material3SettingsGroup(
-            scrollState = scrollState,
-            title = stringResource(R.string.envolvente),
-            items = listOfNotNull(
-                Material3SettingsItem(
-                    isHighlighted = (highlightKey == stringResource(R.string.envolvente)),
-                    icon = painterResource(R.drawable.envolvente),
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.envolvente), modifier = Modifier.weight(1f, fill = false))
-                            EtiquetaExperimental()
-                        }
-                    },
-                    description = { Text(stringResource(R.string.envolvente_desc)) },
-                    trailingContent = {
-                        Switch(
-                            checked = envolventeEnabled,
-                            onCheckedChange = onEnvolventeEnabledChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (envolventeEnabled) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = { onEnvolventeEnabledChange(!envolventeEnabled) }
-                ),
-                if (envolventeEnabled) Material3SettingsItem(
-                    isHighlighted = (highlightKey == stringResource(R.string.envolvente_preset)),
-                    icon = painterResource(R.drawable.tune),
-                    title = { Text(stringResource(R.string.envolvente_preset)) },
-                    description = { Text(nombrePreset(envolventePreset)) },
-                    onClick = { showEnvolventePresetDialog = true }
-                ) else null,
-                if (envolventeEnabled) Material3SettingsItem(
-                    isHighlighted = (highlightKey == stringResource(R.string.envolvente_amplitud)),
-                    icon = painterResource(R.drawable.linear_scale),
-                    title = { Text(stringResource(R.string.envolvente_amplitud)) },
-                    description = {
-                        Column {
-                            Text(stringResource(R.string.envolvente_amplitud_desc))
-                            Slider(
-                                value = envolventeAmplitud.toFloat(),
-                                onValueChange = { onEnvolventeAmplitudChange(it.roundToInt()); onEnvolventePresetChange(EnvolventePreset.PERSONALIZADO) },
-                                valueRange = 0f..100f,
-                                steps = 19
-                            )
-                        }
-                    }
-                ) else null,
-                if (envolventeEnabled) Material3SettingsItem(
-                    isHighlighted = (highlightKey == stringResource(R.string.envolvente_crossfeed)),
-                    icon = painterResource(R.drawable.linear_scale),
-                    title = { Text(stringResource(R.string.envolvente_crossfeed)) },
-                    description = {
-                        Column {
-                            Text(stringResource(R.string.envolvente_crossfeed_desc))
-                            Slider(
-                                value = envolventeCrossfeed.toFloat(),
-                                onValueChange = { onEnvolventeCrossfeedChange(it.roundToInt()); onEnvolventePresetChange(EnvolventePreset.PERSONALIZADO) },
-                                valueRange = 0f..100f,
-                                steps = 19
-                            )
-                        }
-                    }
-                ) else null,
-                if (envolventeEnabled) Material3SettingsItem(
-                    isHighlighted = (highlightKey == stringResource(R.string.envolvente_sala)),
-                    icon = painterResource(R.drawable.linear_scale),
-                    title = { Text(stringResource(R.string.envolvente_sala)) },
-                    description = {
-                        Column {
-                            Text(stringResource(R.string.envolvente_sala_desc))
-                            Slider(
-                                value = envolventeSala.toFloat(),
-                                onValueChange = { onEnvolventeSalaChange(it.roundToInt()); onEnvolventePresetChange(EnvolventePreset.PERSONALIZADO) },
-                                valueRange = 0f..100f,
-                                steps = 19
-                            )
-                        }
-                    }
-                ) else null,
-                if (envolventeEnabled) Material3SettingsItem(
-                    isHighlighted = (highlightKey == stringResource(R.string.envolvente_tamano)),
-                    icon = painterResource(R.drawable.fullscreen),
-                    title = { Text(stringResource(R.string.envolvente_tamano)) },
-                    description = { Text(nombreTamano(envolventeTamano)) },
-                    onClick = { showEnvolventeTamanoDialog = true }
-                ) else null,
-                if (panelEfectosDelTelefono != null) Material3SettingsItem(
-                    isHighlighted = (highlightKey == stringResource(R.string.envolvente_telefono)),
-                    icon = painterResource(R.drawable.settings),
-                    title = { Text(stringResource(R.string.envolvente_telefono)) },
-                    description = { Text(stringResource(R.string.envolvente_telefono_desc)) },
-                    onClick = {
-                        try { context.startActivity(panelEfectosDelTelefono) } catch (e: Exception) { /* sin panel: la fila no deberia existir */ }
-                    }
-                ) else null,
-            )
-        )
-        }
 
         Spacer(modifier = Modifier.height(16.dp))
         Spacer(modifier = Modifier.height(16.dp))
@@ -1427,6 +1263,28 @@ highlightKey: String? = null, seccion: String? = null) {
                     onClick = { onStopMusicOnTaskClearChange(!stopMusicOnTaskClear) }
                 ),
                 Material3SettingsItem(
+                    isHighlighted = (highlightKey == stringResource(R.string.cambiar_con_volumen)),
+                    icon = painterResource(R.drawable.volume_up),
+                    title = { Text(stringResource(R.string.cambiar_con_volumen)) },
+                    description = { Text(stringResource(R.string.cambiar_con_volumen_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = cambiarConVolumen,
+                            onCheckedChange = onCambiarConVolumenChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (cambiarConVolumen) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onCambiarConVolumenChange(!cambiarConVolumen) }
+                ),
+                Material3SettingsItem(
     isHighlighted = (highlightKey == stringResource(R.string.pause_music_when_media_is_muted)),
                     icon = painterResource(R.drawable.volume_off_pause),
                     title = { Text(stringResource(R.string.pause_music_when_media_is_muted)) },
@@ -1551,35 +1409,4 @@ private fun textoEstiloAutomix(estilo: AutomixEstilo) = when (estilo) {
     AutomixEstilo.CIERRE -> R.string.automix_estilo_cierre
     AutomixEstilo.CORTE -> R.string.mixed_estilo_corte
     AutomixEstilo.ECO -> R.string.mixed_estilo_eco
-}
-
-@Composable
-private fun nombrePreset(p: EnvolventePreset): String = when (p) {
-    EnvolventePreset.AURICULARES -> stringResource(R.string.envolvente_preset_auriculares)
-    EnvolventePreset.ESTUDIO -> stringResource(R.string.envolvente_preset_estudio)
-    EnvolventePreset.SALA -> stringResource(R.string.envolvente_preset_sala)
-    EnvolventePreset.CONCIERTO -> stringResource(R.string.envolvente_preset_concierto)
-    EnvolventePreset.PERSONALIZADO -> stringResource(R.string.envolvente_preset_personalizado)
-}
-
-@Composable
-private fun nombreTamano(t: EnvolventeTamano): String = when (t) {
-    EnvolventeTamano.PEQUENA -> stringResource(R.string.envolvente_tamano_pequena)
-    EnvolventeTamano.MEDIA -> stringResource(R.string.envolvente_tamano_media)
-    EnvolventeTamano.GRANDE -> stringResource(R.string.envolvente_tamano_grande)
-}
-
-/** Chip pequeño «Experimental», al lado del título de la función. */
-@Composable
-private fun EtiquetaExperimental() {
-    Text(
-        text = stringResource(R.string.experimental).uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        maxLines = 1,
-        softWrap = false,
-        color = MaterialTheme.colorScheme.onTertiaryContainer,
-        modifier = Modifier
-            .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    )
 }

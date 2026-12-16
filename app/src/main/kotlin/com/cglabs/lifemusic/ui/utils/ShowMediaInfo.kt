@@ -111,6 +111,24 @@ fun ShowMediaInfo(videoId: String) {
                     Text(stringResource(R.string.done))
                 }
             }
+            // 14-12 · La ficha A «La hoja» (ver FICHA_DE_CANCION_VISIBLE).
+            if (com.cglabs.lifemusic.ui.screens.FICHA_DE_CANCION_VISIBLE) {
+                TextButton(onClick = {
+                    sheetState.show {
+                        com.cglabs.lifemusic.ui.screens.FichaDeCancionHoja(
+                            cancionId = videoId,
+                            titulo = song?.title ?: info?.title.orEmpty(),
+                            artista = song?.artists?.firstOrNull()?.name ?: info?.author,
+                            artistaId = song?.artists?.firstOrNull()?.id,
+                            album = song?.album?.title ?: song?.song?.albumName,
+                            portada = song?.thumbnailUrl,
+                            artistas = song?.artists?.map { it.name }.orEmpty(),
+                        )
+                    }
+                }) {
+                    Text(stringResource(R.string.ficha_cancion))
+                }
+            }
         }
 
         

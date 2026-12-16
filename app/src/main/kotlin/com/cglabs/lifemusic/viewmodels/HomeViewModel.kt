@@ -23,10 +23,26 @@ import com.music.innertube.models.filterYoutubeShorts
 import com.music.innertube.pages.ExplorePage
 import com.music.innertube.pages.HomePage
 import com.music.innertube.utils.completed
+import com.cglabs.lifemusic.constants.AccountNameKey
 import com.cglabs.lifemusic.constants.HideExplicitKey
 import com.cglabs.lifemusic.constants.HideVideoSongsKey
 import com.cglabs.lifemusic.constants.HideYoutubeShortsKey
 import com.cglabs.lifemusic.constants.InnerTubeCookieKey
+import com.cglabs.lifemusic.constants.NoVaConmigoAlbumesKey
+import com.cglabs.lifemusic.constants.NoVaConmigoArtistasKey
+import com.cglabs.lifemusic.constants.NoVaConmigoCancionesKey
+import com.cglabs.lifemusic.contenido.CarruselDeInicio
+import com.cglabs.lifemusic.contenido.NoVaConmigo
+import com.cglabs.lifemusic.contenido.SeccionesDeInicio
+import com.cglabs.lifemusic.contenido.VariedadDeInicio
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import com.cglabs.lifemusic.constants.QuickPicks
 import com.cglabs.lifemusic.constants.QuickPicksKey
 import com.cglabs.lifemusic.db.MusicDatabase
@@ -84,17 +100,99 @@ class HomeViewModel @Inject constructor(
         (try { it[QuickPicksKey] } catch(e: Exception) { null }).toEnum(QuickPicks.QUICK_PICKS)
     }.distinctUntilChanged()
 
+    private data class FiltrosDelCarrusel(
+        val apartadas: NoVaConmigo.Lista,
+        val ocultarExplicitas: Boolean,
+        val ocultarVideos: Boolean,
+    )
+    private val filtrosDelCarrusel =
+        context.dataStore.data.map { p ->
+            FiltrosDelCarrusel(
+                apartadas = NoVaConmigo.Lista(
+                    canciones = p[NoVaConmigoCancionesKey].orEmpty(),
+                    artistas = p[NoVaConmigoArtistasKey].orEmpty(),
+                    albumes = p[NoVaConmigoAlbumesKey].orEmpty(),
+                ),
+                ocultarExplicitas = p[HideExplicitKey] ?: false,
+                ocultarVideos = p[HideVideoSongsKey] ?: false,
+            )
+        }.distinctUntilChanged()
+
+    /** 15-12 · «Esto no va conmigo» vale para todo el Inicio y se nota al momento, sin refrescar. */
+    private val apartadas = filtrosDelCarrusel.map { it.apartadas }.distinctUntilChanged()
+
+    private fun <T : Any> StateFlow<T?>.sinLoApartado(quitar: (T, NoVaConmigo.Lista) -> T): StateFlow<T?> =
+        combine(this, apartadas) { valor, lista ->
+            if (valor == null || lista.estaVacia()) valor else quitar(valor, lista)
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     val quickPicks = MutableStateFlow<List<Song>?>(null)
-    val dailyDiscover = MutableStateFlow<List<DailyDiscoverItem>?>(null)
-    val forgottenFavorites = MutableStateFlow<List<Song>?>(null)
-    val keepListening = MutableStateFlow<List<LocalItem>?>(null)
-    val similarRecommendations = MutableStateFlow<List<SimilarRecommendation>?>(null)
+    private val _dailyDiscover = MutableStateFlow<List<DailyDiscoverItem>?>(null)
+    val dailyDiscover = _dailyDiscover.sinLoApartado { descubre, lista ->
+        descubre.filter { lista.cabe(it.recommendation) && lista.cabe(it.seed) }
+    }
+    private val _forgottenFavorites = MutableStateFlow<List<Song>?>(null)
+    val forgottenFavorites = _forgottenFavorites.sinLoApartado { canciones, lista -> canciones.filter { lista.cabe(it) } }
+    private val _keepListening = MutableStateFlow<List<LocalItem>?>(null)
+    val keepListening = _keepListening.sinLoApartado { items, lista -> items.filter { lista.cabe(it) } }
+    private val _similarRecommendations = MutableStateFlow<List<SimilarRecommendation>?>(null)
+    val similarRecommendations = _similarRecommendations.sinLoApartado(SeccionesDeInicio::parecidosSinLoApartado)
     val accountPlaylists = MutableStateFlow<List<PlaylistItem>?>(null)
-    val homePage = MutableStateFlow<HomePage?>(null)
+    private val _homePage = MutableStateFlow<HomePage?>(null)
+    val homePage = _homePage.sinLoApartado { pagina, lista ->
+        pagina.copy(sections = SeccionesDeInicio.sinLoApartado(pagina.sections, lista))
+    }
     val explorePage = MutableStateFlow<ExplorePage?>(null)
-    val communityPlaylists = MutableStateFlow<List<CommunityPlaylistItem>?>(null)
+    private val _communityPlaylists = MutableStateFlow<List<CommunityPlaylistItem>?>(null)
+    val communityPlaylists = _communityPlaylists.sinLoApartado { listas, lista ->
+        listas.mapNotNull { item ->
+            item.songs.filter { lista.cabe(it) }.takeIf { it.isNotEmpty() }?.let { item.copy(songs = it) }
+        }
+    }
     val selectedChip = MutableStateFlow<HomePage.Chip?>(null)
     private val previousHomePage = MutableStateFlow<HomePage?>(null)
+
+    // 15-12 · El carrusel de arriba del Inicio, portado de Echo (HomeViewModel.kt:128-191 de Echo). Ver
+    // contenido/CarruselDeInicio.kt y docs/investigacion/2026-12-15-recomendaciones-echo.md, punto 1.
+    private val carruselCuenta = MutableStateFlow<List<SongItem>>(emptyList())
+    private val mutexDeLaCuenta = Mutex()
+    private val carruselRadio = MutableStateFlow<List<SongItem>>(emptyList())
+    /** Cambia al deslizar para refrescar: la biblioteca sale en otro orden. */
+    private val semillaDelCarrusel = MutableStateFlow(Random.nextInt())
+    private val carruselBiblioteca =
+        combine(database.carouselLibrarySongs(), carruselCuenta, semillaDelCarrusel) { local, cuenta, semilla ->
+            local.map(CarruselDeInicio::comoTarjeta).shuffled(Random(semilla)) to cuenta.shuffled(Random(semilla))
+        }
+    private val carruselRecomendaciones =
+        combine(carruselRadio, _similarRecommendations, _dailyDiscover, _homePage) { radio, parecido, descubre, inicio ->
+            (radio +
+                parecido.orEmpty().flatMap { it.items }.filterIsInstance<SongItem>() +
+                descubre.orEmpty().mapNotNull { it.recommendation as? SongItem } +
+                inicio?.sections.orEmpty().flatMap { it.items }.filterIsInstance<SongItem>())
+                .distinctBy { it.id }
+        }
+
+    val heroSongs: StateFlow<List<SongItem>> =
+        combine(
+            database.recentlyPlayedSongs(),
+            carruselBiblioteca,
+            carruselRecomendaciones,
+            filtrosDelCarrusel,
+        ) { recientes, biblioteca, recomendaciones, filtros ->
+            CarruselDeInicio.elegir(
+                recientes = recientes.map(CarruselDeInicio::comoTarjeta),
+                biblioteca = biblioteca.first,
+                cuenta = biblioteca.second,
+                recomendaciones = recomendaciones,
+                apartadas = filtros.apartadas,
+                ocultarExplicitas = filtros.ocultarExplicitas,
+                ocultarVideos = filtros.ocultarVideos,
+            )
+        }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val aiRecommendedPlaylist = database.playlistsByNameAsc()
         .map { playlists -> playlists.find { it.playlist.name == "Recommended by AI" } }
@@ -109,125 +207,74 @@ class HomeViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    val allLocalItems = MutableStateFlow<List<LocalItem>>(emptyList())
-    val allYtItems = MutableStateFlow<List<YTItem>>(emptyList())
-
     val speedDialItems: StateFlow<List<YTItem>> =
         combine(
             database.speedDialDao.getAll(),
-            keepListening,
-            quickPicks
-        ) { pinned, keepListening, quick ->
-            val pinnedItems = pinned.map { it.toYTItem() }
-            val filled = pinnedItems.toMutableList()
-            val targetSize = 27
-
-            if (filled.size < targetSize) {
-                
-                keepListening?.let { k ->
-                    val needed = targetSize - filled.size
-                    val available = k.filter { item ->
-                        filled.none { p -> p.id == item.id }
-                    }.mapNotNull { item ->
-                        when (item) {
-                            is Song -> SongItem(
-                                id = item.id,
-                                title = item.title,
-                                artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                                thumbnail = item.thumbnailUrl ?: "",
-                                explicit = false
-                            )
-                            is Album -> AlbumItem(
-                                browseId = item.id,
-                                playlistId = item.album.playlistId ?: "",
-                                title = item.title,
-                                artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                                year = item.album.year,
-                                thumbnail = item.thumbnailUrl ?: ""
-                            )
-                            else -> null
-                        }
-                    }
-                    filled.addAll(available.take(needed))
-                }
-            }
-
-            if (filled.size < targetSize) {
-                
-                quick?.let { q ->
-                    val needed = targetSize - filled.size
-                    val available = q.filter { song ->
-                        filled.none { p -> p.id == song.id }
-                    }.map { song ->
-                        SongItem(
-                            id = song.id,
-                            title = song.title,
-                            artists = song.artists.map { Artist(name = it.name, id = it.id) },
-                            thumbnail = song.thumbnailUrl ?: "",
-                            explicit = false
-                        )
-                    }
-                    filled.addAll(available.take(needed))
-                }
-            }
-
-            filled.take(targetSize)
-        }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
-    suspend fun getRandomItem(): YTItem? {
-        try {
-            isRandomizing.value = true
-            
-            kotlinx.coroutines.delay(1000)
-
-            val userSongs = mutableListOf<YTItem>()
-            val otherSources = mutableListOf<YTItem>()
-
-            quickPicks.value?.let { songs ->
-                userSongs.addAll(songs.map { song ->
-                    SongItem(
-                        id = song.id,
-                        title = song.title,
-                        artists = song.artists.map { Artist(name = it.name, id = it.id) },
-                        thumbnail = song.thumbnailUrl ?: "",
-                        explicit = false
-                    )
-                })
-            }
-
-            keepListening.value?.let { items ->
-                items.forEach { item ->
+            _keepListening,
+            quickPicks,
+            apartadas,
+        ) { pinned, keepListening, quick, apartadas ->
+            // 15-12 · Una conocida y una relacionada por turnos, para que el primer cuadro no sea siempre de las mismas.
+            VariedadDeInicio.speedDial(
+                fijadas = pinned.map { it.toYTItem() },
+                conocidas = keepListening.orEmpty().filter { apartadas.cabe(it) }.mapNotNull { item ->
                     when (item) {
-                        is Song -> userSongs.add(SongItem(
-                            id = item.id,
-                            title = item.title,
-                            artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                            thumbnail = item.thumbnailUrl ?: "",
-                            explicit = false
-                        ))
-                        is Album -> otherSources.add(AlbumItem(
+                        is Song -> CarruselDeInicio.comoTarjeta(item)
+                        is Album -> AlbumItem(
                             browseId = item.id,
                             playlistId = item.album.playlistId ?: "",
                             title = item.title,
                             artists = item.artists.map { Artist(name = it.name, id = it.id) },
                             year = item.album.year,
                             thumbnail = item.thumbnailUrl ?: ""
-                        ))
-                        else -> {}
+                        )
+                        else -> null
+                    }
+                },
+                relacionadas = quick.orEmpty().filter { apartadas.cabe(it) }.map(CarruselDeInicio::comoTarjeta),
+            )
+        }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    /** Lo que el botón aleatorio ya dio desde que se abrió la app. */
+    private val yaSalieron = mutableSetOf<String>()
+
+    /**
+     * 15-12 · El botón aleatorio: casi siempre algo nuevo y a veces algo de la biblioteca, nunca lo que ya se ve en el
+     * Speed dial ni lo que sonó hace poco. Antes sorteaba casi solo entre lo mismo del Speed dial.
+     */
+    suspend fun getRandomItem(): SongItem? {
+        try {
+            isRandomizing.value = true
+
+            kotlinx.coroutines.delay(1000)
+
+            return withContext(Dispatchers.IO) {
+                val filtros = filtrosDelCarrusel.first()
+                fun permitidas(canciones: List<SongItem>) = CarruselDeInicio.permitidas(
+                    canciones, filtros.apartadas, filtros.ocultarExplicitas, filtros.ocultarVideos,
+                )
+                val recientes = database.recentlyPlayedSongs().first().map { it.id }
+                val deLaBiblioteca = database.carouselLibrarySongs().first()
+                    .filterNot { it.song.isLocal }.map(CarruselDeInicio::comoTarjeta)
+                val propias = (deLaBiblioteca + carruselCuenta.value).distinctBy { it.id }
+                val idsPropias = propias.mapTo(HashSet()) { it.id }
+
+                VariedadDeInicio.aleatoria(
+                    nuevas = permitidas(carruselRecomendaciones.first().filterNot { it.id in idsPropias }),
+                    biblioteca = permitidas(propias),
+                    fuera = speedDialItems.value.mapTo(HashSet()) { it.id } + recientes,
+                    yaSalieron = yaSalieron,
+                    respaldo = permitidas(
+                        quickPicks.value.orEmpty().filterNot { it.song.isLocal }.map(CarruselDeInicio::comoTarjeta)
+                    ),
+                )?.also { elegida ->
+                    // Si ya había salido es porque se acabaron: se empieza la cuenta de nuevo.
+                    if (!yaSalieron.add(elegida.id)) {
+                        yaSalieron.clear()
+                        yaSalieron.add(elegida.id)
                     }
                 }
             }
-
-            otherSources.addAll(allYtItems.value)
-
-            
-            val item = if (userSongs.isNotEmpty() && (otherSources.isEmpty() || Random.nextFloat() < 0.8f)) {
-                userSongs.distinctBy { it.id }.shuffled().firstOrNull()
-            } else {
-                otherSources.distinctBy { it.id }.shuffled().firstOrNull()
-            } ?: userSongs.firstOrNull() ?: otherSources.firstOrNull()
-
-            return item
         } finally {
             isRandomizing.value = false
         }
@@ -297,14 +344,16 @@ class HomeViewModel @Inject constructor(
         }
 
         
-        dailyDiscover.value = items.toList().distinctBy { it.recommendation.id }.shuffled()
+        _dailyDiscover.value = items.toList().distinctBy { it.recommendation.id }.shuffled()
     }
 
     private suspend fun getQuickPicks() {
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
         when (quickPicksEnum.first()) {
             QuickPicks.QUICK_PICKS -> {
-                val relatedSongs = database.quickPicks().first().filterVideoSongs(hideVideoSongs)
+                // 15-12 · Otra semilla en cada carga; con quickPicks() siempre salían las mismas.
+                val relatedSongs = database.quickPicksVariadas(semilla = Random.nextInt(1, Int.MAX_VALUE) or 1)
+                    .first().filterVideoSongs(hideVideoSongs)
                 val forgotten = database.forgottenFavorites().first().filterVideoSongs(hideVideoSongs).take(8)
 
                 
@@ -416,7 +465,7 @@ class HomeViewModel @Inject constructor(
             }.forEach { it.join() }
         }
 
-        communityPlaylists.value = playlists.shuffled()
+        _communityPlaylists.value = playlists.shuffled()
     }
 
     
@@ -425,7 +474,7 @@ class HomeViewModel @Inject constructor(
 
         getQuickPicks()
 
-        forgottenFavorites.value = database.forgottenFavorites().first()
+        _forgottenFavorites.value = database.forgottenFavorites().first()
             .filterVideoSongs(hideVideoSongs).shuffled().take(20)
 
         val fromTimeStamp = System.currentTimeMillis() - 86400000L * 7 * 2
@@ -435,10 +484,7 @@ class HomeViewModel @Inject constructor(
             .filter { it.album.thumbnailUrl != null }.shuffled().take(5)
         val keepListeningArtists = database.mostPlayedArtists(fromTimeStamp).first()
             .filter { it.artist.isYouTubeArtist && it.artist.thumbnailUrl != null }.shuffled().take(5)
-        keepListening.value = (keepListeningSongs + keepListeningAlbums + keepListeningArtists).shuffled()
-
-        allLocalItems.value = (quickPicks.value.orEmpty() + forgottenFavorites.value.orEmpty() + keepListening.value.orEmpty())
-            .filter { it is Song || it is Album }
+        _keepListening.value = (keepListeningSongs + keepListeningAlbums + keepListeningArtists).shuffled()
     }
 
     
@@ -521,31 +567,25 @@ class HomeViewModel @Inject constructor(
                 }
 
             val results = (artistDeferreds + songDeferreds + albumDeferreds).awaitAll()
-            similarRecommendations.value = results.filterNotNull().shuffled()
+            _similarRecommendations.value = results.filterNotNull().shuffled()
         }
     }
 
     
     private suspend fun loadNetworkDataPhase() {
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-        val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
 
         coroutineScope {
             launch(Dispatchers.IO) { getDailyDiscover() }
             launch(Dispatchers.IO) { getCommunityPlaylists() }
             launch(Dispatchers.IO) { loadSimilarRecommendations() }
+            // 15-12 · La radio de tres semillas del carrusel de arriba (Echo, loadNetworkDataPhase).
+            launch(Dispatchers.IO) { cargarRadioDelCarrusel() }
             launch(Dispatchers.IO) {
                 YouTube.home().onSuccess { page ->
-                    homePage.value = page.copy(
-                        sections = page.sections.mapNotNull { section ->
-                            val filteredItems = section.items
-                                .filterExplicit(hideExplicit)
-                                .filterVideoSongs(hideVideoSongs)
-                                .filterYoutubeShorts(hideYoutubeShorts)
-                            if (filteredItems.isEmpty()) null else section.copy(items = filteredItems)
-                        }
-                    )
+                    val principal = page.copy(sections = seccionesUtiles(page.sections))
+                    // Con una píldora elegida, la página principal espera detrás; refresh() trae la de la píldora.
+                    if (selectedChip.value == null) _homePage.value = principal else previousHomePage.value = principal
                 }.onFailure { reportException(it) }
             }
             launch(Dispatchers.IO) {
@@ -559,10 +599,6 @@ class HomeViewModel @Inject constructor(
                 launch(Dispatchers.IO) { loadAccountPlaylists() }
             }
         }
-
-        
-        allYtItems.value = similarRecommendations.value?.flatMap { it.items }.orEmpty() +
-                homePage.value?.sections?.flatMap { it.items }.orEmpty()
     }
 
     private suspend fun load() {
@@ -577,35 +613,44 @@ class HomeViewModel @Inject constructor(
         isLoading.value = false
     }
 
+    /** Lo que se muestra de una página de YouTube Music; ver contenido/SeccionesDeInicio.kt. */
+    private suspend fun seccionesUtiles(secciones: List<HomePage.Section>): List<HomePage.Section> {
+        val ajustes = context.dataStore.data.first()
+        return SeccionesDeInicio.utiles(
+            secciones = secciones,
+            nombreDeLaCuenta = ajustes[AccountNameKey].orEmpty().ifBlank { accountName.value },
+            ocultarExplicitas = ajustes[HideExplicitKey] ?: false,
+            ocultarVideos = ajustes[HideVideoSongsKey] ?: false,
+            ocultarShorts = ajustes[HideYoutubeShortsKey] ?: false,
+        )
+    }
+
     private val _isLoadingMore = MutableStateFlow(false)
     fun loadMoreYouTubeItems(continuation: String?) {
         if (continuation == null || _isLoadingMore.value) return
-        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-        val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
 
         viewModelScope.launch(Dispatchers.IO) {
             _isLoadingMore.value = true
+            val pildora = selectedChip.value
             var currentContinuation = continuation
             var hasNewItems = false
 
             while (currentContinuation != null && !hasNewItems) {
                 val nextSections = YouTube.home(currentContinuation).getOrNull() ?: break
+                // Si mientras tanto se eligió o se quitó una píldora, esta página ya no es de lo que se ve.
+                if (selectedChip.value != pildora) break
                 currentContinuation = nextSections.continuation
 
-                val newSections = nextSections.sections.mapNotNull { section ->
-                    val filteredItems = section.items.filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts)
-                    if (filteredItems.isEmpty()) null else section.copy(items = filteredItems)
-                }
+                val newSections = seccionesUtiles(nextSections.sections)
 
                 if (newSections.isNotEmpty()) {
                     hasNewItems = true
                 }
 
-                homePage.value = nextSections.copy(
-                    chips = homePage.value?.chips,
+                _homePage.value = nextSections.copy(
+                    chips = _homePage.value?.chips,
                     continuation = currentContinuation,
-                    sections = homePage.value?.sections.orEmpty() + newSections
+                    sections = _homePage.value?.sections.orEmpty() + newSections
                 )
             }
             _isLoadingMore.value = false
@@ -614,49 +659,136 @@ class HomeViewModel @Inject constructor(
 
     fun toggleChip(chip: HomePage.Chip?) {
         if (chip == null || chip == selectedChip.value && previousHomePage.value != null) {
-            homePage.value = previousHomePage.value
+            _homePage.value = previousHomePage.value
             previousHomePage.value = null
             selectedChip.value = null
             return
         }
 
         if (selectedChip.value == null) {
-            previousHomePage.value = homePage.value
+            previousHomePage.value = _homePage.value
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-            val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-            val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-            val nextSections = YouTube.home(params = chip.endpoint?.params).getOrNull() ?: return@launch
-
-            homePage.value = nextSections.copy(
-                chips = homePage.value?.chips,
-                sections = nextSections.sections.map { section ->
-                    section.copy(items = section.items.filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts))
-                }
-            )
+            val pagina = paginaDeLaPildora(chip) ?: return@launch
             selectedChip.value = chip
+            _homePage.value = pagina
         }
     }
 
-    private suspend fun loadAccountPlaylists() {
+    private suspend fun paginaDeLaPildora(chip: HomePage.Chip): HomePage? {
+        val pagina = YouTube.home(params = chip.endpoint?.params).getOrNull() ?: return null
+        return pagina.copy(chips = _homePage.value?.chips, sections = seccionesUtiles(pagina.sections))
+    }
+
+    private suspend fun loadAccountPlaylists() = mutexDeLaCuenta.withLock { traerListasDeLaCuenta() }
+
+    /**
+     * 15-12 · Como en Echo (`fetchAccountPlaylists`): además de las listas de tu cuenta, trae sus canciones (y las de
+     * «Me gusta» de YouTube) para el carrusel de arriba. De a tres listas a la vez y con 15 s de tope por lista.
+     */
+    private suspend fun traerListasDeLaCuenta() {
+        val cookie = YouTube.cookie ?: return
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
         YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
+            if (YouTube.cookie != cookie) return@onSuccess
             accountPlaylists.value = it.items.filterIsInstance<PlaylistItem>()
                 .filterNot { it.id == "SE" }
                 .filterYoutubeShorts(hideYoutubeShorts)
         }.onFailure {
             reportException(it)
         }
+
+        if (YouTube.cookie != cookie) return
+        val listas = accountPlaylists.value.orEmpty()
+        val semaforo = Semaphore(3)
+        val canciones = coroutineScope {
+            val meGusta = async {
+                val encontradas = withTimeoutOrNull(15000) {
+                    YouTube.library("FEmusic_liked_videos").completed().getOrNull()
+                        ?.items.orEmpty().filterIsInstance<SongItem>()
+                }.orEmpty()
+                sumarCancionesDeLaCuenta(cookie, encontradas)
+                encontradas
+            }
+            val deLasListas = (listOf("LM") + listas.map { it.id })
+                .distinct()
+                .filterNot { it == "SE" || (hideYoutubeShorts && it.startsWith("SS")) }
+                .map { id ->
+                    async {
+                        semaforo.withPermit {
+                            var primeras = emptyList<SongItem>()
+                            withTimeoutOrNull(15000) {
+                                val pagina = YouTube.playlist(id)
+                                primeras = pagina.getOrNull()?.songs.orEmpty()
+                                sumarCancionesDeLaCuenta(cookie, primeras)
+                                val todas = pagina.completed().getOrNull()?.songs ?: primeras
+                                sumarCancionesDeLaCuenta(cookie, todas)
+                                todas
+                            } ?: primeras
+                        }
+                    }
+                }
+                .awaitAll()
+            meGusta.await() + deLasListas.flatten()
+        }
+        if (YouTube.cookie == cookie) {
+            carruselCuenta.update { actual -> (actual + canciones).distinctBy { it.id } }
+            if (carruselRadio.value.isEmpty() && canciones.isNotEmpty()) cargarRadioDelCarrusel()
+        }
+    }
+
+    private fun sumarCancionesDeLaCuenta(cookie: String, canciones: List<SongItem>) {
+        if (YouTube.cookie == cookie) {
+            carruselCuenta.update { actual -> (actual + canciones).distinctBy { it.id } }
+        }
+    }
+
+    /**
+     * 15-12 · Como en Echo (`loadCarouselRadioSongs`): toma tres semillas (lo último que sonó y lo último que guardaste)
+     * y les pide a YouTube su radio y sus relacionadas. Eso es lo «nuevo» del carrusel.
+     */
+    private suspend fun cargarRadioDelCarrusel() {
+        val filtros = filtrosDelCarrusel.first()
+        val semillas = CarruselDeInicio.elegir(
+            recientes = database.recentlyPlayedSongs().first()
+                .filterNot { it.song.isLocal }.map(CarruselDeInicio::comoTarjeta),
+            biblioteca = database.carouselLibrarySongs().first()
+                .filterNot { it.song.isLocal }.map(CarruselDeInicio::comoTarjeta),
+            cuenta = carruselCuenta.value,
+            recomendaciones = emptyList(),
+            apartadas = filtros.apartadas,
+            ocultarExplicitas = filtros.ocultarExplicitas,
+            ocultarVideos = filtros.ocultarVideos,
+            limite = 3,
+        )
+        carruselRadio.value = coroutineScope {
+            semillas.map { semilla ->
+                async {
+                    withTimeoutOrNull(15000) {
+                        val siguiente = YouTube.next(WatchEndpoint(videoId = semilla.id)).getOrNull()
+                        val relacionadas = siguiente?.relatedEndpoint?.let { YouTube.related(it).getOrNull()?.songs }
+                        (relacionadas.orEmpty() + siguiente?.items.orEmpty()).filterNot { it.id == semilla.id }
+                    }.orEmpty()
+                }
+            }.awaitAll().flatten().distinctBy { it.id }
+        }
     }
 
     fun refresh() {
         if (isRefreshing.value) return
+        // 15-12 · Como en Echo: al refrescar, la biblioteca del carrusel sale en otro orden.
+        semillaDelCarrusel.value = Random.nextInt()
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 isRefreshing.value = true
+                // 15-12 · Como en Echo: con una píldora elegida, se refresca también su página.
+                val pildora = selectedChip.value
                 load()
+                if (pildora != null) {
+                    val pagina = paginaDeLaPildora(pildora)
+                    if (pagina != null && selectedChip.value == pildora) _homePage.value = pagina
+                }
             } finally {
                 isRefreshing.value = false
             }
@@ -713,6 +845,7 @@ class HomeViewModel @Inject constructor(
                             accountName.value = "Guest"
                             accountImageUrl.value = null
                             accountPlaylists.value = null
+                            carruselCuenta.value = emptyList()
                         }
                     } finally {
                         isProcessingAccountData = false
