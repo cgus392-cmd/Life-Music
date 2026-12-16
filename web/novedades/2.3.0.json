@@ -1,0 +1,122 @@
+{
+ "version": "2.3.0",
+ "imagen": "https://lifemusic.app/novedades/2.3.0.webp",
+ "es": {
+  "resumen": "Cierre de temporada: la última actualización de 2026. Los Canvas animados llenan el reproductor, llega Audio Lab, el Inicio se renueva y Gota se ajusta a cada teléfono.",
+  "funciones": [
+   {
+    "icono": "star",
+    "titulo": "Canvas animados",
+    "texto": "La portada se mueve mientras suena la canción, de borde a borde en Gota. Los de Apple Music salen sin cuenta. Para ver los de Spotify, conecta tu cuenta en la Biblioteca; ya puedes entrar con Google. Si la canción no tiene, se queda su carátula."
+   },
+   {
+    "icono": "equalizer",
+    "titulo": "Audio Lab",
+    "texto": "Todo el sonido en una sola pantalla: ecualizador, sonido 8D y envolvente con cinco espacios. Mantén presionado el botón y oyes el original para comparar. Está en Ajustes y en el menú de la canción."
+   },
+   {
+    "icono": "speed",
+    "titulo": "Gota va más suave",
+    "texto": "Gota mide cómo va tu teléfono y se aligera sola si hace falta. Y cuando prendes «Mezclar», ya no se cambia por otro reproductor: el tocadiscos y las ondas salen ahí mismo."
+   },
+   {
+    "icono": "replay",
+    "titulo": "Un Inicio que descubre",
+    "texto": "Un carrusel con lo tuyo y lo nuevo, un aleatorio que trae música que no has oído y radios que no repiten canciones."
+   },
+   {
+    "icono": "tune",
+    "titulo": "Esto no va conmigo",
+    "texto": "Aparta una canción, un artista o un álbum. No vuelven al Inicio, ni a la radio, ni al Automix. Los recuperas en Ajustes → Contenido."
+   },
+   {
+    "icono": "music_note",
+    "titulo": "La ficha de la canción y el pulso de tu año",
+    "texto": "Quién hizo la canción y su historia, cuando se sabe. Y tu resumen de 2026, con una imagen para compartir."
+   },
+   {
+    "icono": "link",
+    "titulo": "Tus listas de Spotify",
+    "texto": "Conecta tu cuenta y tus listas salen en la Biblioteca, listas para sonar."
+   },
+   {
+    "icono": "album",
+    "titulo": "Tus canciones, a tu manera",
+    "texto": "A las canciones de tu teléfono les cambias el nombre, la portada y la letra. Y con la pantalla apagada puedes pasar de canción dejando presionado el volumen: se prende en Ajustes."
+   }
+  ],
+  "arreglos": [
+   "Los Ajustes están ordenados por grupos y más partes quedaron en español.",
+   "Los graves altos ya no distorsionan y mover el ecualizador no hace saltar la canción.",
+   "La app ya no se cierra si la red se cae en segundo plano.",
+   "El botón de play del audífono o del carro responde mejor con la app cerrada.",
+   "Al cambiar la calidad, las canciones dejan de sonar con lo guardado en la anterior.",
+   "El menú de Gota ya trae «Ver álbum» y «Recargar Canvas».",
+   "El interruptor de Canvas volvió a Ajustes › Apariencia: en teléfonos sencillos no había cómo prenderlo."
+  ]
+ },
+ "en": {
+  "resumen": "Season finale: the last update of 2026. Animated Canvas fills the player, Audio Lab arrives, Home is refreshed, and Gota adapts to each phone.",
+  "funciones": [
+   {
+    "icono": "star",
+    "titulo": "Animated Canvas",
+    "texto": "The cover moves while the song plays, edge to edge in Gota. The ones from Apple Music need no account. To see the ones from Spotify, connect your account in the Library; you can now sign in with Google. If a song has none, its cover stays."
+   },
+   {
+    "icono": "equalizer",
+    "titulo": "Audio Lab",
+    "texto": "All your sound on one screen: equalizer, 8D audio, and surround with five spaces. Hold the button to hear the original and compare. It is in Settings and in the song menu."
+   },
+   {
+    "icono": "speed",
+    "titulo": "Gota runs smoother",
+    "texto": "Gota measures how your phone is doing and lightens itself when needed. And when you turn on Mix, it no longer switches to another player: the turntable and the waves show up right there."
+   },
+   {
+    "icono": "replay",
+    "titulo": "A Home that discovers",
+    "texto": "A carousel with your music and what is new, a shuffle that brings music you have not heard, and radios that do not repeat songs."
+   },
+   {
+    "icono": "tune",
+    "titulo": "Not for me",
+    "texto": "Set aside a song, an artist or an album. They stay out of Home, the radio and Automix. Bring them back in Settings → Content."
+   },
+   {
+    "icono": "music_note",
+    "titulo": "The song card and the pulse of your year",
+    "texto": "Who made the song and its story, when known. And your 2026 recap, with an image to share."
+   },
+   {
+    "icono": "link",
+    "titulo": "Your Spotify playlists",
+    "texto": "Connect your account and your playlists show up in the Library, ready to play."
+   },
+   {
+    "icono": "album",
+    "titulo": "Your songs, your way",
+    "texto": "Change the name, the cover and the lyrics of the songs on your phone. And with the screen off you can skip by holding the volume button: turn it on in Settings."
+   }
+  ],
+  "arreglos": [
+   "Settings are sorted by groups.",
+   "High bass no longer distorts, and moving the equalizer does not make the song jump.",
+   "The app no longer closes if the network drops in the background.",
+   "The play button on your headphones or car responds better when the app is closed.",
+   "When you change the quality, songs no longer play from what was saved in the old one.",
+   "Gota's menu now has “View album” and “Reload Canvas”.",
+   "The Canvas switch is back in Settings › Appearance: on basic phones there was no way to turn it on."
+  ]
+ },
+ "apk": {
+  "lifemusic-arm64.apk": {
+   "bytes": 55639163,
+   "sha256": "d4b1278ae5d5e8cef93728fdd3034d358e3156663c08201ae3ede47490734edd"
+  },
+  "lifemusic.apk": {
+   "bytes": 78936139,
+   "sha256": "cf5488f4fc1fee58e8320de54d29ffdb4eba4afdda4828e8a40a434158fb6da0"
+  }
+ }
+}

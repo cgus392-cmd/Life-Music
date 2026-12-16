@@ -90,7 +90,9 @@ ocurre con cualquier aplicación conectada.
 |---|---|---|
 | YouTube / YouTube Music | catálogo y reproducción | siempre |
 | LRCLIB, Kugou, YouLyPlus, PaxSenix, SimpMusic, Unison | letras | al reproducir, si están activados |
-| Apple Music, `canvas.echomusic.fun` | vídeos de fondo (*canvas*) | si activa la función |
+| Apple Music, Spotify, Tidal, `canvas.echomusic.fun` | vídeos de fondo (*canvas*): reciben el título, el artista y el álbum de lo que suena | al reproducir; vienen activados y se apagan en Ajustes |
+| Spotify | sus listas y sus «me gusta» en la Biblioteca | solo si conecta su cuenta |
+| Wikipedia | la historia de la canción, del artista o del álbum: recibe ese nombre | al buscarla, por ejemplo al abrir la ficha de la canción |
 | Relevo de CG LABS en Cloudflare (`lifemusic-enlace`) | Bandas y En vivo, Life Music TV | si usa la función |
 | GitHub | comprobar si hay versión nueva | **desactivado por defecto** |
 | GitHub | bajar los modelos de Estudio (karaoke propio, voces HD de Nova) | solo si usted los pide |
@@ -106,6 +108,9 @@ privacidad y CG LABS no controla qué hacen con la petición.
 
 Si inicia sesión con su cuenta de Google, esa sesión va **directamente** a
 YouTube. Life Music no la ve, no la copia y no la envía a ningún otro sitio.
+
+Si conecta su cuenta de Spotify, esa sesión se usa solo para hablar con Spotify
+desde su teléfono.
 
 ## Reto de la semana (concurso, 13–19 de septiembre de 2026)
 
@@ -227,4 +232,4 @@ Si esta política cambia, quedará reflejado en el
 
 ---
 
-*Última revisión: 13 de diciembre de 2026 (2.2.0, datos de la app) · también en <https://lifemusic.app/privacidad/>*
+*Última revisión: 15 de diciembre de 2026 (2.3.0, Spotify, Tidal y Wikipedia) · también en <https://lifemusic.app/privacidad/>*
