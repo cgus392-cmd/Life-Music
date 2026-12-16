@@ -153,7 +153,7 @@ Va al lado de todo lo demás, no al final.
 | Semana | Qué |
 |---|---|
 | 8 al 13 de dic | Sala, bloques 5 a 7. Cierre del Aguinaldo el 10. Arreglar la compilación de prueba. |
-| 14 al 20 de dic | Sala, bloques 8 y 9 (se borra la vieja). Registrar el paquete del carro. Arrancar la prueba cerrada de la Play, si CG lo decide. |
+| 14 al 20 de dic | Sala, bloques 8 y 9 (se borra la vieja). Registrar el paquete del carro. Arrancar la prueba cerrada de la Play, si CG lo decide. **Corrección del 13-12 por la noche: Claudia y la Biblioteca (Spotify, botón más, píldoras e interruptor de las fotos) son de hoy, ahora, no de mañana.** |
 | 21 al 27 de dic | **Una 2.1.3 antes de Navidad**, si CG quiere: el canal de avisos más «Tu año en Life Music». Ninguno de los dos toca la política de datos. |
 | Enero | La 2.2.0 (fallas, estadísticas y registro, con su política nueva). La Play en producción si la prueba cerrada pasa. Sacar de beta lo que tenga datos. Después, la fase 2 en el orden que elija CG. |
 
