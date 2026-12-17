@@ -101,7 +101,7 @@
       const bajar = nodo("div", "bajar");
       if (v.apk) {
         const a = nodo("a", "boton chico", k === 0 ? "Descargar la " + v.version : "Bajar la " + v.version);
-        a.href = k === 0 ? "/apk" : v.apk;
+        a.href = k === 0 ? "https://descarga.lifemusic.app/" : v.apk;
         bajar.appendChild(a);
         if (v.peso) bajar.appendChild(nodo("span", "fecha", "Para Android 8 o superior, " + megas(v.peso)));
       }

@@ -187,6 +187,19 @@ Cast desde los servidores de Google (gstatic.com). Al cargarla, Google ve la
 dirección IP del TV, como con cualquier receptor de Cast. En `lifemusic.app/tv`,
 la del TV con navegador, esa librería no se carga.
 
+## La página de descarga y el café
+
+La app no tiene anuncios. La página <https://descarga.lifemusic.app/> puede mostrar uno, para ayudar con los costos del
+proyecto. Lo pone Adsterra, una red externa, y solo se carga si toca «Aceptar» en el aviso de cookies.
+
+Si lo acepta, Adsterra y sus anunciantes pueden ver su dirección IP, su país y su tipo de teléfono o navegador, y pueden
+usar cookies. Ellos eligen el anuncio, no CG LABS. No les entregamos nada de la app: ni su nombre, ni su cuenta, ni su
+música. Puede cambiar su respuesta en «Cookies y anuncio», al final de esa página. Política de Adsterra:
+<https://adsterra.com/privacy-policy/>.
+
+El botón «Invitar un café» abre Ko-fi, un servicio aparte. Es voluntario y no cambia nada en la app. CG LABS ve lo que
+Ko-fi y PayPal muestran de cada aporte, como el nombre, el correo y el mensaje.
+
 ## Bandas y En vivo (desde la 2.0)
 
 Bandas es opcional. Si crea una banda o entra a una, el relevo de CG LABS en
@@ -232,4 +245,4 @@ Si esta política cambia, quedará reflejado en el
 
 ---
 
-*Última revisión: 15 de diciembre de 2026 (2.3.0, Spotify, Tidal y Wikipedia) · también en <https://lifemusic.app/privacidad/>*
+*Última revisión: 16 de diciembre de 2026 (la página de descarga y el café) · también en <https://lifemusic.app/privacidad/>*

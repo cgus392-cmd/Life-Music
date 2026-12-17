@@ -26,7 +26,8 @@
 
 > ### ⚠️ Proyecto educativo y sin ánimo de lucro
 >
-> Life Music **no es un producto comercial**: no se vende, no lleva publicidad y no acepta donaciones. Existe para
+> Life Music **no es un producto comercial**: no se vende y la app no lleva publicidad. La página de descarga puede
+> mostrar un anuncio y hay un botón para invitar un café: ayudan con los costos. Existe para
 > aprender arquitectura Android, procesamiento de audio, IA en el teléfono y diseño de interfaz sobre una base real y
 > compleja. No está afiliado a Google, a YouTube ni a ninguno de los proyectos de los que desciende. Lea el
 > [aviso legal](#aviso-legal) antes de usarlo.
@@ -34,7 +35,7 @@
 > **In English** — Life Music is a **non-commercial, educational** Android music client by CG LABS. It is a fork of
 > [Echo Music](https://github.com/EchoMusicApp/Echo-Music), which descends from Vivi Music / Metrolist and InnerTune,
 > licensed under **GPL-3.0**. Version 2.0 adds an on-device AI DJ (Nova), a Studio for on-device models (word-by-word
-> karaoke), Bands to listen live with friends, and a new identity called Pulse. No ads, no telemetry, not affiliated
+> karaoke), Bands to listen live with friends, and a new identity called Pulse. No ads in the app, not affiliated
 > with Google or YouTube. See [Credits](#créditos-y-linaje).
 
 ---

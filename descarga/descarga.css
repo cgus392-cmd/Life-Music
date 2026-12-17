@@ -1,0 +1,133 @@
+/* descarga.lifemusic.app (16-12-2026). La misma identidad «Pulso» de web/landing.css: si cambia alla, cambia aqui.
+   Regla de CG: nada de recursos tipicos de IA (memoria nada-de-patrones-ia).
+   WCAG 2.2 AA: contraste >= 4,5:1 en texto, foco visible, objetivos tactiles de 44 px, movimiento reducido. */
+
+@font-face{font-family:"Geist";font-style:normal;font-weight:300 700;font-display:swap;src:url("/fuentes/geist.woff2") format("woff2")}
+
+:root{
+  --fondo:#F5F5F3; --texto:#111111; --gris:#5F5F5C; --tenue:#8A8A86;
+  --linea:rgba(17,17,17,.1); --linea-suave:rgba(17,17,17,.06);
+  --boton:#111111; --boton-texto:#F5F5F3; --superficie:#FFFFFF; --pie:rgba(17,17,17,.035);
+  --pulso:#FF6B3D; --sombra:0 30px 60px -30px rgba(17,17,17,.35);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --fondo:#0E0E0E; --texto:#F2F2EF; --gris:#A1A19D; --tenue:#7D7D79;
+    --linea:rgba(242,242,239,.12); --linea-suave:rgba(242,242,239,.07);
+    --boton:#F2F2EF; --boton-texto:#111111; --superficie:#171716; --pie:rgba(242,242,239,.035);
+    --sombra:0 30px 60px -30px rgba(0,0,0,.8);
+    color-scheme:dark;
+  }
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0;overflow-x:clip;background:var(--fondo);color:var(--texto);font:400 17px/1.6 "Geist",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-underline-offset:3px}
+img{display:block;max-width:100%;height:auto}
+:focus-visible{outline:2px solid var(--texto);outline-offset:3px;border-radius:8px}
+h1,h2,p{margin:0}
+h1,h2{text-wrap:balance}
+.solo-lector{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.salto{position:absolute;left:12px;top:-60px;z-index:60;padding:12px 16px;border-radius:10px;background:var(--boton);color:var(--boton-texto);text-decoration:none}
+.salto:focus{top:12px}
+.ancho{max-width:1240px;margin:0 auto;padding:0 48px}
+.nota{fill:var(--pulso)}
+
+.barra{border-bottom:1px solid var(--linea-suave)}
+.barra .ancho{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:76px}
+.marca{display:flex;flex-direction:column;gap:6px;text-decoration:none}
+.logo{display:block;width:138px;height:26px;overflow:visible}
+.logo text{fill:currentColor;font-family:"Geist",system-ui,sans-serif}
+.firma{display:flex;align-items:center;gap:6px;padding-left:1px;font-size:11.5px;line-height:1;color:var(--gris);white-space:nowrap}
+.volver{display:inline-flex;align-items:center;min-height:44px;font-size:15px;color:var(--gris)}
+.volver:hover{color:var(--texto)}
+
+.cabeza{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:24px 64px;align-items:end;padding:72px 0 48px}
+.cabeza h1{font-size:80px;line-height:.95;font-weight:600;letter-spacing:-.055em}
+.cabeza p{max-width:30em;font-size:19px;color:var(--gris)}
+
+.boton{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:54px;padding:0 24px;border-radius:14px;background:var(--boton);color:var(--boton-texto);
+  text-decoration:none;font:500 16px/1 "Geist",system-ui,sans-serif;white-space:nowrap;transition:transform .2s ease}
+.boton:hover{transform:translateY(-1px)}
+.simbolo{width:21px;height:19px;flex:none;overflow:visible}
+
+/* La descarga a un lado y el anuncio al otro, sin tocarse: nadie debe confundir el uno con el otro. */
+.principal{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:48px;align-items:center}
+.principal.sola{grid-template-columns:minmax(0,680px)}
+.tarjeta{padding:40px;border-radius:24px;background:var(--superficie);box-shadow:var(--sombra),0 0 0 1px var(--linea-suave)}
+.tarjeta .grande{display:block;width:84px;height:76px;overflow:visible}
+.tarjeta h2{margin-top:28px;font-size:34px;line-height:1.15;font-weight:600;letter-spacing:-.035em}
+.tarjeta > p{margin-top:8px;color:var(--gris)}
+.tarjeta .boton{width:100%;min-height:60px;margin-top:28px;font-size:17px}
+.tarjeta .ligera{display:block;min-height:44px;margin-top:6px;padding:10px 0;font-size:15px;line-height:1.5;color:var(--gris)}
+.tarjeta .ligera:hover{color:var(--texto)}
+.tarjeta .aviso{margin-top:6px;font-size:15px;color:var(--texto)}
+.al-telefono{display:none}
+
+.anuncio{display:grid;justify-items:center;gap:10px}
+.anuncio > p{font-size:13px;line-height:1;color:var(--gris)}
+.marco{width:300px;min-height:250px}
+
+.instalar{margin-top:88px}
+.instalar h2,.cafe h2{font-size:34px;line-height:1.1;font-weight:600;letter-spacing:-.04em}
+.pasos{list-style:none;margin:32px 0 0;padding:0;counter-reset:paso;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px}
+.pasos li{counter-increment:paso}
+.pasos li::before{content:counter(paso);display:block;font-size:40px;line-height:1;font-weight:300;letter-spacing:-.04em;color:var(--gris)}
+.pasos b{display:block;margin-top:14px;font-size:22px;font-weight:500;letter-spacing:-.025em}
+.pasos p{margin-top:4px;color:var(--gris)}
+
+.cafe{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px 48px;align-items:center;margin-top:88px;padding:40px 0;border-top:1px solid var(--linea);border-bottom:1px solid var(--linea)}
+.cafe p{max-width:38em;margin-top:10px;color:var(--gris)}
+
+.pie{margin-top:96px;padding:48px 0 72px;background:var(--pie)}
+.pie-arriba{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px 32px}
+.pie-arriba img{width:auto;height:24px}
+.pie nav{display:flex;flex-wrap:wrap;gap:4px 28px;font-size:15px}
+.pie nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+.pie nav a:hover{text-decoration:underline}
+.legal{max-width:76em;margin-top:24px;font-size:14px;color:var(--gris)}
+
+.pie nav button{min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.pie nav button:hover{text-decoration:underline}
+
+/* El permiso del anuncio. Los dos botones pesan lo mismo de facil: decir que no tambien es un toque. */
+.galletas{position:fixed;left:50%;bottom:20px;z-index:50;display:flex;align-items:center;gap:20px 32px;width:min(860px,calc(100% - 40px));padding:20px 24px;transform:translateX(-50%);
+  border-radius:20px;background:var(--superficie);box-shadow:var(--sombra),0 0 0 1px var(--linea)}
+.galletas p{font-size:15px;line-height:1.5;color:var(--texto)}
+.galletas div{display:flex;flex:none;gap:10px}
+.galletas .boton{min-height:48px;border:0;cursor:pointer}
+.boton.suave{background:transparent;color:var(--texto);box-shadow:inset 0 0 0 1px var(--linea)}
+.con-galletas{padding-bottom:120px}
+
+/* En el computador, el QR para seguir en el telefono. */
+@media (hover: hover) and (pointer: fine) and (min-width: 761px){
+  .al-telefono{display:grid;grid-template-columns:116px minmax(0,1fr);gap:20px;align-items:center;margin-top:24px;padding-top:24px;border-top:1px solid var(--linea)}
+  .al-telefono img{border-radius:10px}
+  .al-telefono p{font-size:15px;color:var(--gris)}
+  .al-telefono b{display:block;font-weight:500;color:var(--texto)}
+}
+@media (max-width: 960px){
+  .cabeza,.principal{grid-template-columns:minmax(0,1fr)}
+  .cabeza h1{font-size:64px}
+  .pasos{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width: 760px){
+  .ancho{padding:0 20px}
+  .cabeza{gap:16px;padding:40px 0 28px}
+  .cabeza h1{font-size:48px}
+  .cabeza p{font-size:17px}
+  .principal{gap:40px}
+  .tarjeta{padding:28px 24px}
+  /* El logo ya esta arriba: sin repetirlo, el boton queda a la vista aunque salga el aviso de cookies. */
+  .tarjeta .grande{display:none}
+  .tarjeta h2{margin-top:0}
+  .instalar,.cafe{margin-top:64px}
+  .cafe{grid-template-columns:minmax(0,1fr)}
+  .pie{margin-top:64px}
+  .galletas{flex-direction:column;align-items:stretch;bottom:12px;gap:14px;width:calc(100% - 24px);padding:16px}
+  .galletas .boton{flex:1}
+  .con-galletas{padding-bottom:200px}
+}
+@media (prefers-reduced-motion: reduce){ .boton{transition:none} .boton:hover{transform:none} }

@@ -781,21 +781,8 @@
   if (!leerCache(false)) pedirGitHub();
   setInterval(() => { if (!document.hidden) pedirGitHub(); }, CACHE_MS);
 
-  // Cada descarga desde esta pagina suma una de una vez (GitHub la cuenta igual al rato).
-  function sumarDescarga() {
-    if (descargasReales == null) return;
-    descargasReales += 1;
-    ponerCuenta(true);
-    const c = leerCache(true);
-    if (c) { c.total = descargasReales; guardarCache(c, Date.now() - CACHE_MS + 120000); }
-    decir("¡Una más! Ya van " + fmtNum(BASE_DESCARGAS + descargasReales) + ". Si el teléfono pregunta, dale permitir.", { pensar: false });
-  }
-  // En Android el boton de arriba descarga de una; en el computador lleva a la tarjeta, con el QR para el telefono.
+  // Los botones de descarga abren descarga.lifemusic.app (16-12). La cuenta sube sola con la de GitHub.
   const esAndroid = /Android/i.test(navigator.userAgent);
-  if (esAndroid) document.querySelectorAll('a.descargar[href="#coro"]').forEach((a) => { a.href = "/apk"; });
-  document.querySelectorAll("a.descargar, #enlace-ligera").forEach((a) => a.addEventListener("click", () => {
-    if (/\/apk(-arm64)?$/.test(a.getAttribute("href"))) sumarDescarga();
-  }));
   const esComputador = !esAndroid && !/iPhone|iPad|iPod/i.test(navigator.userAgent) && window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
   if (esComputador) {
     const s = document.createElement("script");
@@ -804,7 +791,7 @@
       const lienzo = $("qr-descarga");
       if (!window.qrcode) return;
       const qr = window.qrcode(0, "M");
-      qr.addData("https://lifemusic.app/apk");
+      qr.addData("https://descarga.lifemusic.app/");
       qr.make();
       const n = qr.getModuleCount(), margen = 2, celda = Math.floor(lienzo.width / (n + margen * 2));
       const g = lienzo.getContext("2d"), ancho = celda * (n + margen * 2), desde = Math.floor((lienzo.width - ancho) / 2);
